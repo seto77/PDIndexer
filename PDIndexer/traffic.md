@@ -7,6 +7,7 @@ Last updated: 2026-11-28
 ### Daily (最大14日保持)
 | Date | Total Views | Unique Visitors |
 | ---- | ---- | ---- |
+| 2026-11-27 | 11 | 5 |
 | 2026-11-26 | 8 | 6 |
 | 2026-11-25 | 26 | 11 |
 | 2026-11-24 | 14 | 5 |
@@ -23,7 +24,7 @@ Last updated: 2026-11-28
 ### Weekly (最大14週保持)
 | Period | Total Views | Unique Visitors |
 | ---- | ---- | ---- |
-| 2026-W48 | 55 | 25 |
+| 2026-W48 | 66 | 30 |
 | 2026-W47 | 84 | 53 |
 | 2026-W46 | 45 | 26 |
 | 2026-W45 | 56 | 33 |
@@ -41,7 +42,7 @@ Last updated: 2026-11-28
 ### Monthly (最大12か月保持)
 | Period | Total Views | Unique Visitors |
 | ---- | ---- | ---- |
-| 2026-11 | 247 | 143 |
+| 2026-11 | 258 | 148 |
 | 2026-10 | 295 | 180 |
 | 2026-09 | 206 | 107 |
 | 2026-08 | 294 | 133 |
@@ -53,13 +54,14 @@ Last updated: 2026-11-28
 ### Yearly (無制限)
 | Period | Total Views | Unique Visitors |
 | ---- | ---- | ---- |
-| 2026 | 2468 | 1210 |
+| 2026 | 2479 | 1215 |
 
 ## Clones
 
 ### Daily (最大14日保持)
 | Date | Total Clones | Unique Cloners |
 | ---- | ---- | ---- |
+| 2026-11-27 | 38 | 23 |
 | 2026-11-26 | 57 | 29 |
 | 2026-11-25 | 62 | 30 |
 | 2026-11-24 | 64 | 19 |
@@ -76,7 +78,7 @@ Last updated: 2026-11-28
 ### Weekly (最大14週保持)
 | Period | Total Clones | Unique Cloners |
 | ---- | ---- | ---- |
-| 2026-W48 | 211 | 97 |
+| 2026-W48 | 249 | 120 |
 | 2026-W47 | 76 | 53 |
 | 2026-W46 | 68 | 46 |
 | 2026-W45 | 138 | 62 |
@@ -94,7 +96,7 @@ Last updated: 2026-11-28
 ### Monthly (最大12か月保持)
 | Period | Total Clones | Unique Cloners |
 | ---- | ---- | ---- |
-| 2026-11 | 502 | 265 |
+| 2026-11 | 540 | 288 |
 | 2026-10 | 605 | 300 |
 | 2026-09 | 392 | 328 |
 | 2026-08 | 286 | 164 |
@@ -106,7 +108,7 @@ Last updated: 2026-11-28
 ### Yearly (無制限)
 | Period | Total Clones | Unique Cloners |
 | ---- | ---- | ---- |
-| 2026 | 3797 | 1949 |
+| 2026 | 3835 | 1972 |
 
 ## Referrers
 
@@ -374,7 +376,7 @@ Last updated: 2026-11-28
 
 | Release Tag | Release Date | Asset Name | Download Count |
 | ---- | ---- | ---- | ---- |
-| v.4.465 | 2026-10-26 | PDIndexer-setup.msi | 327 |
+| v.4.465 | 2026-10-26 | PDIndexer-setup.msi | 334 |
 | v.4.465 | 2026-10-26 | PDIndexer-setup_arm64.msi | 32 |
 | v.4.465 | 2026-10-26 | PDIndexer-v.4.465.zip | 58 |
 | v.4.465 | 2026-10-26 | PDIndexer-v.4.465_arm64.zip | 16 |
@@ -417,7 +419,7 @@ Last updated: 2026-11-28
 | v.4.435 | 2023-03-07 | PDindexerSetup.msi | 103 |
 | v.4.434 | 2023-02-13 | PDindexerSetup.msi | 108 |
 
-**TOTAL: 9382**
+**TOTAL: 9389**
 
 ## Stats
 
