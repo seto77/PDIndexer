@@ -148,7 +148,7 @@
     <value>平均値</value>
   </data>
   <data name="button1.Text" xml:space="preserve">
-    <value>全て削除</value>
+    <value>すべて削除</value>
   </data>
   <data name="tabPage2.Text" xml:space="preserve">
     <value>プロファイル処理</value>
@@ -176,7 +176,7 @@
   </data>
   <assembly alias="System.Windows.Forms" name="System.Windows.Forms, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
   <data name="buttonApplyAllProfiles.Text" xml:space="preserve">
-    <value>全てのプロファイルに対して適用 (バックグランド減算は除く)</value>
+    <value>すべてのプロファイルに対して適用 (バックグランド減算は除く)</value>
   </data>
   <data name="tabPage3.Text" xml:space="preserve">
     <value>軸変換</value>

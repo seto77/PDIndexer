@@ -77,17 +77,17 @@
     <value>個々の結晶に対して</value>
   </data>
   <data name="radioButtonBetweenCrystals.Text" xml:space="preserve">
-    <value>全ての結晶に対して</value>
+    <value>すべての結晶に対して</value>
   </data>
   <data name="groupBox2.Text" xml:space="preserve">
     <value>ピーク関数</value>
   </data>
   <data name="buttonApplyFunctionToAll.Text" xml:space="preserve">
-    <value>全てのピークに適用</value>
+    <value>すべてのピークに適用</value>
   </data>
   <assembly alias="mscorlib" name="mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
   <data name="buttonApplyFWHMToAll.Text" xml:space="preserve">
-    <value>全てのピークに適用</value>
+    <value>すべてのピークに適用</value>
   </data>
   <data name="checkBoxUseInitialFWHM.Text" xml:space="preserve">
     <value>初期半値幅</value>
@@ -99,7 +99,7 @@
     <value>範囲</value>
   </data>
   <data name="buttonApplyRangeToAll.Text" xml:space="preserve">
-    <value>全てのピークに適用</value>
+    <value>すべてのピークに適用</value>
   </data>
   <data name="buttonSaveTableAsCSV.Text" xml:space="preserve">
     <value>CSV形式で保存</value>

@@ -69,7 +69,7 @@ PDIndexer のほとんどの操作は、**マクロ**機能を使って自動化
 | 06. 結晶リストの走査 | `PDI.CrystalList` 全件のループ |
 | 07. 複数プロファイルの平均 | `PDI.ProfileOperator.Average` |
 | 08. フィッティング操作 | `PDI.Fitting` の一連の流れ |
-| 09. 逐次解析と結果の保存 | `PDI.Sequential` の実行と CSV 出力 |
+| 09. 連続分析と結果の保存 | `PDI.Sequential` の実行と CSV 出力 |
 | 10. プロファイル毎のメタファイル保存 | プロファイル毎に EMF を一括保存 |
 
 !!! note "math モジュールは import 済み"
