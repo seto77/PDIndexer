@@ -811,11 +811,11 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
             //}
             //catch { ClearRegistry(); }
             // 261201Cl 変更: 消すのは、4440 より前の版と分かるときだけ。消す前に写しを PDIndexer_backup に残す。版が無い・読めないときは、読める値をそのまま使う
-            if (int.TryParse(key?.GetValue("Version")?.ToString(), out var savedVersion) && savedVersion < 4440)
-            {
-                BackupRegistry();
+            // 写しを取れなかったときは消さない
+            object savedVersion = null;
+            try { savedVersion = key?.GetValue("Version"); } catch { }
+            if (int.TryParse(savedVersion?.ToString(), out var version) && version < 4440 && BackupRegistry())
                 ClearRegistry();
-            }
             Registry(Reg.Mode.Read);
         }
 
@@ -952,20 +952,37 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         var appPath = Path.GetDirectoryName(Assembly.GetEntryAssembly().Location) + @"\";
         if (File.Exists(appPath + "default.xml"))
             File.Copy(appPath + "default.xml", UserAppDataPath + "initial.xml", true);
-        // 261201Cl 追加: 読めない default.xml を初期の一覧で置き換える (下の Copy・終了時の自動保存) 前に、写しを残す
+        // 261201Cl 追加: 読めない default.xml を初期の一覧で置き換える (下の Copy・終了時の自動保存) 前に、写しを残す。残せたら (残す中身が無いときも) true
         string unreadableListBackup = null;
-        void backupDefaultXml()
+        bool backupDefaultXml()
         {
-            var path = UserAppDataPath + "default.xml";
-            if (!File.Exists(path) || new FileInfo(path).Length == 0) return;
-            var backup = $"{UserAppDataPath}default_unreadable_{DateTime.Now:yyyyMMddHHmmss}.xml";
-            File.Copy(path, backup, true);
-            unreadableListBackup = backup;
+            if (unreadableListBackup != null) return true; // 1 回の起動で残すのは、最初の中身だけ
+            try
+            {
+                var info = new FileInfo(UserAppDataPath + "default.xml");
+                if (!info.Exists || info.Length == 0) return true;
+                var name = $"{UserAppDataPath}default_unreadable_{DateTime.Now:yyyyMMddHHmmss}";
+                var backup = name + ".xml";
+                for (int n = 2; File.Exists(backup); n++)
+                    backup = $"{name}_{n}.xml";
+                if (info.Length > 50_000_000) // 大きすぎるものは、写さずに名前を変える (毎回写して容量を使わない)
+                    File.Move(info.FullName, backup);
+                else
+                    File.Copy(info.FullName, backup, false);
+                unreadableListBackup = backup;
+                return true;
+            }
+            catch { return false; }
         }
-        if (File.Exists(UserAppDataPath + "default.xml") && new FileInfo(UserAppDataPath + "default.xml").Length < 200) // 261201Cl 追加
-            try { backupDefaultXml(); } catch { }
-        if (!File.Exists(UserAppDataPath + "default.xml") || new FileInfo(UserAppDataPath + "default.xml").Length < 200)
-            File.Copy(appPath + "default.xml", UserAppDataPath + "default.xml", true);
+        bool isShort() => !File.Exists(UserAppDataPath + "default.xml") || new FileInfo(UserAppDataPath + "default.xml").Length < 200; // 261201Cl 追加
+        if (isShort())
+        {
+            //File.Copy(appPath + "default.xml", UserAppDataPath + "default.xml", true); // 261201Cl 変更前: 短いファイルを、写しの有無にかかわらず上書きしていた
+            if (backupDefaultXml()) // 261201Cl 変更: 写しを残せないときは、元のファイルに触らない (終了時の自動保存もしない)
+                File.Copy(appPath + "default.xml", UserAppDataPath + "default.xml", true);
+            else
+                suppressCrystalListAutoSave = true;
+        }
 
         if (File.Exists(UserAppDataPath + "PDIndexerSetup.msi")) //260712Cl バグ修正: 旧 !File.Exists (条件反転で「存在しない時だけ削除」=デッドコード。残留インストーラが削除されなかった)
             File.Delete(UserAppDataPath + "PDIndexerSetup.msi");
@@ -985,36 +1002,37 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
             if (key != null)
                 Reg.RW(key, Reg.Mode.Read, () => automaticallySaveTheCrystalListToolStripMenuItem.Checked);
         bool autoSave = automaticallySaveTheCrystalListToolStripMenuItem.Checked; // 261201Cl 追加
-        try
+        //try // 261201Cl 変更前
+        //{
+        //    if (autoSave)
+        //        readCrystal(UserAppDataPath + "default.Xml", false, true);
+        //    else
+        //        readCrystal(UserAppDataPath + "initial.Xml", false, true);
+        //
+        //    if (bindingSourceCrystal.Count is 0) //260317Cl == 0 → is 0
+        //        readCrystal(UserAppDataPath + "initial.Xml", false, true);
+        //}
+        //catch
+        //{
+        //    readCrystal(UserAppDataPath + "initial.Xml", false, true);
+        //}
+        // 261201Cl 変更: 保存された一覧を読めないときは、写しを残してから初期の一覧を読む。写しを残せなければ、終了時の自動保存で元のファイルを上書きしない
+        bool tryRead(string name)
         {
-            if (autoSave)
-                readCrystal(UserAppDataPath + "default.Xml", false, true);
-            else
-                readCrystal(UserAppDataPath + "initial.Xml", false, true);
-
-            if (bindingSourceCrystal.Count is 0) //260317Cl == 0 → is 0
-            {
-                if (autoSave) // 261201Cl 追加
-                {
-                    suppressCrystalListAutoSave = true; // 写しが取れるまでは、終了時の自動保存で元のファイルを上書きしない
-                    try { backupDefaultXml(); suppressCrystalListAutoSave = false; } catch { }
-                }
-                readCrystal(UserAppDataPath + "initial.Xml", false, true);
-            }
+            try { readCrystal(UserAppDataPath + name, false, true); return bindingSourceCrystal.Count > 0; }
+            catch { return false; }
         }
-        catch
+        if (!tryRead(autoSave ? "default.Xml" : "initial.Xml") && autoSave)
         {
-            if (autoSave) // 261201Cl 追加
-            {
-                suppressCrystalListAutoSave = true;
-                try { backupDefaultXml(); suppressCrystalListAutoSave = false; } catch { }
-            }
-            readCrystal(UserAppDataPath + "initial.Xml", false, true);
+            if (!backupDefaultXml()) suppressCrystalListAutoSave = true;
+            tryRead("initial.Xml");
         }
-        if (unreadableListBackup != null && !GuiCapture.IsCapturing)
+        if ((unreadableListBackup != null || suppressCrystalListAutoSave) && !GuiCapture.IsCapturing)
             MessageBox.Show(Crystallography.Localization.Loc(
-                en: $"The saved crystal list could not be read, so the initial list was loaded.\nThe original file was kept as:\n{unreadableListBackup}",
-                ja: $"保存された結晶リストを読めなかったので、初期の結晶リストを読み込みました。\n元のファイルは、次の名前で残してあります。\n{unreadableListBackup}"),
+                en: "The saved crystal list could not be read" + (bindingSourceCrystal.Count > 0 ? ", so the initial list was loaded.\n" : ", and the initial list could not be read either.\n")
+                    + (unreadableListBackup != null ? $"The original file was kept as:\n{unreadableListBackup}" : "The original file could not be copied, so it is left as it is, and the crystal list will not be saved automatically when PDIndexer is closed."),
+                ja: "保存された結晶リストを読めなかったので、" + (bindingSourceCrystal.Count > 0 ? "初期の結晶リストを読み込みました。\n" : "初期の結晶リストを読み込もうとしましたが、それも読めませんでした。\n")
+                    + (unreadableListBackup != null ? $"元のファイルは、次の名前で残してあります。\n{unreadableListBackup}" : "元のファイルの写しを残せなかったので、元のファイルはそのままにし、終了時の結晶リストの自動保存は行いません。")),
                 "PDIndexer", MessageBoxButtons.OK, MessageBoxIcon.Warning);
 
 
@@ -1114,12 +1132,14 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         // 261124Cl 追加: 結晶リストの自動保存を先頭に移し、失敗したら利用者に選ばせる (従来は失敗しても黙って終了し、編集した結晶リストを失った)。
         //   プロファイルを消す前でないと終了を取り消せないので、ここで行う
         if (automaticallySaveTheCrystalListToolStripMenuItem.Checked
-            && !suppressCrystalListAutoSave // 261201Cl 追加
-            && !ConvertCrystalData.SaveCrystalListXml([.. dataSet.DataTableCrystal.Items], UserAppDataPath + "default.xml"))
+            //&& !ConvertCrystalData.SaveCrystalListXml([.. dataSet.DataTableCrystal.Items], UserAppDataPath + "default.xml")) // 261201Cl 変更前
+            && (suppressCrystalListAutoSave || !ConvertCrystalData.SaveCrystalListXml([.. dataSet.DataTableCrystal.Items], UserAppDataPath + "default.xml"))) // 261201Cl 変更: 元のファイルを守るために自動保存をしないときも、別のファイルに残せるようにする
         {
             var answer = MessageBox.Show(this, Crystallography.Localization.Loc(
-                    en: "The crystal list could not be saved automatically.\nYes: save it to another file.  No: quit without saving.  Cancel: do not quit.",
-                    ja: "結晶リストを自動保存できませんでした。\nはい: 別のファイルに保存する  いいえ: 保存せずに終了する  キャンセル: 終了しない"),
+                    en: (suppressCrystalListAutoSave ? "The crystal list is not saved automatically, to keep the original file that could not be read." : "The crystal list could not be saved automatically.")
+                        + "\nYes: save it to another file.  No: quit without saving.  Cancel: do not quit.",
+                    ja: (suppressCrystalListAutoSave ? "読めなかった元のファイルを残すために、結晶リストを自動保存していません。" : "結晶リストを自動保存できませんでした。")
+                        + "\nはい: 別のファイルに保存する  いいえ: 保存せずに終了する  キャンセル: 終了しない"),
                 "PDIndexer", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Warning);
             if (answer == DialogResult.Cancel)
             {
@@ -1184,18 +1204,23 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
 
     #region レジストリ操作
 
-    /// <summary>261201Cl 追加: 設定のキーの値を、すべて PDIndexer_backup に写す (古い版の設定を消す前の控え)</summary>
-    private static void BackupRegistry()
+    /// <summary>261201Cl 追加: 設定のキーの値 (only を指定したときはその値だけ) を、PDIndexer_backup の下に日時の名前で写す (前の控えは上書きしない)。すべて写せたら true</summary>
+    private static bool BackupRegistry(string only = null)
     {
         try
         {
             using var src = Microsoft.Win32.Registry.CurrentUser.OpenSubKey("Software\\Crystallography\\PDIndexer");
-            using var dst = Microsoft.Win32.Registry.CurrentUser.CreateSubKey("Software\\Crystallography\\PDIndexer_backup");
+            using var dst = Microsoft.Win32.Registry.CurrentUser.CreateSubKey($"Software\\Crystallography\\PDIndexer_backup\\{DateTime.Now:yyyyMMddHHmmssfff}");
             foreach (var name in src.GetValueNames())
-                dst.SetValue(name, src.GetValue(name), src.GetValueKind(name));
+                if (only == null || name == only)
+                    dst.SetValue(name, src.GetValue(name, null, Microsoft.Win32.RegistryValueOptions.DoNotExpandEnvironmentNames), src.GetValueKind(name));
+            return true;
         }
-        catch { }
+        catch { return false; }
     }
+
+    /// <summary>261201Cl 追加: レジストリのマクロを読めず、写しも残せなかったとき true。終了時に元の値を上書きしない</summary>
+    private bool suppressMacroSave;
 
     private static void ClearRegistry()
     {
@@ -1248,16 +1273,24 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         Reg.RW(key, mode, () => formCrystal.checkBoxShowPeakUnderProfile.Checked);
         Reg.RW(key, mode, () => formCrystal.radioButtonAllCheckedCrystals.Checked);
         Reg.RW(key, mode, () => formCrystal.numericBoxHeightOfBottomPeak.Value);
+        var threshold = formCrystal.numericBoxThresholdIntesity.Value; // 261201Cl 追加
         Reg.RW(key, mode, () => formCrystal.numericBoxThresholdIntesity.Value); // 261201Cl 追加 (作者の決定): 弱いピークを隠す設定も保存する
+        if (!double.IsFinite((double)formCrystal.numericBoxThresholdIntesity.Value)) // 261201Cl 追加: 有限でない値だと、すべての回折線が隠れてしまう
+            formCrystal.numericBoxThresholdIntesity.Value = threshold;
         Reg.RW(key, mode, () => formCrystal.checkBoxInvisibleWeakPeak.Checked); // 261201Cl 追加
         #endregion
 
         #region マクロ
         if (mode == Reg.Mode.Read)
             //FormMacro.ZippedMacros = (byte[])key.GetValue("Macro", Array.Empty<byte>()); // 261201Cl 変更前: 読めない値があると起動が止まった
-            try { FormMacro.ZippedMacros = key.GetValue("Macro") as byte[] ?? []; } // 261201Cl 変更
-            catch { BackupRegistry(); } // 261201Cl 追加: 終了時の書き込みで元の値が失われる前に、写しを残す
-        else
+            try // 261201Cl 変更
+            {
+                var zipped = key.GetValue("Macro");
+                if (zipped is not (null or byte[])) throw new InvalidDataException(); // 型の違う値も、読めない値として写しを残す
+                FormMacro.ZippedMacros = (byte[])zipped ?? [];
+            }
+            catch { suppressMacroSave = !BackupRegistry("Macro"); } // 261201Cl 追加: 終了時の書き込みで元の値が失われる前に、写しを残す
+        else if (!suppressMacroSave) // 261201Cl 条件を追加
             key.SetValue("Macro", FormMacro.ZippedMacros);
         #endregion
 
