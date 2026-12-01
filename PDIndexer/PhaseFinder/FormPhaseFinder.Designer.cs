@@ -62,12 +62,16 @@ namespace PDIndexer
             comboBoxStretch = new ComboBox();
             labelSensitivity = new Label();
             comboBoxSensitivity = new ComboBox();
+            checkBoxVerify = new CheckBox();
+            tableLayoutPanelResult = new TableLayoutPanel();
             labelResult = new Label();
+            linkLabelMinor = new LinkLabel();
             progressBar = new ProgressBar();
             dataGridViewResult = new Crystallography.Controls.DpiAwareDataGridView();
             ColumnName = new DataGridViewTextBoxColumn();
             ColumnSpaceGroup = new DataGridViewTextBoxColumn();
             ColumnMatched = new DataGridViewTextBoxColumn();
+            ColumnAgreement = new DataGridViewTextBoxColumn();
             ColumnDeviation = new DataGridViewTextBoxColumn();
             ColumnStretch = new DataGridViewTextBoxColumn();
             tableLayoutPanelRetry = new TableLayoutPanel();
@@ -88,6 +92,7 @@ namespace PDIndexer
             tableLayoutPanelFind.SuspendLayout();
             tableLayoutPanelDetails.SuspendLayout();
             tableLayoutPanelDetailItems.SuspendLayout();
+            tableLayoutPanelResult.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)dataGridViewResult).BeginInit();
             tableLayoutPanelRetry.SuspendLayout();
             tableLayoutPanelAdd.SuspendLayout();
@@ -103,7 +108,7 @@ namespace PDIndexer
             tableLayoutPanelRoot.Controls.Add(tableLayoutPanelFind, 0, 3);
             tableLayoutPanelRoot.Controls.Add(tableLayoutPanelDetails, 0, 4);
             tableLayoutPanelRoot.Controls.Add(tableLayoutPanelDetailItems, 0, 5);
-            tableLayoutPanelRoot.Controls.Add(labelResult, 0, 6);
+            tableLayoutPanelRoot.Controls.Add(tableLayoutPanelResult, 0, 6);
             tableLayoutPanelRoot.Controls.Add(progressBar, 0, 7);
             tableLayoutPanelRoot.Controls.Add(dataGridViewResult, 0, 8);
             tableLayoutPanelRoot.Controls.Add(tableLayoutPanelRetry, 0, 9);
@@ -545,15 +550,18 @@ namespace PDIndexer
             tableLayoutPanelDetailItems.Controls.Add(comboBoxStretch, 1, 1);
             tableLayoutPanelDetailItems.Controls.Add(labelSensitivity, 0, 2);
             tableLayoutPanelDetailItems.Controls.Add(comboBoxSensitivity, 1, 2);
+            tableLayoutPanelDetailItems.Controls.Add(checkBoxVerify, 0, 3);
+            tableLayoutPanelDetailItems.SetColumnSpan(checkBoxVerify, 2);
             tableLayoutPanelDetailItems.Dock = DockStyle.Fill;
             tableLayoutPanelDetailItems.Location = new Point(26, 320);
             tableLayoutPanelDetailItems.Margin = new Padding(20, 0, 0, 0);
             tableLayoutPanelDetailItems.Name = "tableLayoutPanelDetailItems";
-            tableLayoutPanelDetailItems.RowCount = 3;
+            tableLayoutPanelDetailItems.RowCount = 4;
             tableLayoutPanelDetailItems.RowStyles.Add(new RowStyle());
             tableLayoutPanelDetailItems.RowStyles.Add(new RowStyle());
             tableLayoutPanelDetailItems.RowStyles.Add(new RowStyle());
-            tableLayoutPanelDetailItems.Size = new Size(312, 81);
+            tableLayoutPanelDetailItems.RowStyles.Add(new RowStyle());
+            tableLayoutPanelDetailItems.Size = new Size(312, 106);
             tableLayoutPanelDetailItems.TabIndex = 5;
             //
             // labelTolerance
@@ -625,16 +633,62 @@ namespace PDIndexer
             toolTip.SetToolTip(comboBoxSensitivity, "高くすると、弱いピークまで検出します（本数も増えます）。");
             comboBoxSensitivity.SelectedIndexChanged += comboBox_SelectedIndexChanged;
             //
+            // checkBoxVerify
+            //
+            checkBoxVerify.AutoSize = true;
+            checkBoxVerify.Checked = true;
+            checkBoxVerify.CheckState = CheckState.Checked;
+            checkBoxVerify.Location = new Point(3, 84);
+            checkBoxVerify.Name = "checkBoxVerify";
+            checkBoxVerify.Size = new Size(206, 19);
+            checkBoxVerify.TabIndex = 6;
+            checkBoxVerify.Text = "候補の回折線をプロファイルと照合";
+            toolTip.SetToolTip(checkBoxVerify, "位置の合った候補の回折線と強度を計算し、あるはずの線が\r\nプロファイルにあるかを調べて、順位を付けます（単色の\r\nX 線で、2θ で測定したプロファイルだけ）。強い選択配向などで\r\n強度が当てにならないときは、オフにしてください。");
+            checkBoxVerify.UseVisualStyleBackColor = true;
+            checkBoxVerify.CheckedChanged += comboBox_SelectedIndexChanged;
+            //
+            // tableLayoutPanelResult
+            //
+            tableLayoutPanelResult.AutoSize = true;
+            tableLayoutPanelResult.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            tableLayoutPanelResult.ColumnCount = 2;
+            tableLayoutPanelResult.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            tableLayoutPanelResult.ColumnStyles.Add(new ColumnStyle());
+            tableLayoutPanelResult.Controls.Add(labelResult, 0, 0);
+            tableLayoutPanelResult.Controls.Add(linkLabelMinor, 1, 0);
+            tableLayoutPanelResult.Dock = DockStyle.Fill;
+            tableLayoutPanelResult.Location = new Point(6, 401);
+            tableLayoutPanelResult.Margin = new Padding(0);
+            tableLayoutPanelResult.Name = "tableLayoutPanelResult";
+            tableLayoutPanelResult.RowCount = 1;
+            tableLayoutPanelResult.RowStyles.Add(new RowStyle());
+            tableLayoutPanelResult.Size = new Size(332, 21);
+            tableLayoutPanelResult.TabIndex = 6;
+            //
             // labelResult
             //
             labelResult.AutoSize = true;
             labelResult.Dock = DockStyle.Fill;
-            labelResult.Location = new Point(9, 405);
+            labelResult.Location = new Point(3, 4);
             labelResult.Margin = new Padding(3, 4, 3, 2);
             labelResult.Name = "labelResult";
-            labelResult.Size = new Size(326, 15);
-            labelResult.TabIndex = 6;
-            labelResult.Text = "候補 12 件、ピーク 14 本";
+            labelResult.Size = new Size(200, 15);
+            labelResult.TabIndex = 0;
+            labelResult.Text = "候補 12 相、ピーク 14 本";
+            //
+            // linkLabelMinor
+            //
+            linkLabelMinor.Anchor = AnchorStyles.Right;
+            linkLabelMinor.AutoSize = true;
+            linkLabelMinor.Location = new Point(230, 4);
+            linkLabelMinor.Margin = new Padding(3, 4, 3, 2);
+            linkLabelMinor.Name = "linkLabelMinor";
+            linkLabelMinor.Size = new Size(99, 15);
+            linkLabelMinor.TabIndex = 1;
+            linkLabelMinor.TabStop = true;
+            linkLabelMinor.Text = "ほかの 300 相も表示";
+            toolTip.SetToolTip(linkLabelMinor, "ほかの候補に比べて見込みの小さい相は、普段は表に出し\r\nません。混合物の微量な相を探すときは、表示してください。");
+            linkLabelMinor.LinkClicked += linkLabelMinor_LinkClicked;
             //
             // progressBar
             //
@@ -654,7 +708,7 @@ namespace PDIndexer
             dataGridViewResult.BorderStyle = BorderStyle.Fixed3D;
             dataGridViewResult.CellBorderStyle = DataGridViewCellBorderStyle.None;
             dataGridViewResult.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            dataGridViewResult.Columns.AddRange(new DataGridViewColumn[] { ColumnName, ColumnSpaceGroup, ColumnMatched, ColumnDeviation, ColumnStretch });
+            dataGridViewResult.Columns.AddRange(new DataGridViewColumn[] { ColumnName, ColumnSpaceGroup, ColumnMatched, ColumnAgreement, ColumnDeviation, ColumnStretch });
             dataGridViewResult.Dock = DockStyle.Fill;
             dataGridViewResult.Location = new Point(9, 437);
             dataGridViewResult.MinimumSize = new Size(0, 88);
@@ -698,6 +752,16 @@ namespace PDIndexer
             ColumnMatched.ReadOnly = true;
             ColumnMatched.SortMode = DataGridViewColumnSortMode.NotSortable;
             ColumnMatched.Width = 60;
+            //
+            // ColumnAgreement
+            //
+            ColumnAgreement.HeaderText = "整合度";
+            ColumnAgreement.ToolTipText = "0〜100。検索に用いたピークの高さのうち、この相で覆える割合から、\nあるはずなのにプロファイルに無い回折線の分を引いた値。\nほかのピークに重なって見えないだけの線は、減点しません。\n存在する確率や量比ではなく、別のプロファイルの値とは比べられません。";
+            ColumnAgreement.MinimumWidth = 48;
+            ColumnAgreement.Name = "ColumnAgreement";
+            ColumnAgreement.ReadOnly = true;
+            ColumnAgreement.SortMode = DataGridViewColumnSortMode.NotSortable;
+            ColumnAgreement.Width = 60;
             //
             // ColumnDeviation
             //
@@ -866,6 +930,8 @@ namespace PDIndexer
             tableLayoutPanelDetails.PerformLayout();
             tableLayoutPanelDetailItems.ResumeLayout(false);
             tableLayoutPanelDetailItems.PerformLayout();
+            tableLayoutPanelResult.ResumeLayout(false);
+            tableLayoutPanelResult.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)dataGridViewResult).EndInit();
             tableLayoutPanelRetry.ResumeLayout(false);
             tableLayoutPanelRetry.PerformLayout();
@@ -911,12 +977,16 @@ namespace PDIndexer
         private ComboBox comboBoxStretch;
         private Label labelSensitivity;
         private ComboBox comboBoxSensitivity;
+        private CheckBox checkBoxVerify;
+        private TableLayoutPanel tableLayoutPanelResult;
         private Label labelResult;
+        private LinkLabel linkLabelMinor;
         private ProgressBar progressBar;
         private Crystallography.Controls.DpiAwareDataGridView dataGridViewResult;
         private DataGridViewTextBoxColumn ColumnName;
         private DataGridViewTextBoxColumn ColumnSpaceGroup;
         private DataGridViewTextBoxColumn ColumnMatched;
+        private DataGridViewTextBoxColumn ColumnAgreement;
         private DataGridViewTextBoxColumn ColumnDeviation;
         private DataGridViewTextBoxColumn ColumnStretch;
         private TableLayoutPanel tableLayoutPanelRetry;

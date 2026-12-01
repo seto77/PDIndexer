@@ -32,6 +32,13 @@ public partial class FormPhaseFinder : FormBase
         public FindRequest Request;
         public List<FindPhase> Phases;
         public int Passed, Total;
+        /// <summary>プロファイルと照合したときの、照合の器と線源 (照合していなければ null)</summary>
+        public ProfileVerifier Verifier;
+        public WaveSource Source;
+        /// <summary>見込みの小さい相も表に出すか</summary>
+        public bool ShowMinor;
+        /// <summary>表に出す相 (上限の前)</summary>
+        public List<FindPhase> Shown => ShowMinor ? Phases : [.. Phases.Where(p => !p.Minor)];
         /// <summary>展開している相</summary>
         public readonly HashSet<FindPhase> Expanded = [];
     }
@@ -69,7 +76,10 @@ public partial class FormPhaseFinder : FormBase
 
     // 仮表示
     private FindCandidate selected;
-    private (double D, double I)[] previewLines = [];
+    private (double D, double I, LineState State)[] previewLines = [];
+    /// <summary>仮表示の線を、プロファイルと照合した結果で描き分けるか</summary>
+    private bool previewClassified;
+    private const int MaxRows = 200;
     private int previewVersion;
 
     private static readonly double[] tolerances = [0.002, 0.005, 0.01, 0.02], stretches = [0, 0.02, 0.05, 0.1];
@@ -118,6 +128,11 @@ public partial class FormPhaseFinder : FormBase
         ColumnMatched.ToolTipText = "Number of matched peaks / number of peaks used in the search";
         ColumnDeviation.ToolTipText = "RMS of the relative d-spacing differences of the matched peaks";
         ColumnStretch.ToolTipText = "Scaling of the candidate lattice to fit the observation";
+        ColumnAgreement.HeaderText = "Agreement";
+        ColumnAgreement.ToolTipText = "0 to 100. How much of the heights of the peaks used in the search the phase covers,\nminus the expected lines that are missing in the profile.\nLines hidden by other peaks are not penalized.\nIt is neither a probability nor a phase fraction, and cannot be compared between profiles.";
+        checkBoxVerify.Text = "Compare the lines of candidates with the profile";
+        toolTip.SetToolTip(checkBoxVerify, "Calculate the diffraction lines and intensities of the\r\ncandidates, and rank them by whether the expected lines\r\nare in the profile (only for profiles measured in 2θ\r\nwith monochromatic X-rays). Turn it off when the intensities are\r\nnot reliable, e.g. strong preferred orientation.");
+        toolTip.SetToolTip(linkLabelMinor, "Phases much less likely than the others are normally not\r\nlisted. Show them to look for a minor phase in a mixture.");
         buttonAdd.Text = "&Add to crystal list";
         toolTip.SetToolTip(buttonPick, "Pick peaks on the profile. Press Esc to finish.\r\nCtrl+click (or double-click): add\r\nClick: select\r\nCtrl+right-click: delete\r\nThe position snaps to the nearby top (except while\r\nAlt is pressed).");
         toolTip.SetToolTip(buttonCopy, "Copy the automatically detected peaks to the manual\r\nselection, so that you can edit them before searching.\r\nThe automatic peaks are kept as they are.");
@@ -299,20 +314,43 @@ public partial class FormPhaseFinder : FormBase
         // 仮表示: 下の帯に、破線と白抜きの菱形
         if (selected != null)
         {
-            using var pen = new Pen(Color.DarkOrange, 1.5F);
-            using var dash = new Pen(Color.DarkOrange, 1.5F) { DashStyle = DashStyle.Dash };
-            foreach (var (d, intensity) in previewLines)
+            foreach (var (d, intensity, state) in previewLines)
             {
+                var color = !previewClassified || state == LineState.Present ? Color.DarkOrange : state == LineState.Absent ? Color.Red : Color.Gray;
+                using var pen = new Pen(color, 1.5F);
+                using var dash = new Pen(color, previewClassified && state == LineState.Undecided ? 1F : 1.5F) { DashStyle = DashStyle.Dash };
                 var x = HorizontalAxisConverter.ConvertFromD(d * selected.Scale, axis);
                 if (!double.IsFinite(x) || x <= formMain.LowerX || x >= formMain.UpperX) continue;
                 var px = formMain.ConvToPicBoxCoord(x, 0).X;
                 float y = bottom - 24 - (float)(formMain.WaveColor == WaveColor.Monochrome ? 60 * Math.Sqrt(intensity) : 20); // 白色では強度が当てにならないので、高さを揃える
                 g.DrawLine(dash, px, bottom, px, y + 4);
+                if (previewClassified && state == LineState.Absent)
+                {
+                    g.DrawLine(pen, px - 4, y - 4, px + 4, y + 4);
+                    g.DrawLine(pen, px - 4, y + 4, px + 4, y - 4);
+                    continue;
+                }
                 PointF[] diamond = [new(px, y - 4), new(px + 4, y), new(px, y + 4), new(px - 4, y)];
                 g.FillPolygon(Brushes.White, diamond);
                 g.DrawPolygon(pen, diamond);
             }
-            g.DrawString(L.Loc(en: $"Candidate: {selectedText}", ja: $"候補: {selectedText}"), font, Brushes.DarkOrange, 48, bottom - 104);
+            var caption = L.Loc(en: $"Candidate: {selectedText}", ja: $"候補: {selectedText}");
+            using var back = new SolidBrush(Color.FromArgb(200, Color.White)); // 曲線に重なっても読めるように
+            void write(string text, Brush brush, float cx)
+            {
+                g.FillRectangle(back, new RectangleF(new PointF(cx, bottom - 104), g.MeasureString(text, font)));
+                g.DrawString(text, font, brush, cx, bottom - 104);
+            }
+            write(caption, Brushes.DarkOrange, 48);
+            if (previewClassified)
+            {
+                float cx = 48 + g.MeasureString(caption, font).Width + 8;
+                foreach (var (text, brush) in new[] { (L.Loc(en: "◇ peak found", ja: "◇ 対応するピークあり"), Brushes.DarkOrange), (L.Loc(en: "◇ undecided (overlap, weak)", ja: "◇ 判定保留（重なり・微弱）"), Brushes.Gray), (L.Loc(en: "× too low or missing", ja: "× 予想より低い、またはピークなし"), Brushes.Red) })
+                {
+                    write(text, brush, cx);
+                    cx += g.MeasureString(text, font).Width + 8;
+                }
+            }
         }
 
         // 検索に用いるピーク: 曲線の少し上に、塗りつぶした円 (手動選択で選んでいるものは、外側に輪を付ける)
@@ -476,6 +514,7 @@ public partial class FormPhaseFinder : FormBase
     private void comboBox_SelectedIndexChanged(object sender, EventArgs e)
     {
         if (skipEvent) return;
+        if (sender == checkBoxVerify) Select(null);
         if (sender == comboBoxSensitivity && State != null)
             (State.Auto, State.AutoResult) = (null, null);
         replacing = false;
@@ -484,7 +523,7 @@ public partial class FormPhaseFinder : FormBase
     #endregion
 
     #region 検索
-    private string Signature() => string.Join(" ", Peaks.Select(d => d.ToString("R"))) + $"|{Tolerance}|{Stretch}|{string.Join(",", Required)}|{string.Join(",", Excluded)}";
+    private string Signature() => string.Join(" ", Peaks.Select(d => d.ToString("R"))) + $"|{Tolerance}|{Stretch}|{string.Join(",", Required)}|{string.Join(",", Excluded)}|{checkBoxVerify.Checked}";
 
     private void Cancel()
     {
@@ -534,7 +573,7 @@ public partial class FormPhaseFinder : FormBase
                 message = L.Loc(en: "No peak was found. Raise the sensitivity, or use 'Manual'.", ja: "ピークが見つかりません。「検出感度」を上げるか、「手動選択」で選んでください。");
                 return;
             }
-            var request = new FindRequest(Peaks, Tolerance, Stretch, Required, Excluded);
+            var request = new FindRequest(Peaks, Tolerance, Stretch, Required, Excluded, MonochromaticXray);
             string signature = Signature();
             if (finder == null)
             {
@@ -544,9 +583,17 @@ public partial class FormPhaseFinder : FormBase
                 UpdateView();
             }
             var progress = new Progress<double>(v => { if (searching == cts) { progressBar.Style = ProgressBarStyle.Continuous; progressBar.Value = Math.Clamp((int)(v * 100), 0, 100); } });
-            var (phases, passed, total) = await Task.Run(() => finder.Find(request, 200, progress, cts.Token));
+            var (phases, passed, total) = await Task.Run(() => finder.Find(request, progress, cts.Token));
             if (cts.IsCancellationRequested) return;
             var result = new FindResult { Signature = signature, Request = request, Phases = phases, Passed = passed, Total = total };
+            if (checkBoxVerify.Checked && phases.Count > 0 && AnglePoints() is { Length: > 50 } points)
+            {// プロファイルとの照合 (2θ で測定した単色のプロファイルだけ)
+                var source = target.SrcProperty.WaveSource;
+                var wave = target.SrcProperty.WaveLength;
+                var (verifier, verified) = await Task.Run(() => { var v = new ProfileVerifier(points, wave, request.D, request.Tolerance); return (v, v.Usable ? finder.Verify(phases, request, v, source, progress, cts.Token) : null); });
+                if (cts.IsCancellationRequested) return;
+                if (verified != null) (result.Phases, result.Verifier, result.Source) = (verified, verifier, source);
+            }
             if (manual) s.HandResult = result; else s.AutoResult = result;
         }
         catch (OperationCanceledException) { }
@@ -560,6 +607,26 @@ public partial class FormPhaseFinder : FormBase
                 formMain.Draw();
             }
         }
+    }
+
+    /// <summary>単色の X 線で、2θ で測定したプロファイルか</summary>
+    private bool MonochromaticXray => target.SrcProperty is { AxisMode: HorizontalAxis.Angle, WaveSource: WaveSource.Xray, WaveColor: WaveColor.Monochrome, WaveLength: > 0 };
+
+    /// <summary>照合に使うプロファイル: 横軸は 2θ (度)、強度はリニア。単色の X 線で、2θ で測定したものでなければ null</summary>
+    private PointD[] AnglePoints()
+    {
+        var src = target.SrcProperty;
+        if (!MonochromaticXray) return null;
+        var axis = formMain.HorizontalAxisProperty;
+        return [.. LinearPoints().Select(p => new PointD(2 * Math.Asin(src.WaveLength / 2 / HorizontalAxisConverter.ConvertToD(p.X, axis)) * 180 / Math.PI, p.Y))
+            .Where(p => double.IsFinite(p.X)).OrderBy(p => p.X)];
+    }
+
+    private void linkLabelMinor_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
+    {
+        if (Result is not { } r) return;
+        r.ShowMinor = !r.ShowMinor;
+        UpdateView();
     }
 
     /// <summary>AMCSD を読み込み (まだなら)、検索用の索引を作る。AMCSD は「結晶パラメーター」の画面と共用する</summary>
@@ -671,6 +738,7 @@ public partial class FormPhaseFinder : FormBase
         row.Cells[ColumnName.Index].Style.Padding = new Padding(LogicalToDeviceUnits(r.Child ? 24 : r.Phase.Members.Count > 1 ? 0 : 12), 0, 0, 0);
         row.Cells[ColumnSpaceGroup.Index].Value = r.Child && c.Sym == r.Phase.Members[0].Sym ? "" : SpaceGroupText(c.Sym, r.Child); // 登録の行には、代表と軸の取り方が違うときだけ出す
         row.Cells[ColumnMatched.Index].Value = $"{c.Matched} / {c.Used}";
+        row.Cells[ColumnAgreement.Index].Value = double.IsNaN(c.Agreement) ? "" : $"{c.Agreement * 100:f0}";
         row.Cells[ColumnDeviation.Index].Value = $"{c.Deviation * 100:f2} %";
         row.Cells[ColumnStretch.Index].Value = $"{(c.Scale - 1) * 100:+0.0;-0.0;0.0} %";
         row.Cells[ColumnSpaceGroup.Index].ToolTipText = $"No. {SymmetryStatic.Symmetries[c.Sym].SpaceGroupNumber}";
@@ -714,7 +782,7 @@ public partial class FormPhaseFinder : FormBase
     {
         selected = c;
         selectedText = c == null ? "" : finder.Get(c.Index) is var entry && EntrySource(entry) is { Length: > 0 } source ? $"{c.Name}, {source}" : c.Name;
-        previewLines = [];
+        (previewLines, previewClassified) = ([], false);
         var version = ++previewVersion;
         if (c == null)
         {
@@ -722,18 +790,29 @@ public partial class FormPhaseFinder : FormBase
             return;
         }
         var c2 = finder.Get(c.Index);
-        previewLines = [.. c2.d.Select(d => ((double)d, 0.2))]; // 先に登録の 16 本を出し、計算できたら強度つきの線に替える
+        previewLines = [.. c2.d.Select(d => ((double)d, 0.2, LineState.Undecided))]; // 先に登録の 16 本を出し、計算できたら強度つきの線に替える
         if (draw) formMain.Draw();
         double dMin = Peaks.DefaultIfEmpty(0.1).Min() * 0.9 / c.Scale, wave = formMain.WaveLength;
         var (waveSource, color) = (formMain.WaveSource, formMain.WaveColor);
         try
         {
+            if (Result is { Verifier: { } verifier } r && r.Signature == Signature())
+            {// 照合した候補は、線ごとに「ある・判定できない・無い」を描き分ける
+                var classified = await Task.Run(() => verifier.Classify(finder.Lines(c.Index, verifier.Wave, r.Source, verifier.MinD / (1 + r.Request.Stretch)) ?? [], c.Scale));
+                if (version != previewVersion) return;
+                if (classified.Length > 0)
+                {
+                    (previewLines, previewClassified) = ([.. classified.Where(q => q.I > 0.005)], true);
+                    formMain.Draw();
+                    return;
+                }
+            }
             var lines = await Task.Run(() =>
             {
                 var cry = Crystal2.GetCrystal(c2);
                 cry.SetPlanes(1000, dMin, true, true, false, true, HorizontalAxis.d, 1e-4, wave);
                 cry.SetPeakIntensity(waveSource, color, wave, null);
-                return cry.Plane.Where(p => p.Intensity > 0.005).Select(p => (p.d, p.Intensity)).ToArray();
+                return cry.Plane.Where(p => p.Intensity > 0.005).Select(p => (p.d, p.Intensity, LineState.Undecided)).ToArray();
             });
             if (version != previewVersion || lines.Length == 0) return;
             previewLines = lines;
@@ -826,25 +905,31 @@ public partial class FormPhaseFinder : FormBase
         if (comboBoxTolerance.SelectedIndex != 1) differ.Add(L.Loc(en: $"tolerance {comboBoxTolerance.Text}", ja: $"許容誤差 {comboBoxTolerance.Text}"));
         if (comboBoxStretch.SelectedIndex != 0) differ.Add(L.Loc(en: $"scaling {comboBoxStretch.Text}", ja: $"伸縮 {comboBoxStretch.Text}"));
         if (comboBoxSensitivity.SelectedIndex != 1) differ.Add(L.Loc(en: $"sensitivity {comboBoxSensitivity.Text}", ja: $"感度 {comboBoxSensitivity.Text}"));
+        if (!checkBoxVerify.Checked) differ.Add(L.Loc(en: "no comparison with the profile", ja: "照合なし"));
         labelDetails.Text = differ.Count == 0 ? L.Loc(en: "default", ja: "既定") : string.Join(L.Loc(en: ", ", ja: "、"), differ);
 
         int n = r?.Phases.Count ?? 0, m = r?.Request.D.Length ?? 0;
+        var list = r?.Shown ?? [];
         labelResult.Text = !has ? "" : busy ? (finder == null ? L.Loc(en: "Preparing the database", ja: "データベースを準備中") : L.Loc(en: "Searching", ja: "検索中")) : r == null ? ""
             : stale ? L.Loc(en: "The conditions have changed", ja: "条件が変わりました")
             : n == 0 ? L.Loc(en: $"No candidates, {count(m)}", ja: $"候補なし、ピーク {m} 本")
-            : n >= 200 ? L.Loc(en: $"Top {n} phases, {count(m)}", ja: $"候補 {n} 相 (上位のみ)、ピーク {m} 本")
-            : L.Loc(en: $"{n} phase{(n == 1 ? "" : "s")} ({r.Total} {(r.Total == 1 ? "entry" : "entries")}), {count(m)}", ja: $"候補 {n} 相 ({r.Total} 件)、ピーク {m} 本");
+            : list.Count > MaxRows ? L.Loc(en: $"Top {MaxRows} of {list.Count} phases, {count(m)}", ja: $"候補 {list.Count} 相のうち上位 {MaxRows} 相、ピーク {m} 本")
+            : L.Loc(en: $"{list.Count} phase{(list.Count == 1 ? "" : "s")}, {count(m)}", ja: $"候補 {list.Count} 相、ピーク {m} 本");
+        int minor = valid ? n - r.Phases.Count(p => !p.Minor) : 0;
+        linkLabelMinor.Visible = minor > 0;
+        linkLabelMinor.Text = minor == 0 ? "" : r.ShowMinor ? L.Loc(en: "Hide less likely ones", ja: "見込みの小さい相を隠す") : L.Loc(en: $"Show {minor} less likely", ja: $"ほかの {minor} 相も表示");
         progressBar.Visible = busy;
         if (rows)
         {
             dataGridViewResult.Rows.Clear();
             if (valid)
-                dataGridViewResult.Rows.AddRange([.. r.Phases.SelectMany(p => r.Expanded.Contains(p) ? p.Members.Select(m => new ResultRow(p, m, true)).Prepend(new ResultRow(p, p.Members[0], false)) : [new ResultRow(p, p.Members[0], false)]).Select(MakeRow)]);
+                dataGridViewResult.Rows.AddRange([.. list.Take(MaxRows).SelectMany(p => r.Expanded.Contains(p) ? p.Members.Select(m => new ResultRow(p, m, true)).Prepend(new ResultRow(p, p.Members[0], false)) : [new ResultRow(p, p.Members[0], false)]).Select(MakeRow)]);
             dataGridViewResult.ClearSelection();
             var same = dataGridViewResult.Rows.Cast<DataGridViewRow>().Where(row => selected != null && (row.Tag as ResultRow)?.Candidate == selected).ToArray(); // 作り直しても、選んでいた行は選んだままにする
             if (same.Length > 0) same[0].Selected = true;
         }
         ColumnStretch.Visible = r != null && r.Request.Stretch > 0;
+        ColumnAgreement.Visible = r?.Verifier != null;
 
         bool canRetry = zero && r.Passed > 0 && r.Request.D.Length >= 3 && Stretch == 0, back = valid && Stretch > 0;
         tableLayoutPanelRetry.Visible = canRetry || back;

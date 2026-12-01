@@ -1,0 +1,165 @@
+﻿using Crystallography;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace PDIndexer;
+
+/// <summary>261201Cl 追加 (試作): 候補の回折線のうち、実測のプロファイルにあるもの・無いもの・混み合っていて分からないもの</summary>
+internal enum LineState { Undecided, Present, Absent }
+
+/// <summary>261201Cl 追加 (試作): 候補の回折線 (位置と強度) を、実測のプロファイルと照合する (画面に依存しない。横軸は 2θ [度]、強度はリニア)。
+/// 良い証拠は、検索に用いたピークからだけ取る。ほかの場所は、「あるはずの線が無い」ことの減点にだけ使う (ほかの相の線は足されるだけなので、実測が計算より大きいことは、減点の理由にならない)。</summary>
+internal class ProfileVerifier
+{
+    private const double Penalty = 2, Margin = 0.7; // 計算が実測を超えた分の重みと、強度の乱れ (選択配向など) の余裕
+    private const int MaxLines = 60;
+    private readonly double[] x, net, noise, peaks, heights;
+    private readonly double tolerance;
+    /// <summary>半値幅 (2θ、度)。検索に用いたピークのうち、強い 5 本の中央値</summary>
+    public double Fwhm { get; }
+    /// <summary>波長 (nm)、測定の範囲で見える最小の d (nm)</summary>
+    public double Wave { get; }
+    public double MinD { get; }
+
+    /// <summary>profile は横軸 2θ (度) の昇順、peaksD は検索に用いたピークの d (nm)、tolerance は d の許容誤差 (比率)</summary>
+    public ProfileVerifier(PointD[] profile, double wave, double[] peaksD, double tolerance)
+    {
+        (Wave, this.tolerance) = (wave, tolerance);
+        x = [.. profile.Select(p => p.X)];
+        (net, noise) = PeakDetector.Net([.. profile.Select(p => p.Y)]);
+        MinD = Math.Max(wave / 2 / Math.Sin(x[^1] * Math.PI / 360) * 0.99, 0.05);
+        peaks = [.. peaksD.Select(ToAngle).Where(a => a >= x[0] && a <= x[^1]).OrderBy(a => a)];
+        var widths = peaks.Select(a => (H: Height(a, 0), W: Width(a))).OrderByDescending(q => q.H).Take(5).Select(q => q.W).OrderBy(q => q).ToArray();
+        Fwhm = widths.Length == 0 ? 0.1 : Math.Max(widths[widths.Length / 2], 2 * (x[^1] - x[0]) / (x.Length - 1));
+        heights = [.. peaks.Select(a => Height(a, Fwhm / 2))];
+    }
+
+    /// <summary>照合に使えるか (検索に用いたピークが、プロファイルの山として見えているか)</summary>
+    public bool Usable => heights.Sum() > 0;
+
+    private double ToAngle(double d) => Wave / 2 / d is var s && s >= 1 ? 999 : 2 * Math.Asin(s) * 180 / Math.PI;
+
+    /// <summary>a に一番近い点の番号</summary>
+    private int At(double a)
+    {
+        int i = Array.BinarySearch(x, a);
+        if (i < 0) i = ~i;
+        if (i >= x.Length) return x.Length - 1;
+        return i > 0 && a - x[i - 1] < x[i] - a ? i - 1 : i;
+    }
+
+    /// <summary>a ± half の中の、背景を除いた高さの最大 (負は 0)</summary>
+    private double Height(double a, double half)
+    {
+        double best = 0;
+        for (int i = At(a - half), e = At(a + half); i <= e; i++) best = Math.Max(best, net[i]);
+        return best;
+    }
+
+    private double Width(double a)
+    {
+        int i = At(a), p = i, q = i;
+        var h = net[i] / 2;
+        while (p > 0 && net[p] > h) p--;
+        while (q < net.Length - 1 && net[q] > h) q++;
+        return x[q] - x[p];
+    }
+
+    private double Shape(double u)
+    {
+        u = u / Fwhm * 2;
+        return Math.Abs(u) > 6 ? 0 : 0.5 * Math.Exp(-Math.Log(2) * u * u) + 0.5 / (1 + u * u);
+    }
+
+    /// <summary>線の位置の窓の半分の幅: 半値幅の半分か、d の 0.15 % の広い方</summary>
+    private double Half(double a) => Math.Max(Fwhm / 2, 0.0015 * 2 * Math.Tan(a * Math.PI / 360) * 180 / Math.PI);
+
+    /// <summary>Index: 元の線の番号、X・I: 2θ と相対強度、H: 窓の中の実測の高さ、C: その位置での計算の高さ、P: 検索に用いたピークの位置での計算の高さ</summary>
+    private record Model(int[] Index, double[] X, double[] I, double[] H, double[] C, double[] P);
+
+    /// <summary>lines (d [nm] と相対強度) を、共通の倍率 (許容誤差の内。検索に用いたピークとの比の中央値) を掛けて、2θ に並べる</summary>
+    private Model MakeModel((double D, double I)[] lines, double scale)
+    {
+        var ratios = new List<double>();
+        foreach (var a in peaks)
+        {
+            double o = Wave / 2 / Math.Sin(a * Math.PI / 360), best = 0, r = 0;
+            foreach (var (d, i) in lines)
+                if (Math.Abs(o / (d * scale) - 1) <= tolerance && i > best) (best, r) = (i, o / d);
+            if (best > 0) ratios.Add(r);
+        }
+        ratios.Sort();
+        var s = ratios.Count == 0 ? scale : ratios[ratios.Count / 2];
+        var l = lines.Select((q, k) => (X: ToAngle(q.D * s), q.I, K: k)).Where(q => q.X > x[0] && q.X < x[^1]).OrderByDescending(q => q.I).Take(MaxLines).ToArray();
+        double[] lx = [.. l.Select(q => q.X)], li = [.. l.Select(q => q.I)];
+        var c = lx.Select(a => Enumerable.Range(0, lx.Length).Sum(k => li[k] * Shape(lx[k] - a))).ToArray(); // その位置での計算の高さ (近い線を足し合わせる)
+        var h = lx.Select(a => Height(a, Half(a))).ToArray();
+        var p = peaks.Select(a => { double best = 0; for (int j = 0; j < lx.Length; j++) if (Math.Abs(lx[j] - a) <= Half(a)) best = Math.Max(best, c[j]); return best; }).ToArray();
+        return new Model([.. l.Select(q => q.K)], lx, li, h, c, p);
+    }
+
+    /// <summary>整合度 (0〜1): 候補の尺度 s を動かして、{検索に用いたピークの高さのうち説明できた分 − Penalty × 計算が実測を超えた分} / 検索に用いたピークの高さ の最大。
+    /// s について上に凸の折れ線なので、折れ点だけを調べる (計算が実測を超えてはならないとしたときの s の上限は、Johnson・Vand (1967) の最大の濃度に当たる)</summary>
+    public (double Agreement, double Scale) Agree((double D, double I)[] lines, double scale)
+    {
+        var sum = heights.Sum();
+        if (lines.Length == 0 || !(sum > 0)) return (0, 0);
+        return Best(MakeModel(lines, scale), sum);
+    }
+
+    private (double Agreement, double Scale) Best(Model m, double sum)
+    {
+        double best = 0, at = 0;
+        void Try(double s)
+        {
+            double e = 0;
+            for (int p = 0; p < heights.Length; p++) e += Math.Min(heights[p], s * m.P[p]);
+            for (int j = 0; j < m.X.Length && e > best; j++)
+                if (Margin * s * m.I[j] - m.H[j] - 3 * noise[At(m.X[j])] is > 0 and var over) e -= Penalty * over;
+            if (e > best) (best, at) = (e, s);
+        }
+        for (int p = 0; p < heights.Length; p++)
+            if (m.P[p] > 0) Try(heights[p] / m.P[p]);
+        for (int j = 0; j < m.X.Length; j++)
+            if (m.I[j] > 0) Try((m.H[j] + 3 * noise[At(m.X[j])]) / (Margin * m.I[j]));
+        return (best / sum, at);
+    }
+
+    /// <summary>線ごとの判定。候補が、検索に用いたピークを説明するとしたときの尺度 (比の下側 1/4) で、あるはずの高さに実測が届かなければ Absent、
+    /// その位置に独立した山があり、高さが 3 倍までなら Present、ほか (混み合っている・弱い) は Undecided。
+    /// 整合度が最大になる尺度は使わない (1 本の無い線が尺度をその線の折れ点まで押し下げると、その線を「無い」と言えなくなる。codex2)</summary>
+    public (double D, double I, LineState State)[] Classify((double D, double I)[] lines, double scale)
+    {
+        var states = new LineState[lines.Length];
+        if (lines.Length > 0 && Usable)
+        {
+            var m = MakeModel(lines, scale);
+            var ratios = peaks.Select((_, p) => m.P[p] > 0.02 ? heights[p] / m.P[p] : double.NaN).Where(double.IsFinite).OrderBy(r => r).ToArray();
+            var s = ratios.Length == 0 ? 0 : ratios[(ratios.Length - 1) / 4];
+            for (int j = 0; j < m.X.Length; j++)
+            {
+                double sg = noise[At(m.X[j])];
+                states[m.Index[j]] = s * m.I[j] < 4 * sg ? LineState.Undecided
+                    : m.H[j] + 3 * sg < Margin * s * m.I[j] ? LineState.Absent
+                    : IsTop(m.X[j]) && m.H[j] < 3 * s * m.C[j] ? LineState.Present : LineState.Undecided;
+            }
+        }
+        return [.. lines.Select((q, k) => (q.D, q.I, states[k]))];
+    }
+
+    /// <summary>a の窓の中に、独立した山の頂点があるか</summary>
+    private bool IsTop(double a)
+    {
+        int hw = 1;
+        while (hw < 50 && At(a) + hw < x.Length && x[Math.Min(x.Length - 1, At(a) + hw)] - x[At(a)] < Fwhm / 4) hw++;
+        for (int i = At(a - Half(a)), e = At(a + Half(a)); i <= e; i++)
+        {
+            if (net[i] < 4 * noise[i]) continue;
+            bool ok = true;
+            for (int k = 1; k <= hw && ok; k++) ok = net[i] >= net[Math.Max(0, i - k)] && net[i] >= net[Math.Min(net.Length - 1, i + k)];
+            if (ok) return true;
+        }
+        return false;
+    }
+}

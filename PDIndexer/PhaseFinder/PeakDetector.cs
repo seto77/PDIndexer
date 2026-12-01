@@ -12,25 +12,11 @@ internal static class PeakDetector
     public static double[] Detect(PointD[] pt, int max, double sigma)
     {
         if (pt.Length < 11) return [];
-        var y = Smooth([.. pt.Select(p => p.Y)]);
-        // 背景 (SNIP): 窓は全点数の 1/40 (最小 12 点)
-        var v = y.Select(a => Math.Log(Math.Log(Math.Sqrt(Math.Max(a, 0) + 1) + 1) + 1)).ToArray();
-        for (int m = Math.Max(12, y.Length / 40); m >= 1; m--)
-        {
-            var w = (double[])v.Clone();
-            for (int i = m; i < v.Length - m; i++)
-                w[i] = Math.Min(v[i], (v[i - m] + v[i + m]) / 2);
-            v = w;
-        }
-        var net = y.Select((a, i) => { var t = Math.Exp(Math.Exp(v[i]) - 1) - 1; return a - (t * t - 1); }).ToArray();
-        // 雑音: 隣との差の中央値から。低角側など背景の高い所は雑音も大きいので、区間ごとに求める
-        var diff = Enumerable.Range(1, y.Length - 1).Select(i => Math.Abs(pt[i].Y - pt[i - 1].Y)).ToArray();
-        int block = Math.Clamp(diff.Length / 20, 20, 200);
-        var noises = diff.Chunk(block).Select(c => { Array.Sort(c); return Math.Max(c[c.Length / 2] / 0.954, 1e-12); }).ToArray();
+        var (net, noise) = Net([.. pt.Select(p => p.Y)]);
 
         var peaks = new List<(int I, double H)>();
-        for (int i = 3; i < y.Length - 3; i++)
-            if (net[i] > sigma * noises[Math.Min(i / block, noises.Length - 1)] && net[i] > net[i + 1] && net[i] >= net[i - 1] && net[i] >= net[i - 2] && net[i] >= net[i + 2] && net[i] >= net[i - 3] && net[i] >= net[i + 3])
+        for (int i = 3; i < net.Length - 3; i++)
+            if (net[i] > sigma * noise[i] && net[i] > net[i + 1] && net[i] >= net[i - 1] && net[i] >= net[i - 2] && net[i] >= net[i + 2] && net[i] >= net[i - 3] && net[i] >= net[i + 3])
                 peaks.Add((i, net[i]));
         if (peaks.Count == 0) return [];
         var top = peaks.Max(p => p.H);
@@ -42,6 +28,27 @@ internal static class PeakDetector
             if (kept.Count == max) break;
         }
         return [.. kept.Select(p => Vertex(pt, p.I))];
+    }
+
+    /// <summary>背景 (SNIP) を除いた強度と、点ごとの雑音</summary>
+    public static (double[] Net, double[] Noise) Net(double[] raw)
+    {
+        var y = Smooth(raw);
+        // 背景 (SNIP): 窓は全点数の 1/40 (最小 12 点)
+        var v = y.Select(a => Math.Log(Math.Log(Math.Sqrt(Math.Max(a, 0) + 1) + 1) + 1)).ToArray();
+        for (int m = Math.Max(12, y.Length / 40); m >= 1; m--)
+        {
+            var w = (double[])v.Clone();
+            for (int i = m; i < v.Length - m; i++)
+                w[i] = Math.Min(v[i], (v[i - m] + v[i + m]) / 2);
+            v = w;
+        }
+        var net = y.Select((a, i) => { var t = Math.Exp(Math.Exp(v[i]) - 1) - 1; return a - (t * t - 1); }).ToArray();
+        // 雑音: 隣との差の中央値から。低角側など背景の高い所は雑音も大きいので、区間ごとに求める
+        var diff = Enumerable.Range(1, y.Length - 1).Select(i => Math.Abs(raw[i] - raw[i - 1])).ToArray();
+        int block = Math.Clamp(diff.Length / 20, 20, 200);
+        var noises = diff.Chunk(block).Select(c => { Array.Sort(c); return Math.Max(c[c.Length / 2] / 0.954, 1e-12); }).ToArray();
+        return (net, [.. Enumerable.Range(0, raw.Length).Select(i => noises[Math.Min(i / block, noises.Length - 1)])]);
     }
 
     /// <summary>x から ±range の中で一番高い点に吸着する (頂点は 3 点の放物線)</summary>
