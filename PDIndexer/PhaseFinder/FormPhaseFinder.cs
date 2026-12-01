@@ -10,12 +10,13 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using L = Crystallography.Localization;
 
 namespace PDIndexer;
 
-/// <summary>261201Cl 追加 (試作): 「結晶をさがす」。自動で検出した (または自分で選んだ) ピークの位置から、データベースの結晶を探す。
-/// 文言は日本語だけ (画面が決まってから 11 言語にする)</summary>
-public partial class FormFindCrystals : FormBase
+/// <summary>261201Cl 追加 (試作): 「結晶相検索」。自動検出した (または手動で選んだ) ピークの位置から、データベースの結晶を検索する。
+/// 文言は日本語と英語だけ (画面が決まってから 11 言語にする)。変わらない文は Designer に日本語で書き、英語は SetEnglishTexts で替える</summary>
+public partial class FormPhaseFinder : FormBase
 {
     [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public FormMain formMain { get; set; }
@@ -55,7 +56,7 @@ public partial class FormFindCrystals : FormBase
     private FindResult Result => State == null ? null : State.Manual ? State.HandResult : State.AutoResult;
     #endregion
 
-    private CrystalFinder finder;
+    private PhaseSearcher finder;
     private FormPeriodicTable periodicTable;
     private CancellationTokenSource searching;
     private bool skipEvent, replacing, detailsOpen, syncing;
@@ -77,9 +78,10 @@ public partial class FormFindCrystals : FormBase
     private byte[] Required => periodicTable?.Includes ?? [];
     private byte[] Excluded => periodicTable?.Excludes ?? [];
 
-    public FormFindCrystals()
+    public FormPhaseFinder()
     {
         InitializeComponent();
+        if (System.Threading.Thread.CurrentThread.CurrentUICulture.TwoLetterISOLanguageName != "ja") SetEnglishTexts();
         skipEvent = true;
         comboBoxTolerance.SelectedIndex = 1;
         comboBoxStretch.SelectedIndex = 0;
@@ -87,15 +89,51 @@ public partial class FormFindCrystals : FormBase
         skipEvent = false;
     }
 
+    /// <summary>変わらない文の英語 (日本語は Designer にある)</summary>
+    private void SetEnglishTexts()
+    {
+        Text = "Phase Finder";
+        groupBoxPeaks.Text = "Peaks to search with";
+        radioButtonAuto.Text = "Automatic";
+        radioButtonManual.Text = "Manual";
+        buttonPick.Text = "Pick on profile";
+        buttonFinishPick.Text = "Done";
+        buttonClearManual.Text = "Clear";
+        buttonCopy.Text = "Copy from automatic";
+        buttonReplace.Text = "Replace";
+        buttonReplaceCancel.Text = "Cancel";
+        buttonElements.Text = "Elements...";
+        buttonFind.Text = "Search";
+        buttonStop.Text = "Stop";
+        labelTolerance.Text = "d tolerance";
+        labelStretch.Text = "Lattice scaling";
+        labelSensitivity.Text = "Sensitivity";
+        comboBoxTolerance.Items[1] = "0.5 % (default)";
+        comboBoxStretch.Items[0] = "0 % (default)";
+        (comboBoxSensitivity.Items[0], comboBoxSensitivity.Items[1], comboBoxSensitivity.Items[2]) = ("Low", "Default", "High");
+        (ColumnName.HeaderText, ColumnMatched.HeaderText, ColumnDeviation.HeaderText, ColumnStretch.HeaderText) = ("Crystal", "Matched", "d error", "Scaling");
+        ColumnMatched.ToolTipText = "Number of peaks with matching positions / number of peaks used in the search";
+        ColumnDeviation.ToolTipText = "Root mean square of the relative differences in d of the matched peaks";
+        ColumnStretch.ToolTipText = "Scaling of the lattice of the candidate to fit the observation";
+        buttonAdd.Text = "&Add to crystal list";
+        toolTip.SetToolTip(buttonPick, "Pick peaks of the profile. Ctrl+click (or double-click) to add, click to select, Ctrl+right-click to delete.\r\nThe position snaps to the nearby top (not while Alt is pressed). Press Esc to finish.");
+        toolTip.SetToolTip(buttonCopy, "Copies the automatically detected peaks to the manual selection, so that you can edit them before searching.\r\nThe automatic peaks are kept as they are.");
+        toolTip.SetToolTip(buttonElements, "In the periodic table, select the elements that must be included (blue) and excluded (red).\r\nFor \"only Si and O\", make all red and set Si and O back to yellow.");
+        toolTip.SetToolTip(comboBoxTolerance, "An observed d and a d in the database \"match\" when their relative difference is smaller than this.");
+        toolTip.SetToolTip(comboBoxStretch, "For samples with a contracted or expanded lattice (high pressure, high temperature, etc.), all the d values of a candidate are scaled by the same ratio.\r\nA larger range also increases accidental matches.");
+        toolTip.SetToolTip(comboBoxSensitivity, "A higher sensitivity detects weaker peaks (and more of them).");
+        toolTip.SetToolTip(buttonAdd, "Adds the selected candidate to the crystal list of the main window. The list is not changed until you press this.");
+    }
+
     #region 開く・閉じる
     private bool placed;
-    private void FormFindCrystals_VisibleChanged(object sender, EventArgs e)
+    private void FormPhaseFinder_VisibleChanged(object sender, EventArgs e)
     {
         if (formMain == null) return;
         if (Visible)
         {
             if (!placed)
-            {// 主画面の右、入らなければ左、それも無ければ主画面の右端に重ねる
+            {// メイン画面の右、入らなければ左、それも無ければメイン画面の右端に重ねる
                 placed = true;
                 var m = formMain.Bounds;
                 var area = Screen.FromControl(formMain).WorkingArea;
@@ -116,17 +154,17 @@ public partial class FormFindCrystals : FormBase
         formMain.Draw();
     }
 
-    private void FormFindCrystals_FormClosing(object sender, FormClosingEventArgs e)
+    private void FormPhaseFinder_FormClosing(object sender, FormClosingEventArgs e)
     {
         e.Cancel = true;
-        formMain.toolStripButtonFindCrystals.Checked = false;
+        formMain.toolStripButtonPhaseFinder.Checked = false;
     }
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
         if (keyData == Keys.Escape)
         {
-            if (!EscapePressed()) formMain.toolStripButtonFindCrystals.Checked = false;
+            if (!EscapePressed()) formMain.toolStripButtonPhaseFinder.Checked = false;
             return true;
         }
         if (keyData == (Keys.Alt | Keys.R) && dataGridViewResult.Rows.Count > 0)
@@ -150,8 +188,8 @@ public partial class FormFindCrystals : FormBase
     }
     #endregion
 
-    #region 主画面からの呼び出し
-    /// <summary>主画面の描画の前に呼ばれる。対象のプロファイルや測定の条件が変わっていれば、状態を切り替える</summary>
+    #region メイン画面からの呼び出し
+    /// <summary>メイン画面の描画の前に呼ばれる。対象のプロファイルや測定の条件が変わっていれば、状態を切り替える</summary>
     internal void SyncTarget()
     {
         if (!Visible) return;
@@ -197,13 +235,13 @@ public partial class FormFindCrystals : FormBase
         }
     }
     private bool shown;
-    private string AxisText => target == null ? "" : formMain.AxisCaption + "    照合: ピークの位置";
+    private string AxisText => target == null ? "" : formMain.AxisCaption;
 
     /// <summary>ピークの位置や強度を変える処理の設定を 1 つの文字列にする (表示の軸は含めない)</summary>
     private static string ProcessKey(DiffractionProfile2 d)
         => $"{d.SourceProfile.Pt.Count} {d.DoesTwoThetaOffset} {d.TwoThetaOffsetCoeff0} {d.TwoThetaOffsetCoeff1} {d.TwoThetaOffsetCoeff2} {d.IsShiftX} {d.ShiftX} {d.DoesSmoothing} {d.SazitkyGorayM} {d.SazitkyGorayN} {d.DoesRemoveKalpha2} {d.DoesBandpassFilter} {d.DoesHighPath} {d.DoesLowPath} {d.HighPathLimit} {d.LowPathLimit} {d.SubtractBackground} {d.BgMode} {d.BackgroundReferrenceScale} {d.DoesMaskAndInterpolate} {string.Join(",", d.maskingRanges?.Select(r => $"{r.Minimum}-{r.Maximum}") ?? [])}";
 
-    /// <summary>拾っている間のグラフのクリック。処理したら true (主画面の普段の操作をしない)</summary>
+    /// <summary>拾っている間のグラフのクリック。処理したら true (メイン画面の普段の操作をしない)</summary>
     internal bool GraphMouseDown(MouseEventArgs e, PointD pt)
     {
         if (!Picking || State is not { } s) return false;
@@ -238,7 +276,7 @@ public partial class FormFindCrystals : FormBase
             }
         }
         else
-            return false; // 右ドラッグの拡大と中ドラッグの移動は、主画面が行う
+            return false; // 右ドラッグの拡大と中ドラッグの移動は、メイン画面が行う
         Select(null, false);
         added = message = "";
         UpdateView();
@@ -272,7 +310,7 @@ public partial class FormFindCrystals : FormBase
                 g.FillPolygon(Brushes.White, diamond);
                 g.DrawPolygon(pen, diamond);
             }
-            g.DrawString($"仮表示  {selected.Name}", font, Brushes.DarkOrange, 48, bottom - 104);
+            g.DrawString(L.Loc(en: $"Candidate: {selected.Name}", ja: $"候補: {selected.Name}"), font, Brushes.DarkOrange, 48, bottom - 104);
         }
 
         // 旗
@@ -311,7 +349,7 @@ public partial class FormFindCrystals : FormBase
         {
             using var brush = new SolidBrush(Color.FromArgb(235, SystemColors.Info));
             g.FillRectangle(brush, 0, 0, size.Width, BannerHeight);
-            g.DrawString($"{target.Name}: Ctrl+クリック または ダブルクリックで追加、クリックで選択、Ctrl+右クリックで削除。Esc で終了。", font, SystemBrushes.InfoText, 6, 3);
+            g.DrawString(L.Loc(en: $"{target.Name}: Ctrl+click or double-click to add, click to select, Ctrl+right-click to delete. Esc to finish.", ja: $"{target.Name}: Ctrl+クリック または ダブルクリックで追加、クリックで選択、Ctrl+右クリックで削除。Esc で終了。"), font, SystemBrushes.InfoText, 6, 3);
         }
     }
     #endregion
@@ -415,19 +453,20 @@ public partial class FormFindCrystals : FormBase
     private string ElementSummary()
     {
         byte[] inc = Required, exc = Excluded;
-        static string join(IEnumerable<byte> z) => string.Join("・", z.Select(n => AtomStatic.AtomicName(n)));
-        if (inc.Length == 0 && exc.Length == 0) return "制限なし";
+        var sep = L.Loc(en: ", ", ja: "・");
+        string join(IEnumerable<byte> z) => string.Join(sep, z.Select(n => AtomStatic.AtomicName(n)));
+        if (inc.Length == 0 && exc.Length == 0) return L.Loc(en: "Any", ja: "指定なし");
         if (exc.Length > 55)
         {
             var allowed = Enumerable.Range(1, 111).Select(z => (byte)z).Where(z => !exc.Contains(z)).ToArray();
-            if (allowed.Length == 0) return "許可する元素がありません";
-            var must = inc.Length > 0 ? $"{join(inc)} 必須" : "必須なし";
-            return allowed.Length <= 6 ? $"{join(allowed)} だけ許可 ({must})" : $"許可 {allowed.Length} 元素 ({must}、ほか {allowed.Length - inc.Length} 元素は任意)";
+            if (allowed.Length == 0) return L.Loc(en: "No element is allowed", ja: "含められる元素がありません");
+            var only = allowed.Length <= 6 ? L.Loc(en: $"Only {join(allowed)}", ja: $"{join(allowed)} のみ") : L.Loc(en: $"Only {allowed.Length} elements", ja: $"{allowed.Length} 元素のみ");
+            return inc.Length == 0 ? only : only + L.Loc(en: $" (with {join(inc)})", ja: $" ({join(inc)} を含む)");
         }
         var t = new List<string>();
-        if (inc.Length > 0) t.Add($"{join(inc)} 必須" + (exc.Length == 0 ? "、ほかの元素も可" : ""));
-        if (exc.Length > 0) t.Add(exc.Length <= 6 ? $"{join(exc)} を除く" : $"{join(exc.Take(3))} など {exc.Length} 元素を除く");
-        return string.Join("、", t);
+        if (inc.Length > 0) t.Add(L.Loc(en: $"With {join(inc)}", ja: $"{join(inc)} を含む"));
+        if (exc.Length > 0) t.Add(exc.Length <= 6 ? L.Loc(en: $"Without {join(exc)}", ja: $"{join(exc)} を含まない") : L.Loc(en: $"Without {join(exc.Take(3))}, … ({exc.Length} elements)", ja: $"{join(exc.Take(3))} など {exc.Length} 元素を含まない"));
+        return string.Join(L.Loc(en: "; ", ja: "、"), t);
     }
 
     private void buttonDetails_Click(object sender, EventArgs e)
@@ -503,7 +542,7 @@ public partial class FormFindCrystals : FormBase
             }
             if (Peaks.Length == 0)
             {
-                message = "ピークが見つかりません。感度を上げるか、[自分で選ぶ] で拾ってください。";
+                message = L.Loc(en: "No peak was found. Raise the sensitivity, or use [Manual].", ja: "ピークが見つかりません。[検出感度] を上げるか、[手動選択] で選んでください。");
                 return;
             }
             var request = new FindRequest(Peaks, Tolerance, Stretch, Required, Excluded);
@@ -535,7 +574,7 @@ public partial class FormFindCrystals : FormBase
     }
 
     /// <summary>AMCSD を読み込み (まだなら)、検索用の索引を作る。AMCSD は「結晶パラメーター」の画面と共用する</summary>
-    private async Task<CrystalFinder> PrepareFinder(CancellationToken token)
+    private async Task<PhaseSearcher> PrepareFinder(CancellationToken token)
     {
         var db = formMain.formCrystal.crystalDatabaseControl;
         bool hasAmcsd() => db.Table.Count > 0 && Enumerable.Range(0, db.Table.Count).Any(i => db.Table.GetDataType(i) == (byte)Crystal2.DataType.AMCSD);
@@ -547,14 +586,14 @@ public partial class FormFindCrystals : FormBase
             try
             {
                 if (!db.AMCSD_Checked) db.AMCSD_Checked = true; // 読み込みが始まる
-                else if (db.Enabled) throw new InvalidOperationException("AMCSD を読み込めませんでした。");
+                else if (db.Enabled) throw new InvalidOperationException(L.Loc(en: "AMCSD could not be loaded.", ja: "AMCSD を読み込めませんでした。"));
                 await loaded.Task.WaitAsync(TimeSpan.FromMinutes(2), token);
             }
             finally { db.ProgressChanged -= changed; }
-            if (!hasAmcsd()) throw new InvalidOperationException("AMCSD を読み込めませんでした。");
+            if (!hasAmcsd()) throw new InvalidOperationException(L.Loc(en: "AMCSD could not be loaded.", ja: "AMCSD を読み込めませんでした。"));
         }
         var data = Enumerable.Range(0, db.Table.Count).Where(i => db.Table.GetDataType(i) == (byte)Crystal2.DataType.AMCSD).Select(i => (byte[])db.Table.Rows[i][0]).ToArray();
-        return await Task.Run(() => new CrystalFinder(data, token), token);
+        return await Task.Run(() => new PhaseSearcher(data, token), token);
     }
     #endregion
 
@@ -650,23 +689,22 @@ public partial class FormFindCrystals : FormBase
         SuspendLayout();
         tableLayoutPanelRoot.SuspendLayout();
         skipEvent = true;
-        labelTarget.Text = has ? target.Name : "対象なし";
+        labelTarget.Text = has ? target.Name : L.Loc(en: "No profile", ja: "プロファイルなし");
         labelAxis.Text = AxisText;
         groupBoxPeaks.Enabled = has;
         radioButtonAuto.Checked = !has || !s.Manual;
         radioButtonManual.Checked = has && s.Manual;
-        labelAutoCount.Text = s?.Auto == null ? "未検出" : $"{s.Auto.Length} 本";
-        labelManualCount.Text = $"{s?.Hand.Count ?? 0} 本";
+        string count(int n) => L.Loc(en: n == 1 ? "1 peak" : $"{n} peaks", ja: $"{n} 本");
+        labelAutoCount.Text = s?.Auto == null ? "" : count(s.Auto.Length);
+        labelManualCount.Text = s == null || s.Hand.Count == 0 && !s.Manual ? "" : count(s.Hand.Count);
         buttonCopy.Visible = has && s.Manual && s.Auto is { Length: > 0 } && !replacing && !Picking;
-        buttonCopy.Text = $"自動の {s?.Auto?.Length ?? 0} 本をコピー";
         buttonCopy.Enabled = !busy;
         tableLayoutPanelReplace.Visible = replacing;
-        labelReplace.Text = replacing ? $"自分で選んだ {s.Hand.Count} 本を、自動の {s.Auto.Length} 本で置き換えます。" : "";
+        labelReplace.Text = replacing ? L.Loc(en: $"Replace your {count(s.Hand.Count)} with the {s.Auto.Length} automatic ones?", ja: $"いまの {s.Hand.Count} 本を、自動検出の {s.Auto.Length} 本に置き換えますか?") : "";
         tableLayoutPanelPick.Visible = has && s.Manual;
         buttonPick.Visible = !Picking;
         buttonFinishPick.Visible = Picking;
         buttonClearManual.Visible = has && s.Hand.Count > 0 && !Picking;
-        buttonClearManual.Text = $"手動の {s?.Hand.Count ?? 0} 本を消す";
         buttonPick.Enabled = !busy && shown && !editing;
         buttonClearManual.Enabled = !busy;
 
@@ -675,19 +713,22 @@ public partial class FormFindCrystals : FormBase
         buttonFind.Enabled = has && !busy && !editing && (!s.Manual || s.Hand.Count > 0);
         buttonStop.Visible = busy;
         buttonDetails.Enabled = has && !busy && !Picking;
-        buttonDetails.Text = (detailsOpen ? "▾" : "▸") + " 詳しい設定";
+        buttonDetails.Text = (detailsOpen ? "▾ " : "▸ ") + L.Loc(en: "Options", ja: "詳細設定");
         tableLayoutPanelDetailItems.Visible = detailsOpen;
         tableLayoutPanelDetailItems.Enabled = buttonDetails.Enabled;
         labelSensitivity.Visible = comboBoxSensitivity.Visible = !has || !s.Manual;
         var differ = new List<string>();
-        if (comboBoxTolerance.SelectedIndex != 1) differ.Add($"許容差 {comboBoxTolerance.Text}");
-        if (comboBoxStretch.SelectedIndex != 0) differ.Add($"d の伸縮 {comboBoxStretch.Text}");
-        if (comboBoxSensitivity.SelectedIndex != 1) differ.Add($"感度 {comboBoxSensitivity.Text}");
-        labelDetails.Text = differ.Count == 0 ? "標準" : string.Join("、", differ);
+        if (comboBoxTolerance.SelectedIndex != 1) differ.Add(L.Loc(en: $"d tolerance {comboBoxTolerance.Text}", ja: $"許容誤差 {comboBoxTolerance.Text}"));
+        if (comboBoxStretch.SelectedIndex != 0) differ.Add(L.Loc(en: $"scaling {comboBoxStretch.Text}", ja: $"伸縮 {comboBoxStretch.Text}"));
+        if (comboBoxSensitivity.SelectedIndex != 1) differ.Add(L.Loc(en: $"sensitivity {comboBoxSensitivity.Text}", ja: $"感度 {comboBoxSensitivity.Text}"));
+        labelDetails.Text = differ.Count == 0 ? L.Loc(en: "default", ja: "標準") : string.Join(L.Loc(en: ", ", ja: "、"), differ);
 
-        var set = has && s.Manual ? "自分で選んだ" : "自動の";
-        labelResult.Text = !has ? "" : busy ? (finder == null ? "データベースを準備中" : "検索中") : r == null ? "結果: まだ探していません" : stale ? "結果: 条件が変わりました" : r.Rows.Count == 0 ? $"結果: {set} {r.Request.D.Length} 本を使用、0 件"
-            : $"結果: {set} {r.Request.D.Length} 本を使用、{r.Rows.Count} 件{(r.Rows.Count >= 200 ? "まで表示" : "")}" + (selected == null && valid ? "\n候補を 1 件選ぶと、主画面に線が出ます。" : "");
+        int n = r?.Rows.Count ?? 0, m = r?.Request.D.Length ?? 0;
+        labelResult.Text = !has ? "" : busy ? (finder == null ? L.Loc(en: "Preparing the database", ja: "データベースを準備中") : L.Loc(en: "Searching", ja: "検索中")) : r == null ? ""
+            : stale ? L.Loc(en: "The conditions have changed", ja: "条件が変わりました")
+            : n == 0 ? L.Loc(en: $"No candidates, {count(m)}", ja: $"候補なし、ピーク {m} 本")
+            : n >= 200 ? L.Loc(en: $"Top {n} candidates, {count(m)}", ja: $"候補 {n} 件 (上位のみ)、ピーク {m} 本")
+            : L.Loc(en: n == 1 ? $"1 candidate, {count(m)}" : $"{n} candidates, {count(m)}", ja: $"候補 {n} 件、ピーク {m} 本");
         progressBar.Visible = busy;
         if (rows)
         {
@@ -696,7 +737,7 @@ public partial class FormFindCrystals : FormBase
                 foreach (var c in r.Rows)
                 {
                     var row = dataGridViewResult.Rows[dataGridViewResult.Rows.Add(c.Name, $"{c.Matched} / {c.Used}", $"{c.Deviation * 100:f2} %", $"{(c.Scale - 1) * 100:+0.0;-0.0;0.0} %")];
-                    row.Cells[0].ToolTipText = c.Members > 1 ? $"{c.Name}\n似た登録 {c.Members} 件を 1 行にまとめています" : c.Name;
+                    row.Cells[0].ToolTipText = c.Members > 1 ? $"{c.Name}\n" + L.Loc(en: $"{c.Members} similar entries are grouped", ja: $"似た登録 {c.Members} 件を 1 行にまとめています") : c.Name;
                     row.Tag = c;
                 }
             dataGridViewResult.ClearSelection();
@@ -707,9 +748,10 @@ public partial class FormFindCrystals : FormBase
 
         bool canRetry = zero && r.Passed > 0 && r.Request.D.Length >= 3 && Stretch == 0, back = valid && Stretch > 0;
         tableLayoutPanelRetry.Visible = canRetry || back;
-        buttonRetry.Text = back ? "伸縮なしで再検索" : "d の伸縮 ±5 % で再検索";
-        labelRetry.Text = back ? "すべての d を同じ割合で伸縮しています。偶然合う候補も増えています。" : "候補のすべての d を同じ割合で伸縮します。偶然合う候補も増えます。";
-        labelPreview.Text = added != "" ? $"{added} を追加済み" : selected != null ? $"仮表示中: {selected.Name}" : "仮表示なし";
+        buttonRetry.Text = back ? L.Loc(en: "Search without scaling", ja: "伸縮なしで再検索") : L.Loc(en: "Search with ±5 % scaling", ja: "格子の伸縮 ±5 % で再検索");
+        labelRetry.Text = back ? L.Loc(en: "All the d values are scaled by the same ratio. Accidental matches have also increased.", ja: "すべての d 値を同じ割合で伸縮しています。偶然合う候補も増えています。")
+            : L.Loc(en: "All the d values are scaled by the same ratio. Accidental matches also increase.", ja: "すべての d 値を同じ割合で伸縮します。偶然合う候補も増えます。");
+        labelPreview.Text = added != "" ? L.Loc(en: $"Added: {added}", ja: $"追加済み: {added}") : selected != null ? L.Loc(en: $"Selected: {selected.Name}", ja: $"選択中: {selected.Name}") : L.Loc(en: "None selected", ja: "未選択");
         buttonAdd.Enabled = CanAdd(selected);
 
         SetNext(buttonPick, has && s.Manual && s.Hand.Count == 0 && !busy);
@@ -717,21 +759,24 @@ public partial class FormFindCrystals : FormBase
         SetNext(buttonRetry, canRetry);
         SetNext(buttonAdd, buttonAdd.Enabled);
 
-        labelGuide.Text = !has ? "主画面でプロファイルを読み込んでください。"
-            : busy ? $"{target.Name} の候補を探しています。"
-            : editing ? "周期表で元素の条件を決めて、OK を押してください。"
+        var scaled = selected == null || selected.Scale == 1 ? "" : $"{(selected.Scale - 1) * 100:+0.0;-0.0} %";
+        labelGuide.Text = !has ? L.Loc(en: "Load a profile in the main window.", ja: "メイン画面でプロファイルを読み込んでください。")
+            : busy ? L.Loc(en: $"Searching for candidates for {target.Name}.", ja: $"{target.Name} の候補を検索しています。")
+            : editing ? L.Loc(en: "Specify the elements in the periodic table and press OK.", ja: "周期表で元素を指定して、OK を押してください。")
             : message != "" ? message
-            : Picking ? "グラフの山を Ctrl+クリック (またはダブルクリック) で追加します。Esc で終わります。"
-            : replacing ? "自分で選んだ組を、自動の組で置き換えますか。"
-            : added != "" ? $"{added} を結晶リストに追加しました。"
-            : !shown ? "この試料は主画面で表示されていません (一覧のチェックを付けると、線や旗が出ます)。"
-            : s.Manual && s.Hand.Count == 0 ? "[グラフで拾う] を押すか、[自動で検出] を選んでください。"
-            : stale ? "条件が変わりました。もう一度 [候補を探す] を押してください。"
-            : selected != null && !buttonAdd.Enabled ? $"{selected.Name} は、結晶リストに追加済みです。"
-            : selected != null ? $"{selected.Name} を{(selected.Scale == 1 ? "" : $"、格子を {(selected.Scale - 1) * 100:+0.0;-0.0} % 伸縮して")}仮表示しています。残すには [結晶リストに追加] を押します。"
-            : zero ? (r.Passed > 0 ? (r.Request.D.Length > 1 ? "2 本以上の位置が合う候補はありません。" : "位置の合う候補はありません。") : "元素の条件に合う結晶がありません。元素の条件を見直してください。")
-            : r != null ? "行を選ぶと、主画面に回折線を仮表示します。"
-            : s.Manual ? "[候補を探す] で、選んだピークの位置を比べます。" : "[候補を探す] でピークを検出し、位置を比べます。";
+            : Picking ? L.Loc(en: "Ctrl+click (or double-click) peaks of the profile to add them. Press Esc to finish.", ja: "プロファイルのピークを Ctrl+クリック (またはダブルクリック) で追加します。Esc で終了します。")
+            : replacing ? L.Loc(en: "Your manual selection will be replaced with the automatic peaks.", ja: "いまの手動選択を、自動検出の結果に置き換えます。")
+            : added != "" ? L.Loc(en: $"{added} was added to the crystal list.", ja: $"{added} を結晶リストに追加しました。")
+            : !shown ? L.Loc(en: "This profile is not shown. Check it in the profile list.", ja: "このプロファイルは表示されていません。プロファイルリストでチェックしてください。")
+            : s.Manual && s.Hand.Count == 0 ? L.Loc(en: "Press [Pick on profile], or select [Automatic].", ja: "[プロファイル上で選ぶ] を押すか、[自動検出] を選んでください。")
+            : stale ? L.Loc(en: "The conditions have changed. Press [Search] again.", ja: "条件が変わりました。もう一度 [検索] を押してください。")
+            : selected != null && !buttonAdd.Enabled ? L.Loc(en: $"{selected.Name} is already in the crystal list.", ja: $"{selected.Name} は、結晶リストに追加済みです。")
+            : selected != null ? L.Loc(en: $"The diffraction lines of {selected.Name}{(scaled == "" ? "" : $" (lattice scaled by {scaled})")} are shown. Press [Add to crystal list] to keep it.", ja: $"{selected.Name} の回折線を{(scaled == "" ? "" : $"、格子を {scaled} 伸縮して")}表示しています。残すには [結晶リストに追加] を押します。")
+            : zero ? (r.Passed == 0 ? L.Loc(en: "No crystal satisfies the elements. Review the elements.", ja: "元素の指定に合う結晶がありません。指定を見直してください。")
+                : m > 1 ? L.Loc(en: "No candidate matches two or more peaks.", ja: "2 本以上のピークが一致する候補はありません。") : L.Loc(en: "No candidate matches the peak.", ja: "ピークが一致する候補はありません。"))
+            : r != null ? L.Loc(en: "Select a candidate to show its diffraction lines on the profile.", ja: "候補を選ぶと、プロファイルに回折線を表示します。")
+            : s.Manual ? L.Loc(en: "Press [Search] to find candidates by the positions of the selected peaks.", ja: "[検索] を押すと、選んだピークの位置から候補を検索します。")
+            : L.Loc(en: "Press [Search] to detect the peaks and find candidates by their positions.", ja: "[検索] を押すと、ピークを検出し、その位置から候補を検索します。");
         skipEvent = false;
         tableLayoutPanelRoot.ResumeLayout();
         ResumeLayout();

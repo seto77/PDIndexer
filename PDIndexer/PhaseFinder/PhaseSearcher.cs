@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 
 namespace PDIndexer;
 
-/// <summary>261201Cl 追加 (試作): 「結晶をさがす」の検索の条件。観測した d (nm)、許容差と伸縮は比率</summary>
+/// <summary>261201Cl 追加 (試作): 「結晶相検索」の検索の条件。観測した d (nm)、許容差と伸縮は比率</summary>
 internal record FindRequest(double[] D, double Tolerance, double Stretch, byte[] Required, byte[] Excluded);
 
 /// <summary>261201Cl 追加 (試作): 候補 1 件。似た登録は 1 行にまとめる (Members が登録の数)</summary>
@@ -23,14 +23,14 @@ internal class FindCandidate
 }
 
 /// <summary>261201Cl 追加 (試作): 位置の照合による検索 (画面に依存しない)。登録の d は各結晶の強い線 最大 16 本</summary>
-internal class CrystalFinder
+internal class PhaseSearcher
 {
     private record Entry(float[] D, byte[] Elements, string Name, string Key, (double A, double B, double C, double Alpha, double Beta, double Gamma) Cell);
     private readonly Entry[] entries;
     /// <summary>登録の中身 (直列化したもの)。作った時点の参照を持つので、後で一覧の行が消えたり替わったりしても、別の結晶を指さない</summary>
     private readonly byte[][] data;
 
-    public CrystalFinder(byte[][] data, CancellationToken token)
+    public PhaseSearcher(byte[][] data, CancellationToken token)
     {
         this.data = data;
         entries = new Entry[data.Length];

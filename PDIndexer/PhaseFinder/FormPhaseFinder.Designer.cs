@@ -3,7 +3,7 @@ using System.Windows.Forms;
 
 namespace PDIndexer
 {
-    partial class FormFindCrystals
+    partial class FormPhaseFinder
     {
         /// <summary>
         /// Required designer variable.
@@ -167,7 +167,7 @@ namespace PDIndexer
             labelAxis.Name = "labelAxis";
             labelAxis.Size = new Size(326, 15);
             labelAxis.TabIndex = 1;
-            labelAxis.Text = "2θ (°)    照合: ピークの位置";
+            labelAxis.Text = "2θ (°)";
             //
             // groupBoxPeaks
             //
@@ -182,7 +182,7 @@ namespace PDIndexer
             groupBoxPeaks.Size = new Size(332, 170);
             groupBoxPeaks.TabIndex = 1;
             groupBoxPeaks.TabStop = false;
-            groupBoxPeaks.Text = "使うピーク";
+            groupBoxPeaks.Text = "検索に用いるピーク";
             //
             // tableLayoutPanelPeaks
             //
@@ -221,7 +221,7 @@ namespace PDIndexer
             radioButtonAuto.Size = new Size(268, 19);
             radioButtonAuto.TabIndex = 0;
             radioButtonAuto.TabStop = true;
-            radioButtonAuto.Text = "自動で検出";
+            radioButtonAuto.Text = "自動検出";
             radioButtonAuto.UseVisualStyleBackColor = true;
             radioButtonAuto.CheckedChanged += radioButtonSource_CheckedChanged;
             //
@@ -233,7 +233,7 @@ namespace PDIndexer
             labelAutoCount.Name = "labelAutoCount";
             labelAutoCount.Size = new Size(40, 15);
             labelAutoCount.TabIndex = 1;
-            labelAutoCount.Text = "未検出";
+            labelAutoCount.Text = "14 本";
             //
             // buttonCopy
             //
@@ -246,8 +246,8 @@ namespace PDIndexer
             buttonCopy.Name = "buttonCopy";
             buttonCopy.Size = new Size(126, 25);
             buttonCopy.TabIndex = 2;
-            buttonCopy.Text = "自動の 14 本をコピー";
-            toolTip.SetToolTip(buttonCopy, "自動で見つけたピークを、自分で選ぶ組に写します。余分な 1 本を外すなど、直してから探せます。\r\n自動の組は元のまま残ります。");
+            buttonCopy.Text = "自動検出から取り込む";
+            toolTip.SetToolTip(buttonCopy, "自動検出で見つけたピークを、手動選択に取り込みます。余分なピークを外すなど、直してから検索できます。\r\n自動検出の結果は、元のまま残ります。");
             buttonCopy.UseVisualStyleBackColor = true;
             buttonCopy.Click += buttonCopy_Click;
             //
@@ -281,7 +281,7 @@ namespace PDIndexer
             labelReplace.Name = "labelReplace";
             labelReplace.Size = new Size(263, 15);
             labelReplace.TabIndex = 0;
-            labelReplace.Text = "自分で選んだ 3 本を、自動の 12 本で置き換えます。";
+            labelReplace.Text = "いまの 3 本を、自動検出の 12 本に置き換えますか?";
             //
             // buttonReplace
             //
@@ -307,7 +307,7 @@ namespace PDIndexer
             buttonReplaceCancel.Name = "buttonReplaceCancel";
             buttonReplaceCancel.Size = new Size(75, 25);
             buttonReplaceCancel.TabIndex = 2;
-            buttonReplaceCancel.Text = "戻る";
+            buttonReplaceCancel.Text = "キャンセル";
             buttonReplaceCancel.UseVisualStyleBackColor = true;
             buttonReplaceCancel.Click += buttonReplaceCancel_Click;
             //
@@ -319,7 +319,7 @@ namespace PDIndexer
             radioButtonManual.Name = "radioButtonManual";
             radioButtonManual.Size = new Size(268, 19);
             radioButtonManual.TabIndex = 4;
-            radioButtonManual.Text = "自分で選ぶ";
+            radioButtonManual.Text = "手動選択";
             radioButtonManual.UseVisualStyleBackColor = true;
             radioButtonManual.CheckedChanged += radioButtonSource_CheckedChanged;
             //
@@ -364,8 +364,8 @@ namespace PDIndexer
             buttonPick.Name = "buttonPick";
             buttonPick.Size = new Size(83, 25);
             buttonPick.TabIndex = 0;
-            buttonPick.Text = "グラフで拾う";
-            toolTip.SetToolTip(buttonPick, "グラフの山を拾います。Ctrl+クリック (またはダブルクリック) で追加、クリックで選択、Ctrl+右クリックで削除。\r\n近くの頂点に吸着します (Alt を押している間は吸着しません)。Esc で拾い終わります。");
+            buttonPick.Text = "プロファイル上で選ぶ";
+            toolTip.SetToolTip(buttonPick, "プロファイルのピークを選びます。Ctrl+クリック (またはダブルクリック) で追加、クリックで選択、Ctrl+右クリックで削除。\r\n近くの頂点に吸着します (Alt を押している間は吸着しません)。Esc で終了します。");
             buttonPick.UseVisualStyleBackColor = true;
             buttonPick.Click += buttonPick_Click;
             //
@@ -379,7 +379,7 @@ namespace PDIndexer
             buttonFinishPick.Name = "buttonFinishPick";
             buttonFinishPick.Size = new Size(79, 25);
             buttonFinishPick.TabIndex = 1;
-            buttonFinishPick.Text = "拾い終わる";
+            buttonFinishPick.Text = "選択を終了";
             buttonFinishPick.UseVisualStyleBackColor = true;
             buttonFinishPick.Click += buttonFinishPick_Click;
             //
@@ -393,7 +393,7 @@ namespace PDIndexer
             buttonClearManual.Name = "buttonClearManual";
             buttonClearManual.Size = new Size(75, 25);
             buttonClearManual.TabIndex = 2;
-            buttonClearManual.Text = "手動の 3 本を消す";
+            buttonClearManual.Text = "全消去";
             buttonClearManual.UseVisualStyleBackColor = true;
             buttonClearManual.Click += buttonClearManual_Click;
             //
@@ -425,7 +425,7 @@ namespace PDIndexer
             buttonElements.Name = "buttonElements";
             buttonElements.Size = new Size(90, 25);
             buttonElements.TabIndex = 0;
-            buttonElements.Text = "元素を選ぶ...";
+            buttonElements.Text = "元素の指定...";
             toolTip.SetToolTip(buttonElements, "周期表で、必ず含む元素 (青) と含まない元素 (赤) を選びます。\r\n「Si と O だけ」にするには、全部を赤にしてから Si と O を黄に戻します。");
             buttonElements.UseVisualStyleBackColor = true;
             buttonElements.Click += buttonElements_Click;
@@ -438,7 +438,7 @@ namespace PDIndexer
             labelElements.Name = "labelElements";
             labelElements.Size = new Size(230, 15);
             labelElements.TabIndex = 1;
-            labelElements.Text = "制限なし";
+            labelElements.Text = "指定なし";
             //
             // tableLayoutPanelFind
             //
@@ -468,7 +468,7 @@ namespace PDIndexer
             buttonFind.Name = "buttonFind";
             buttonFind.Size = new Size(238, 32);
             buttonFind.TabIndex = 0;
-            buttonFind.Text = "候補を探す";
+            buttonFind.Text = "検索";
             buttonFind.UseVisualStyleBackColor = false;
             buttonFind.Click += buttonFind_Click;
             //
@@ -482,7 +482,7 @@ namespace PDIndexer
             buttonStop.Name = "buttonStop";
             buttonStop.Size = new Size(82, 32);
             buttonStop.TabIndex = 1;
-            buttonStop.Text = "検索を停止";
+            buttonStop.Text = "停止";
             buttonStop.UseVisualStyleBackColor = true;
             buttonStop.Click += buttonStop_Click;
             //
@@ -515,7 +515,7 @@ namespace PDIndexer
             buttonDetails.Name = "buttonDetails";
             buttonDetails.Size = new Size(90, 25);
             buttonDetails.TabIndex = 0;
-            buttonDetails.Text = "▸ 詳しい設定";
+            buttonDetails.Text = "▸ 詳細設定";
             buttonDetails.TextAlign = ContentAlignment.MiddleLeft;
             buttonDetails.UseVisualStyleBackColor = true;
             buttonDetails.Click += buttonDetails_Click;
@@ -563,7 +563,7 @@ namespace PDIndexer
             labelTolerance.Name = "labelTolerance";
             labelTolerance.Size = new Size(79, 15);
             labelTolerance.TabIndex = 0;
-            labelTolerance.Text = "位置の許容差";
+            labelTolerance.Text = "d 値の許容誤差";
             //
             // comboBoxTolerance
             //
@@ -575,7 +575,7 @@ namespace PDIndexer
             comboBoxTolerance.Name = "comboBoxTolerance";
             comboBoxTolerance.Size = new Size(121, 23);
             comboBoxTolerance.TabIndex = 1;
-            toolTip.SetToolTip(comboBoxTolerance, "観測した d と登録の d の差が、この割合より小さいときに「合った」とみなします。");
+            toolTip.SetToolTip(comboBoxTolerance, "観測した d 値と登録の d 値の差が、この割合より小さいときに「一致」とみなします。");
             comboBoxTolerance.SelectedIndexChanged += comboBox_SelectedIndexChanged;
             //
             // labelStretch
@@ -586,7 +586,7 @@ namespace PDIndexer
             labelStretch.Name = "labelStretch";
             labelStretch.Size = new Size(86, 15);
             labelStretch.TabIndex = 2;
-            labelStretch.Text = "d の一様な伸縮";
+            labelStretch.Text = "格子の伸縮";
             //
             // comboBoxStretch
             //
@@ -598,7 +598,7 @@ namespace PDIndexer
             comboBoxStretch.Name = "comboBoxStretch";
             comboBoxStretch.Size = new Size(121, 23);
             comboBoxStretch.TabIndex = 3;
-            toolTip.SetToolTip(comboBoxStretch, "高圧・高温などで格子が縮んだ (伸びた) 試料のとき、候補のすべての d を同じ割合で伸縮して比べます。\r\n大きくすると、偶然合う候補も増えます。");
+            toolTip.SetToolTip(comboBoxStretch, "高圧・高温などで格子が縮んだ (伸びた) 試料のとき、候補のすべての d 値を同じ割合で伸縮して比べます。\r\n大きくすると、偶然合う候補も増えます。");
             comboBoxStretch.SelectedIndexChanged += comboBox_SelectedIndexChanged;
             //
             // labelSensitivity
@@ -609,19 +609,19 @@ namespace PDIndexer
             labelSensitivity.Name = "labelSensitivity";
             labelSensitivity.Size = new Size(91, 15);
             labelSensitivity.TabIndex = 4;
-            labelSensitivity.Text = "自動検出の感度";
+            labelSensitivity.Text = "検出感度";
             //
             // comboBoxSensitivity
             //
             comboBoxSensitivity.Anchor = AnchorStyles.Left;
             comboBoxSensitivity.DropDownStyle = ComboBoxStyle.DropDownList;
-            comboBoxSensitivity.Items.AddRange(new object[] { "低い", "標準", "高い" });
+            comboBoxSensitivity.Items.AddRange(new object[] { "低", "標準", "高" });
             comboBoxSensitivity.Location = new Point(106, 56);
             comboBoxSensitivity.Margin = new Padding(3, 2, 3, 2);
             comboBoxSensitivity.Name = "comboBoxSensitivity";
             comboBoxSensitivity.Size = new Size(121, 23);
             comboBoxSensitivity.TabIndex = 5;
-            toolTip.SetToolTip(comboBoxSensitivity, "高くすると、弱いピークまで拾います (本数も増えます)。");
+            toolTip.SetToolTip(comboBoxSensitivity, "高くすると、弱いピークまで検出します (本数も増えます)。");
             comboBoxSensitivity.SelectedIndexChanged += comboBox_SelectedIndexChanged;
             //
             // labelResult
@@ -633,7 +633,7 @@ namespace PDIndexer
             labelResult.Name = "labelResult";
             labelResult.Size = new Size(326, 15);
             labelResult.TabIndex = 6;
-            labelResult.Text = "結果 (自動の 12 本を使用)";
+            labelResult.Text = "候補 12 件、ピーク 14 本";
             //
             // progressBar
             //
@@ -670,7 +670,7 @@ namespace PDIndexer
             // ColumnName
             //
             ColumnName.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
-            ColumnName.HeaderText = "結晶";
+            ColumnName.HeaderText = "結晶名";
             ColumnName.MinimumWidth = 76;
             ColumnName.Name = "ColumnName";
             ColumnName.ReadOnly = true;
@@ -678,25 +678,28 @@ namespace PDIndexer
             //
             // ColumnMatched
             //
-            ColumnMatched.HeaderText = "一致 / 使用";
+            ColumnMatched.HeaderText = "一致";
+            ColumnMatched.ToolTipText = "位置が一致したピークの数 / 検索に用いたピークの数";
             ColumnMatched.MinimumWidth = 48;
             ColumnMatched.Name = "ColumnMatched";
             ColumnMatched.ReadOnly = true;
             ColumnMatched.SortMode = DataGridViewColumnSortMode.NotSortable;
-            ColumnMatched.Width = 76;
+            ColumnMatched.Width = 60;
             //
             // ColumnDeviation
             //
-            ColumnDeviation.HeaderText = "ずれ";
+            ColumnDeviation.HeaderText = "d 値のずれ";
+            ColumnDeviation.ToolTipText = "一致したピークの、d 値の差 (割合) の二乗平均平方根";
             ColumnDeviation.MinimumWidth = 48;
             ColumnDeviation.Name = "ColumnDeviation";
             ColumnDeviation.ReadOnly = true;
             ColumnDeviation.SortMode = DataGridViewColumnSortMode.NotSortable;
-            ColumnDeviation.Width = 56;
+            ColumnDeviation.Width = 72;
             //
             // ColumnStretch
             //
             ColumnStretch.HeaderText = "伸縮";
+            ColumnStretch.ToolTipText = "観測に合わせるために、候補の格子を伸縮した割合";
             ColumnStretch.MinimumWidth = 48;
             ColumnStretch.Name = "ColumnStretch";
             ColumnStretch.ReadOnly = true;
@@ -731,7 +734,7 @@ namespace PDIndexer
             buttonRetry.Name = "buttonRetry";
             buttonRetry.Size = new Size(153, 25);
             buttonRetry.TabIndex = 0;
-            buttonRetry.Text = "d の伸縮 ±5 % で再検索";
+            buttonRetry.Text = "格子の伸縮 ±5 % で再検索";
             buttonRetry.UseVisualStyleBackColor = true;
             buttonRetry.Click += buttonRetry_Click;
             //
@@ -744,7 +747,7 @@ namespace PDIndexer
             labelRetry.Name = "labelRetry";
             labelRetry.Size = new Size(326, 15);
             labelRetry.TabIndex = 1;
-            labelRetry.Text = "すべての d を同じ割合で伸縮します。偶然合う候補も増えます。";
+            labelRetry.Text = "すべての d 値を同じ割合で伸縮します。偶然合う候補も増えます。";
             //
             // tableLayoutPanelAdd
             //
@@ -772,7 +775,7 @@ namespace PDIndexer
             labelPreview.Name = "labelPreview";
             labelPreview.Size = new Size(198, 31);
             labelPreview.TabIndex = 0;
-            labelPreview.Text = "仮表示なし";
+            labelPreview.Text = "未選択";
             labelPreview.TextAlign = ContentAlignment.MiddleLeft;
             //
             // buttonAdd
@@ -785,7 +788,7 @@ namespace PDIndexer
             buttonAdd.Size = new Size(122, 25);
             buttonAdd.TabIndex = 1;
             buttonAdd.Text = "結晶リストに追加(&A)";
-            toolTip.SetToolTip(buttonAdd, "仮表示している結晶を、主画面の結晶リストに加えます。押すまではリストは変わりません。");
+            toolTip.SetToolTip(buttonAdd, "選択中の候補を、メイン画面の結晶リストに加えます。押すまで、リストは変わりません。");
             buttonAdd.UseVisualStyleBackColor = true;
             buttonAdd.Click += buttonAdd_Click;
             //
@@ -803,7 +806,7 @@ namespace PDIndexer
             labelGuide.Padding = new Padding(2);
             labelGuide.Size = new Size(326, 36);
             labelGuide.TabIndex = 11;
-            labelGuide.Text = "[候補を探す] でピークを検出し、位置を比べます。";
+            labelGuide.Text = "[検索] を押すと、ピークを検出し、その位置から候補を検索します。";
             labelGuide.TextAlign = ContentAlignment.MiddleLeft;
             //
             // toolTip
@@ -813,7 +816,7 @@ namespace PDIndexer
             toolTip.IsBalloon = true;
             toolTip.ReshowDelay = 100;
             //
-            // FormFindCrystals
+            // FormPhaseFinder
             //
             AutoScaleDimensions = new SizeF(96F, 96F);
             AutoScaleMode = AutoScaleMode.Dpi;
@@ -824,12 +827,12 @@ namespace PDIndexer
             MaximizeBox = false;
             MinimizeBox = false;
             MinimumSize = new Size(300, 480);
-            Name = "FormFindCrystals";
+            Name = "FormPhaseFinder";
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.Manual;
-            Text = "結晶をさがす";
-            FormClosing += FormFindCrystals_FormClosing;
-            VisibleChanged += FormFindCrystals_VisibleChanged;
+            Text = "結晶相検索";
+            FormClosing += FormPhaseFinder_FormClosing;
+            VisibleChanged += FormPhaseFinder_VisibleChanged;
             tableLayoutPanelRoot.ResumeLayout(false);
             tableLayoutPanelRoot.PerformLayout();
             tableLayoutPanelTarget.ResumeLayout(false);
