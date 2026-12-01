@@ -5237,11 +5237,13 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                 }
                 return v.ToString("0E+0", System.Globalization.CultureInfo.InvariantCulture).PadLeft(11);
             }
+            var time = dp.IsCPS && dp.ExposureTime > 0 ? dp.ExposureTime : 1; // 261201Cl 追加: 1 ステップの露出時間 (CPS で表示しているときだけ使う。共有の変換と同じ条件)
             for (int i = 0; i < ptCount; i++)
             {
                 //var err = validErr ? dp.Profile.Err[i].Y : Math.Sqrt(dp.Profile.Pt[i].Y); // 261124Cl 変更前
                 //var err = hasErr && double.IsFinite(dp.Profile.Err[i].Y) ? dp.Profile.Err[i].Y : Math.Sqrt(dp.Profile.Pt[i].Y); // 261124Cl 変更 // 261201Cl 変更前
-                var err = hasErr && measured(i) ? dp.Profile.Err[i].Y : Math.Sqrt(dp.Profile.Pt[i].Y); // 261201Cl 変更: 負の誤差は、測った値とみなさない
+                //var err = hasErr && measured(i) ? dp.Profile.Err[i].Y : Math.Sqrt(dp.Profile.Pt[i].Y); // 261201Cl 変更前: CPS のときも √I (計数の誤差の式) で補っていた。負の誤差は、測った値とみなさない
+                var err = hasErr && measured(i) ? dp.Profile.Err[i].Y : Math.Sqrt(dp.Profile.Pt[i].Y / time); // 261201Cl 変更 (作者の決定): CPS の強度 I = N/T の誤差は √N/T = √(I/T)
                 writer.WriteLine($" {field(dp.Profile.Pt[i].X * div)} {field(dp.Profile.Pt[i].Y)} {field(err)}");
             }
             writer.Close();
