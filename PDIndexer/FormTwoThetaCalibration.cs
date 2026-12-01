@@ -200,6 +200,16 @@ namespace PDIndexer
             if (!LinearProfiles.TryCreate(formMain.dataSet.DataTableProfile.Items, [dp], axis, out var linear, out reason)) return false;
             var work = linear[dp];
 
+            // 261201Cl 追加: 補正の前の角度 (横軸のシフトの後)
+            work.DoesTwoThetaOffset = false;
+            work.SetConvertedProfile(axis);
+            double[] before = [.. work.ConvertedProfile.Pt.Select(p => p.X)];
+            static double apply(double u, double[] c)
+            {
+                var t = Math.Tan(u / 360 * Math.PI);
+                return u + c[0] + c[1] * t + c[2] * t * t;
+            }
+
             // 次数より上の係数は使わない (画面の式のとおり)
             double[] c = dp.DoesTwoThetaOffset ? [dp.TwoThetaOffsetCoeff0, parameters > 1 ? dp.TwoThetaOffsetCoeff1 : 0, parameters > 2 ? dp.TwoThetaOffsetCoeff2 : 0] : [0, 0, 0];
             bool observe(double[] c, out List<(Plane Plane, double XCalc, double XObs, PeakFunction Function)> peaks, out string why)
@@ -208,8 +218,10 @@ namespace PDIndexer
                 (work.TwoThetaOffsetCoeff0, work.TwoThetaOffsetCoeff1, work.TwoThetaOffsetCoeff2) = (c[0], c[1], c[2]);
                 work.SetConvertedProfile(axis);
                 peaks = [];
-                for (int i = 1; i < work.Profile.Pt.Count; i++) // 補正で角度の順が入れ替わる係数は使わない
-                    if (!(work.Profile.Pt[i].X > work.Profile.Pt[i - 1].X))
+                //for (int i = 1; i < work.Profile.Pt.Count; i++) // 補正で角度の順が入れ替わる係数は使わない // 261201Cl 変更前: 変換の中で並べ替えられた後なので、入れ替わりが分からなかった
+                //    if (!(work.Profile.Pt[i].X > work.Profile.Pt[i - 1].X))
+                for (int i = 1; i < before.Length; i++) // 261201Cl 変更: 補正の前の角度の順に、補正の式の値を調べる
+                    if (before[i] > before[i - 1] && !(apply(before[i], c) > apply(before[i - 1], c)))
                     {
                         why = Crystallography.Localization.Loc(en: "The calibration function is not monotonic in the measured range.", ja: "補正の式が、測定の範囲で単調になりません。");
                         return false;
@@ -217,6 +229,10 @@ namespace PDIndexer
                 return formMain.formFitting.TryFitLinear(work.Profile.Pt, axis, out peaks, out why);
             }
             static double rms(List<(Plane Plane, double XCalc, double XObs, PeakFunction Function)> p) => Math.Sqrt(p.Average(q => (q.XCalc - q.XObs) * (q.XCalc - q.XObs)));
+
+            // 261201Cl 追加: 較正前の残差は、いま使っている係数の全部で求める (次数を下げたときに、いまより悪い係数を採用しないように)
+            List<(Plane Plane, double XCalc, double XObs, PeakFunction Function)> currentPeaks = null;
+            if (dp.DoesTwoThetaOffset && !observe([dp.TwoThetaOffsetCoeff0, dp.TwoThetaOffsetCoeff1, dp.TwoThetaOffsetCoeff2], out currentPeaks, out reason)) return false;
 
             if (!observe(c, out var peaks, out reason)) return false;
             if (peaks.Select(p => Math.Round(p.XCalc, 6)).Distinct().Count() < parameters)
@@ -268,6 +284,19 @@ namespace PDIndexer
             {
                 reason = Crystallography.Localization.Loc(en: "The residual could not be made smaller.", ja: "残差を小さくできませんでした。");
                 return false;
+            }
+            if (currentPeaks != null) // 261201Cl 追加
+            {
+                var common = currentPeaks.Select(p => p.Plane).ToHashSet();
+                var after = peaks.Where(p => common.Contains(p.Plane)).ToList();
+                rmsBefore = rms(currentPeaks);
+                if (after.Count < common.Count || rms(after) > rmsBefore + 1E-9)
+                {
+                    reason = Crystallography.Localization.Loc(
+                        en: $"The coefficients in use give a smaller residual ({rmsBefore:g3}° → {(after.Count < common.Count ? double.NaN : rms(after)):g3}°), so they were kept. To start again, turn off the 2θ calibration first.",
+                        ja: $"いまの係数の方が残差が小さいので、変えませんでした ({rmsBefore:g3}° → {(after.Count < common.Count ? double.NaN : rms(after)):g3}°)。やり直すときは、先に 2θ の補正をオフにしてください。");
+                    return false;
+                }
             }
             coeff = (c[0], c[1], c[2]);
             return true;

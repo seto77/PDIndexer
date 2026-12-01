@@ -50,14 +50,34 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
     private void buttonDeleteProfile_Click(object sender, EventArgs e)
     {
         if (bindingSourceProfile.Position >= 0)
+        {
+            // 261201Cl 追加: 背景として参照されているものを消すと、参照している側の背景の差し引きがオフになるので、先に確かめる
+            var referrers = LinearProfiles.Referrers(dataSetProfile.DataTableProfile.Items, formMain.CurrentProfile);
+            if (referrers.Count > 0 && MessageBox.Show(this, Crystallography.Localization.Loc(
+                en: $"{formMain.CurrentProfile.Name} is used as the background of: {string.Join(", ", referrers.Take(5).Select(d => d.Name))}\r\nIf it is deleted, their background subtraction will be turned off. Delete it?",
+                ja: $"{formMain.CurrentProfile.Name} は、次の測定の背景に使われています: {string.Join(", ", referrers.Take(5).Select(d => d.Name))}\r\n削除すると、それらの背景の差し引きはオフになります。削除しますか?"),
+                PdiText.TitleWarning, MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) != DialogResult.OK) return;
             DeleteProfiles(bindingSourceProfile.Position);
+        }
     }
     public void DeleteProfiles(int n)
     {
         if (n >= 0 && n < bindingSourceProfile.Count)
         {
+            // 261201Cl 追加: 消すものを背景に参照しているものは、差し引きをオフにする (残すと、軸や縦軸を替えた後も、最後の軸の値を引き続けた)
+            var referrers = LinearProfiles.Referrers(dataSetProfile.DataTableProfile.Items, dataSetProfile.DataTableProfile.Items[n]);
             skipEvent = true;
             dataSetProfile.DataTableProfile.Rows.RemoveAt(n);
+            foreach (var d in referrers)
+            {
+                (d.SubtractBackground, d.BackgroundReferrenceProfile) = (false, null);
+                d.SetConvertedProfile(formMain.HorizontalAxisProperty);
+                UpdateDependents(d);
+            }
+            if (referrers.Count > 0)
+                formMain.ShowStatus(Crystallography.Localization.Loc(
+                    en: $"The background subtraction was turned off: {string.Join(", ", referrers.Take(5).Select(d => d.Name))}",
+                    ja: $"背景の差し引きをオフにしました: {string.Join(", ", referrers.Take(5).Select(d => d.Name))}"));
             //if (dataSet.DataTableProfile.Rows.Count == 1)
             bindingSourceProfile.Position = 0;
             if (n < dataSetProfile.DataTableProfile.Rows.Count)
@@ -186,6 +206,7 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
             dp.BgPointsNumber = numericBoxBgPointsNumber.ValueInteger;
             dp.getBgPointsAuto();
             dp.SetSmoothingProfile();
+            UpdateDependents(dp); // 261201Cl 追加
             formMain.Draw();
         }
     }
@@ -197,6 +218,14 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
         {
             setCommentOption((DiffractionProfile2)((DataRowView)bindingSourceProfile.Current).Row[1]);
         }
+    }
+
+    /// <summary>261201Cl 追加: dp の曲線が変わった後に、dp を背景として参照しているものを作り直し、当てはめの画面が出ていれば当てはめ直す</summary>
+    internal void UpdateDependents(DiffractionProfile2 dp)
+    {
+        foreach (var d in LinearProfiles.Dependents(dataSetProfile.DataTableProfile.Items, dp))
+            d.SetConvertedProfile(formMain.HorizontalAxisProperty);
+        formMain.formFitting.RefitIfChanged();
     }
 
     /// <summary>
@@ -219,8 +248,7 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
             setCommentOption(dp);
 
             dp.SetConvertedProfile(formMain.HorizontalAxisProperty);
-            foreach (var d in LinearProfiles.Dependents(dataSetProfile.DataTableProfile.Items, dp)) // 261201Cl 追加: 背景としてこのプロファイルを参照しているもの (以前は、変える前の背景を引いたまま残った)
-                d.SetConvertedProfile(formMain.HorizontalAxisProperty);
+            UpdateDependents(dp); // 261201Cl 追加: 背景としてこのプロファイルを参照しているもの (以前は、変える前の背景を引いたまま残った)
             checkBoxRemoveKalpha2.ForeColor = dp.Kalpha2RemovalSkipped ? Color.Red : SystemColors.ControlText; // 261124Cl 追加: この横軸では Kα2 を除去できないことを示す
             formMain.ReportKalpha2RemovalSkipped(); // 261124Cl 追加
 
@@ -243,6 +271,7 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
         }
         foreach (var dp in LinearProfiles.InReferenceOrder(dataSetProfile.DataTableProfile.Items)) // 261201Cl 変更: 背景に参照されているものを先に変換する
             dp.SetConvertedProfile(formMain.HorizontalAxisProperty);
+        formMain.formFitting.RefitIfChanged(); // 261201Cl 追加
         formMain.SetDrawRangeLimit();
         formMain.Draw();
     }
@@ -305,7 +334,19 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
             && (dp.BgMode != BackgroundMode.ReferrenceProfile || dp.BackgroundReferrenceProfile == null
                 || dataSetProfile.DataTableProfile.Items.Any(d => ReferenceEquals(d.Profile, dp.BackgroundReferrenceProfile))); // 261201Cl 条件を追加: 一覧に無い参照は引かない
         dp.BackgroundReferrenceScale = numericBoxBackgroundReferrenceScale.Value;
-
+        // 261201Cl 追加: 参照が循環するとき (参照先の背景が、直接または間接に、このプロファイルを参照している) は引かない
+        if (dp.SubtractBackground && dp.BgMode == BackgroundMode.ReferrenceProfile && dp.BackgroundReferrenceProfile != null
+            && LinearProfiles.Dependents(dataSetProfile.DataTableProfile.Items, dp).FirstOrDefault(d => ReferenceEquals(d.Profile, dp.BackgroundReferrenceProfile)) is { } looped)
+        {
+            dp.SubtractBackground = false;
+            var skip = skipEvent;
+            skipEvent = true;
+            checkBoxBackgroundSubtraction.Checked = false;
+            skipEvent = skip;
+            formMain.ShowStatus(Crystallography.Localization.Loc(
+                en: $"The background was not subtracted, because the background of {looped.Name} refers to {dp.Name}. Please select another reference.",
+                ja: $"{looped.Name} の背景が {dp.Name} を参照しているので、背景を引きません。別の参照先を選んでください。"));
+        }
     }
 
     /// <summary>261201Cl 追加: 一覧で選ばれているプロファイルを、背景の参照先にする (自分自身は参照にしない)</summary>
@@ -795,10 +836,13 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
             for (int i = 0; i < dp.Length; i++)
             {
                 var (values, errors) = dp[i].Profile.GetValuesAndErrors(xs);
+                // 261201Cl 追加: 誤差が強度と対になっていないもの、全部 0 のもの (誤差の無い測定から作られたもの) は、誤差が無いとみなす
+                var hasErr = dp[i].Profile.Err.Count == dp[i].Profile.Pt.Count && dp[i].Profile.Err.Any(e => e.Y > 0);
                 for (int j = 0; j < xs.Length; j++)
                 {
                     sum[j] += values[j] / dp.Length;
-                    if (double.IsFinite(errors[j]) && errors[j] != 0) // NaN の σ (測っていない点) は数えない
+                    //if (double.IsFinite(errors[j]) && errors[j] != 0) // NaN の σ (測っていない点) は数えない // 261201Cl 変更前: 実測の 0 も数えず、欠測が混じると、測ったものだけの誤差になっていた
+                    if (hasErr && double.IsFinite(errors[j]) && errors[j] >= 0) // 261201Cl 変更
                     {
                         errSq[j] += errors[j] * errors[j];
                         errN[j]++;
@@ -810,7 +854,7 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
             {
                 p.Pt.Add(new PointD(xs[j], sum[j]));
                 //p.Err.Add(new PointD(xs[j], errN[j] != 0 ? Math.Sqrt(errSq[j]) / errN[j] : 0)); // 261201Cl 変更前: 誤差が無いのに 0 (誤差が無限に小さい) と書いていた
-                p.Err.Add(new PointD(xs[j], errN[j] != 0 ? Math.Sqrt(errSq[j]) / errN[j] : double.NaN)); // 261201Cl 変更
+                p.Err.Add(new PointD(xs[j], errN[j] == dp.Length ? Math.Sqrt(errSq[j]) / dp.Length : double.NaN)); // 261201Cl 変更: 全部の測定に誤差がある点だけ (1 本でも欠測なら、平均の誤差も欠測)
             }
         }
         else if (radioButtonTwoProfiles.Checked

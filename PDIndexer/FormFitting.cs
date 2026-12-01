@@ -127,6 +127,7 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
     {
         if (TargetCrystal == null)
             return "";
+        RefitIfChanged(); // 261201Cl 追加
 
         var sb = new StringBuilder();
         //sb.Append("Checked\thkl\tCalculated X\tFunction\tObserved X\tObserved X err (1sigma)\tObserved FWHM\tObserved Intensity\tRwp (%)\r\n"); // 261124Cl 変更前
@@ -263,7 +264,7 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
         if (!(formMain.bindingSourceProfile.Position >= 0 && (dp = (DiffractionProfile2)((DataRowView)formMain.bindingSourceProfile.Current).Row[1]) != null)) return;
 
         TargetProfile = dp.Profile;
-        (fittedMeasurement, fittedCrystal) = (dp, TargetCrystal); // 261201Cl 追加
+        (fittedMeasurement, fittedCrystal, fittedState) = (dp, TargetCrystal, FittingState()); // 261201Cl 追加
         var sw = Stopwatch.StartNew(); //260712Cl new Stopwatch()+Start() → StartNew()
 
         var checkedCrystals = formMain.dataSet.DataTableCrystal.CheckedItems;
@@ -509,7 +510,35 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
     /// <summary>261201Cl 追加: 直前の Fitting の対象 (別の測定・別の結晶に、前の候補を確定しないため)</summary>
     private DiffractionProfile2 fittedMeasurement;
     private Crystal fittedCrystal;
-    private bool IsFittedTarget => ReferenceEquals(fittedCrystal, TargetCrystal) && ReferenceEquals(fittedMeasurement, formMain.CurrentProfile);
+    private int fittedState;
+    /// <summary>261201Cl 追加: 当てはめの結果を左右するもの (曲線の点・チェックした面の位置と条件) の値から作る数。当てはめた後に測定が加工されたかどうかを、これで見分ける</summary>
+    private int FittingState()
+    {
+        var h = new HashCode();
+        foreach (var q in formMain.CurrentProfile?.Profile.Pt ?? [])
+        {
+            h.Add(q.X);
+            h.Add(q.Y);
+        }
+        foreach (var p in formMain.dataSet.DataTableCrystal.CheckedItems.SelectMany(c => c.Plane).Where(p => p.IsFittingChecked))
+        {
+            h.Add(p.d);
+            h.Add(p.SerchOption);
+            h.Add(p.SerchRange);
+            h.Add(p.FWHM);
+        }
+        h.Add(SerchRangeFactor);
+        h.Add(checkBoxPatternDecomposition.Checked);
+        h.Add(radioButtonEachCrystal.Checked);
+        return h.ToHashCode();
+    }
+    private bool IsFittedTarget => ReferenceEquals(fittedCrystal, TargetCrystal) && ReferenceEquals(fittedMeasurement, formMain.CurrentProfile) && fittedState == FittingState();
+
+    /// <summary>261201Cl 追加: 画面が出ていて、測定などが当てはめた後に変わっていれば、当てはめ直す</summary>
+    internal void RefitIfChanged()
+    {
+        if (Visible && TargetCrystal != null && !IsFittedTarget) Fitting();
+    }
 
     /// <summary>261201Cl 追加: 選択中の結晶が、結晶リストでチェックされているか (チェックされていない結晶は当てはめない)</summary>
     internal bool IsTargetChecked => bindingSourceCrystals.Current is DataRowView v && v.Row[0] is true;
@@ -1675,6 +1704,7 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
         // 261124Cl 追加: フィットはチェックした結晶だけを計算するので、チェックを外した結晶の (古い) 実測値は送らない
         if (TargetCrystal == null || !formMain.dataSet.DataTableCrystal.CheckedItems.Contains(TargetCrystal))
             return;
+        RefitIfChanged(); // 261201Cl 追加
 
         //formMain.formCellFinder.dataSet1.Tables[0].Rows.Clear(); // 261201Cl 変更前: 送るものが無くても、両方の表を先に消していた (Simple だけのときは、原子位置探索の手入力が消えた)
         //formMain.formAtomicPositionFinder.dataSet.DataTableDiffractionData.Rows.Clear();

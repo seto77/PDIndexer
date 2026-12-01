@@ -91,6 +91,10 @@ internal static class LinearProfiles
         return list;
     }
 
+    /// <summary>背景として source を、直接に参照しているもの</summary>
+    internal static List<DiffractionProfile2> Referrers(IReadOnlyList<DiffractionProfile2> all, DiffractionProfile2 source)
+        => [.. all.Where(d => !ReferenceEquals(d, source) && UsesReference(d) && ReferenceEquals(d.BackgroundReferrenceProfile, source.Profile))];
+
     private static bool UsesReference(DiffractionProfile2 d) => d.SubtractBackground && d.BgMode == BackgroundMode.ReferrenceProfile && d.BackgroundReferrenceProfile != null;
 
     private static Dictionary<Profile, DiffractionProfile2> Owners(IReadOnlyList<DiffractionProfile2> all)

@@ -179,14 +179,14 @@ public partial class FormDataConverter : FormBase //260604Cl Form→FormBase (F1
         for (int i = 0; i < EDXControls.Count && i < channels.Length; i++)
         {
             var saved = settings.Detectors.FirstOrDefault(d => d.Channel == channels[i]);
-            EDXControls[i].DetectorName = $"#{channels[i]}";
+            EDXControls[i].DetectorName = channels[i] < EdxReader.Unnumbered ? $"#{channels[i]}" : $"#{channels[i] - EdxReader.Unnumbered + 1}";
             EDXControls[i].EGC = EdxReader.RepairEGC(saved?.EGC);
             EDXControls[i].Valid = channels.Length == 1 || (saved?.Valid ?? true);
         }
         LowEnergyCutoff = settings.CutoffEnabled;
         LowEnergyCutoffValue = settings.Cutoff;
         (edxChannels, calibrationPath, calibrationHeading) = (channels, settings.CalibrationPath ?? "", settings.CalibrationHeading ?? "");
-        buttonCalibrationHistory.Visible = true;
+        buttonCalibrationHistory.Visible = channels.All(c => c < EdxReader.Unnumbered); // 履歴は検出器の番号で対応させるので、番号の無いファイルでは出さない
     }
 
     /// <summary>261201Cl 追加: いま欄に出している検出器の番号と、較正履歴のファイル・見出し (確定するまでの控え)</summary>

@@ -365,7 +365,20 @@ public partial class FormSequentialAnalysis : FormBase //260604Cl Form→FormBas
         sw.Restart();
         var crystal = formMain.formFitting.TargetCrystal;
         //ストレス解析モードかどうか。
-        var stressMode = formMain.dataSet.DataTableProfile.Rows[0][1].ToString().EndsWith("whole");
+        //var stressMode = formMain.dataSet.DataTableProfile.Rows[0][1].ToString().EndsWith("whole"); // 261201Cl 変更前: 並べ替えで全体の積分が先頭から動くと、応力解析にならなかった
+        // 261201Cl 変更: 全体の積分 (名前が whole で終わるもの) が先頭にあるか、先頭でなくても、ほかがすべて角度の付いた名前のとき
+        var profiles = formMain.dataSet.DataTableProfile.Items.ToArray();
+        // 最後の '-' の後の数値 (負の角度 "sample--30.5"、指数 "sample-1e-3" も)
+        static string angleText(string name)
+        {
+            var match = System.Text.RegularExpressions.Regex.Match(name, @"-\s*([+-]?\d+(?:[.,]\d+)?(?:[eE][+-]?\d+)?)\s*$");
+            return match.Success ? match.Groups[1].Value : name[(name.LastIndexOf('-') + 1)..];
+        }
+        // 261124Cl 不変カルチャ ("30.5") と現在のカルチャ ("30,5") の両方で試す
+        static bool tryAngle(string name, out double angle)
+            => double.TryParse(angleText(name), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out angle) || double.TryParse(angleText(name), out angle);
+        var whole = Array.FindIndex(profiles, d => d.ToString().EndsWith("whole"));
+        var stressMode = whole == 0 || whole > 0 && profiles.Where((_, i) => i != whole).All(d => tryAngle(d.Name, out _));
         //Flexibleモードかどうか
         var flex = crystal.FlexibleMode;
 
@@ -382,27 +395,24 @@ public partial class FormSequentialAnalysis : FormBase //260604Cl Form→FormBas
         if (checkBoxStartNumber.Checked && checkBoxLoop.Checked)
             targetList.AddRange(Enumerable.Range(0, numericBoxStartNumber.ValueInteger));
         if (stressMode)
-            targetList.Remove(0);
+            targetList.RemoveAll(i => i == whole); // 261201Cl ← targetList.Remove(0)
         targetList.RemoveAll(i => i < 0 || i >= total); // 261201Cl 追加: 開始番号がプロファイルの数を超えるとき
         if (targetList.Count == 0) return; // 261201Cl 追加
 
         // 261201Cl 変更: 応力解析の角度は、画面の状態を変える前に全部読む (以前は途中で読めないと、主画面が使えないまま黙って終わった)
-        var names = targetList.ToDictionary(i => i, i => ((DiffractionProfile2)formMain.dataSet.DataTableProfile.Rows[i][1]).Name);
+        var names = targetList.ToDictionary(i => i, i => profiles[i].Name);
         var angles = new Dictionary<int, double>();
         if (stressMode)
             foreach (var i in targetList)
             {
-                // 最後の '-' の後の数値 (負の角度 "sample--30.5"、指数 "sample-1e-3" も)
-                var match = System.Text.RegularExpressions.Regex.Match(names[i], @"-\s*([+-]?\d+(?:[.,]\d+)?(?:[eE][+-]?\d+)?)\s*$");
-                names[i] = match.Success ? match.Groups[1].Value : names[i][(names[i].LastIndexOf('-') + 1)..];
-                // 261124Cl 不変カルチャ ("30.5") と現在のカルチャ ("30,5") の両方で試す
-                if (!double.TryParse(names[i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var angle) && !double.TryParse(names[i], out angle))
+                if (!tryAngle(profiles[i].Name, out var angle))
                 {
                     MessageBox.Show(Crystallography.Localization.Loc(
-                        en: $"The angle could not be read from the profile name: {((DiffractionProfile2)formMain.dataSet.DataTableProfile.Rows[i][1]).Name}",
-                        ja: $"プロファイルの名前から角度を読めませんでした: {((DiffractionProfile2)formMain.dataSet.DataTableProfile.Rows[i][1]).Name}"));
+                        en: $"The angle could not be read from the profile name: {profiles[i].Name}",
+                        ja: $"プロファイルの名前から角度を読めませんでした: {profiles[i].Name}"));
                     return;
                 }
+                names[i] = angleText(profiles[i].Name);
                 angles[i] = angle / 180 * Math.PI;
             }
 
@@ -439,7 +449,7 @@ public partial class FormSequentialAnalysis : FormBase //260604Cl Form→FormBas
         var initCell = CellState.Of(crystal);
         var initPlanes = crystal.Plane.Select(p => (Plane: p, p.XCalc, p.d)).ToArray();
         var initSettings = crystal.Plane.GroupBy(p => IndexKey(p.strHKL)).Where(g => g.Count() == 1).ToDictionary(g => g.Key, g => (g.First().IsFittingChecked, g.First().SerchOption, g.First().SerchRange, g.First().FWHM)); // チェックしていない面の条件も戻す
-        var (initEnabled, initSkipDrawing, initSkipFitting) = (formMain.Enabled, formMain.SkipDrawing, formMain.formFitting.SkipFitting);
+        var (initEnabled, initSkipDrawing, initSkipFitting, initProfileEnabled) = (formMain.Enabled, formMain.SkipDrawing, formMain.formFitting.SkipFitting, formMain.formProfile.Enabled);
         var initialPosition = formMain.bindingSourceProfile.Position;
         var checkStates = Enumerable.Range(0, total).Select(formMain.dataSet.DataTableProfile.GetItemChecked).ToArray();
         var completed = false;
@@ -476,11 +486,14 @@ public partial class FormSequentialAnalysis : FormBase //260604Cl Form→FormBas
         {
             if (eos != null) formMain.toolStripButtonEquationOfState.Checked = true;
             formMain.dataSet.DataTableProfile.AllUnchecked = true; //現在のプロファイルのチェックを全て外す
-            formMain.Enabled = false;
+            formMain.Enabled = formMain.formProfile.Enabled = false; // 261201Cl 変更: プロファイルの設定の画面からも、一覧を変えられないようにする
             //ここから、メインのループ
             foreach (var i in targetList)
             {
                 formMain.SkipDrawing = true;//メイン画面の描画をキャンセル
+                if (formMain.dataSet.DataTableProfile.Rows.Count != total || !ReferenceEquals(formMain.dataSet.DataTableProfile.Rows[i][1], profiles[i])) // 261201Cl 追加: 開始時の測定でないものを、その名前で記録しない
+                    throw new InvalidOperationException(Crystallography.Localization.Loc(
+                        en: "The sequential analysis was stopped, because the profile list was changed.", ja: "プロファイルの一覧が変わったので、逐次解析を中断しました。"));
                 formMain.bindingSourceProfile.Position = i;
                 formMain.dataSet.DataTableProfile.SetItemChecked(formMain.bindingSourceProfile.Position, true);
 
@@ -596,13 +609,14 @@ public partial class FormSequentialAnalysis : FormBase //260604Cl Form→FormBas
             }
             finally // 戻す途中で例外になっても、画面は使えるようにする
             {
-                (formMain.Enabled, formMain.SkipDrawing, formMain.formFitting.SkipFitting) = (initEnabled, initSkipDrawing, initSkipFitting);
+                (formMain.Enabled, formMain.SkipDrawing, formMain.formFitting.SkipFitting, formMain.formProfile.Enabled) = (initEnabled, initSkipDrawing, initSkipFitting, initProfileEnabled);
                 running = false;
                 if (!completed)
                     toolStripStatusLabel1.Text = "Aborted";
             }
             formMain.formFitting.ChangeCrystalFromMainForm(); // 元の測定と格子で、当てはめ直す
             formMain.Draw();
+            formMain.BeginInvoke(formMain.ProcessClipboardQueue); // 261201Cl 追加: 解析の間に届いた測定などを、結果を書き終えてから受け取る
         }
 
         Clipboard.SetDataObject(
