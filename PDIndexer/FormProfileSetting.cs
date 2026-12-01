@@ -361,14 +361,53 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
 
     }
 
+    /// <summary>261201Cl 追加: 元の横軸の欄に、選んだときに出した値</summary>
+    private HorizontalAxisProperty loadedAxis;
+
+    /// <summary>261201Cl 追加: 2θ の補正の係数を 3 つまとめて入れ、そのプロファイル (と、背景として参照しているもの) を変換し直す</summary>
+    internal void ApplyTwoThetaOffset(DiffractionProfile2 dp, bool does, double c0, double c1, double c2)
+    {
+        (dp.DoesTwoThetaOffset, dp.TwoThetaOffsetCoeff0, dp.TwoThetaOffsetCoeff1, dp.TwoThetaOffsetCoeff2) = (does, c0, c1, c2);
+        dp.SetConvertedProfile(formMain.HorizontalAxisProperty);
+        foreach (var d in LinearProfiles.Dependents(dataSetProfile.DataTableProfile.Items, dp))
+            d.SetConvertedProfile(formMain.HorizontalAxisProperty);
+        if (ReferenceEquals(formMain.CurrentProfile, dp))
+            bindingSource_CurrentChanged(this, EventArgs.Empty); // 欄に出し、当てはめ直す
+        formMain.SetDrawRangeLimit();
+        formMain.Draw();
+    }
+
     private void buttonChangeSouceXAxis_Click(object sender, EventArgs e)
     {
         if (bindingSourceProfile.Position >= 0)
         {
             DiffractionProfile2 dp = (DiffractionProfile2)((DataRowView)bindingSourceProfile.Current).Row[1];
-            dp.SrcProperty.AxisMode = xAxisUserControl.AxisMode;
-            dp.SrcProperty.EnergyTakeoffAngle = xAxisUserControl.TakeoffAngle;
-            dp.SrcProperty.WaveLength = xAxisUserControl.WaveLength;
+            //dp.SrcProperty.AxisMode = xAxisUserControl.AxisMode; // 261201Cl 変更前: 線源・線種・単位などの訂正が反映されなかった
+            //dp.SrcProperty.EnergyTakeoffAngle = xAxisUserControl.TakeoffAngle;
+            //dp.SrcProperty.WaveLength = xAxisUserControl.WaveLength;
+            // 261201Cl 変更: 選んだときに画面に出した値から、利用者が変えた項目だけを書き戻す (画面で表せない値や丸めで、触っていない項目が変わらないように)
+            var (a, b, p) = (loadedAxis, xAxisUserControl.HorizontalAxisProperty, dp.SrcProperty);
+            if (FormMain.IsNeutronEnergy(b))
+            {
+                formMain.WarnNeutronEnergy();
+                return;
+            }
+            if (a.AxisMode != b.AxisMode) p.AxisMode = b.AxisMode;
+            if (a.WaveSource != b.WaveSource) p.WaveSource = b.WaveSource;
+            if (a.WaveColor != b.WaveColor) p.WaveColor = b.WaveColor;
+            if (a.WaveLength != b.WaveLength) p.WaveLength = b.WaveLength;
+            if (a.XrayElementNumber != b.XrayElementNumber) p.XrayElementNumber = b.XrayElementNumber;
+            if (a.XrayLine != b.XrayLine) p.XrayLine = b.XrayLine;
+            if (a.ElectronAccVolatage != b.ElectronAccVolatage) p.ElectronAccVolatage = b.ElectronAccVolatage;
+            if (a.EnergyTakeoffAngle != b.EnergyTakeoffAngle) p.EnergyTakeoffAngle = b.EnergyTakeoffAngle;
+            if (a.TofAngle != b.TofAngle) p.TofAngle = b.TofAngle;
+            if (a.TofLength != b.TofLength) p.TofLength = b.TofLength;
+            if (a.TwoThetaUnit != b.TwoThetaUnit) p.TwoThetaUnit = b.TwoThetaUnit;
+            if (a.DspacingUnit != b.DspacingUnit) p.DspacingUnit = b.DspacingUnit;
+            if (a.WaveNumberUnit != b.WaveNumberUnit) p.WaveNumberUnit = b.WaveNumberUnit;
+            if (a.EnergyUnit != b.EnergyUnit) p.EnergyUnit = b.EnergyUnit;
+            if (a.TofTimeUnit != b.TofTimeUnit) p.TofTimeUnit = b.TofTimeUnit;
+            (dp.SrcProperty, loadedAxis) = (p, b);
             dp.ExposureTime = numericBoxExposureTime.Value;
 
             formMain.horizontalAxisUserControl_AxisPropertyChanged();
@@ -472,14 +511,16 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
             numericBoxExposureTime.Value = dp.ExposureTime;
 
             //横軸関連
-            xAxisUserControl.AxisMode = dp.SrcProperty.AxisMode;
-            xAxisUserControl.WaveSource = dp.SrcProperty.WaveSource;
-            xAxisUserControl.WaveColor = dp.SrcProperty.WaveColor;
-            xAxisUserControl.XrayNumber = dp.SrcProperty.XrayElementNumber;
-            xAxisUserControl.XrayLine = dp.SrcProperty.XrayLine;
-            if (dp.SrcProperty.XrayElementNumber == 0)
-                xAxisUserControl.WaveLength = dp.SrcProperty.WaveLength;
-            xAxisUserControl.TakeoffAngle = dp.SrcProperty.EnergyTakeoffAngle;
+            //xAxisUserControl.AxisMode = dp.SrcProperty.AxisMode;
+            //xAxisUserControl.WaveSource = dp.SrcProperty.WaveSource;
+            //xAxisUserControl.WaveColor = dp.SrcProperty.WaveColor;
+            //xAxisUserControl.XrayNumber = dp.SrcProperty.XrayElementNumber;
+            //xAxisUserControl.XrayLine = dp.SrcProperty.XrayLine;
+            //if (dp.SrcProperty.XrayElementNumber == 0)
+            //    xAxisUserControl.WaveLength = dp.SrcProperty.WaveLength;
+            //xAxisUserControl.TakeoffAngle = dp.SrcProperty.EnergyTakeoffAngle; // 261201Cl 変更前 (ここまで): 単位・TOF の角度と距離などが、前に選んだ測定のまま残った
+            xAxisUserControl.HorizontalAxisProperty = dp.SrcProperty; // 261201Cl 変更
+            loadedAxis = xAxisUserControl.HorizontalAxisProperty;
 
             //   if(xAxisUserControl.WaveSource== WaveSource.Xray && xAxisUserControl.XrayWaveSourceElementNumber!=0 && xAxisUserControl.XrayWaveSourceLine == XrayLine.Ka)
             //       numericBoxKalpha1.Value = 

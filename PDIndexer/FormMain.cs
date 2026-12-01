@@ -4086,9 +4086,17 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
     /// <param name="isRenewOtherProfiles"></param>
     public void AddProfileToCheckedListBox(DiffractionProfile2 dp, bool isCheked, bool isDrawn, bool changePos = true)
     {
+        if (IsNeutronEnergy(dp.SrcProperty)) // 261201Cl 追加
+        {
+            WarnNeutronEnergy();
+            return;
+        }
         if (dp.Mode == DiffractionProfileMode.Concentric)
         {//ConcentricModeのとき
          //dp.CopyParameter(defaultDP);
+            followingAxis = true; // 261201Cl 追加: 線源・横軸・単位を 1 つずつ替える途中の組み合わせは調べない
+            try
+            {
             if (checkBoxChangeHorizontalAppearance.Checked)
             {
                 if (WaveColor != dp.SrcProperty.WaveColor) WaveColor = dp.SrcProperty.WaveColor;
@@ -4119,7 +4127,13 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                     horizontalAxisUserControl.TwoThetaUnit = dp.SrcProperty.TwoThetaUnit;
                 if (AxisMode == HorizontalAxis.WaveNumber && horizontalAxisUserControl.WaveNumberUnit != dp.SrcProperty.WaveNumberUnit)
                     horizontalAxisUserControl.WaveNumberUnit = dp.SrcProperty.WaveNumberUnit;
+                if (AxisMode == HorizontalAxis.NeutronTOF && horizontalAxisUserControl.TofTimeUnit != dp.SrcProperty.TofTimeUnit) // 261201Cl 追加
+                    horizontalAxisUserControl.TofTimeUnit = dp.SrcProperty.TofTimeUnit;
+                if (AxisMode == HorizontalAxis.Angle && dp.DoesTwoThetaOffset && horizontalAxisUserControl.TwoThetaUnit != AngleUnitEnum.Degree) // 261201Cl 追加: 2θ の補正は度の式
+                    horizontalAxisUserControl.TwoThetaUnit = AngleUnitEnum.Degree;
             }
+            }
+            finally { followingAxis = false; }
             // 261201Cl 追加: 縦軸の設定 (CPS・対数) はプロファイルごとのフラグなので、追加のときも画面の設定を入れる。
             //   以前はラジオボタンを切り替えた時にしか入れず、対数表示でも新しいデータがリニアで描かれた (pdi に保存された対数の印もそのまま効いた)
             dp.IsCPS = radioButtonCountsPerStep.Checked;
@@ -5065,8 +5079,49 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
     /// <summary>
     /// 軸モードが変更されたときに呼び出される
     /// </summary>
+    /// <summary>261201Cl 追加: 中性子のエネルギー軸か (共有の換算が誤っているので使わせない。共有の AxisMode は、中性子でも EnergyElectron を返す)</summary>
+    internal static bool IsNeutronEnergy(HorizontalAxisProperty p)
+        => p.AxisMode == HorizontalAxis.EnergyNeutron || p.WaveSource == WaveSource.Neutron && p.AxisMode is HorizontalAxis.EnergyElectron or HorizontalAxis.EnergyXray;
+
+    internal void WarnNeutronEnergy() => MessageBox.Show(this, Crystallography.Localization.Loc(
+        en: "The energy axis for neutrons is not available now, because the conversion is not correct. Please use TOF or d.",
+        ja: "中性子のエネルギー軸は、換算が正しくないため、いまは使えません。TOF か d を使ってください。"), "PDIndexer", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+
+    private bool followingAxis; // 261201Cl 追加: 横軸を、加えるプロファイルに合わせている途中か
+
+    /// <summary>261201Cl 追加: 選ばれた横軸が使えないものなら、知らせて、使える横軸に替える</summary>
+    private void RejectInvalidAxis()
+    {
+        var p = HorizontalAxisProperty;
+        var neutron = IsNeutronEnergy(p);
+        // 2θ の補正の式は度のもので、共有の変換は単位によらず同じ式を使う
+        var offset = p.AxisMode == HorizontalAxis.Angle && p.TwoThetaUnit != AngleUnitEnum.Degree
+            ? dataSet.DataTableProfile.Items.FirstOrDefault(d => d.DoesTwoThetaOffset && (d.TwoThetaOffsetCoeff0 != 0 || d.TwoThetaOffsetCoeff1 != 0 || d.TwoThetaOffsetCoeff2 != 0)) : null;
+        if (!neutron && offset == null) return;
+        // 1 回の操作で線源・単位などのイベントが続けて来るので、知らせるのは 1 回だけ
+        var repeated = rejectedAt.IsRunning && rejectedAt.ElapsedMilliseconds < 500;
+        if (!repeated && neutron) WarnNeutronEnergy();
+        else if (!repeated)
+            MessageBox.Show(this, Crystallography.Localization.Loc(
+                en: $"The 2θ calibration of {offset.Name} is defined in degrees. Please keep the axis in degrees, or turn off the calibration.",
+                ja: $"{offset.Name} の 2θ の補正は、度で決められています。横軸を度のままにするか、補正をオフにしてください。"), "PDIndexer", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        rejectedAt.Restart();
+        skipAxisPropertyChangedEvent = true;
+        try
+        {
+            if (neutron)
+                horizontalAxisUserControl.AxisMode = HorizontalAxis.d; // 線源は選ばれた中性子のまま、横軸だけを d にする
+            else
+                horizontalAxisUserControl.TwoThetaUnit = AngleUnitEnum.Degree;
+        }
+        finally { skipAxisPropertyChangedEvent = false; }
+    }
+    private readonly Stopwatch rejectedAt = new();
+
     public void horizontalAxisUserControl_AxisPropertyChanged()
     {
+        if (!skipAxisPropertyChangedEvent && !followingAxis && formProfile != null)
+            RejectInvalidAxis(); // 261201Cl 追加: 使えない横軸のときは、使える横軸に替えてから続ける
         // 260712Cl 記法近代化: if/else チェーン → switch 式 + 文字列補間 (該当なしは Text 不変)
         labelX.Text = AxisMode switch
         {

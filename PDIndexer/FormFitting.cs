@@ -1764,6 +1764,53 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
             MessageBox.Show(this, reason, buttonRemovePeaks.Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
     }
 
+    /// <summary>261201Cl 追加: 点列 (リニアの強度) に、選択中の結晶のチェックされたピークを当てる。重なりの推定には、チェックされた他の結晶のピークも使う。
+    /// 画面の当てはめの結果は使わず、変えない。1 本でも当てられないときは、理由を返す (一部だけの結果は作らない)。Simple 法のピークは、最大の位置だけで、Function は null</summary>
+    internal bool TryFitLinear(List<PointD> points, HorizontalAxisProperty axis, out List<(Plane Plane, double XCalc, double XObs, PeakFunction Function)> result, out string reason)
+    {
+        result = [];
+        reason = null;
+        // 初期値は、画面の当てはめの結果ではなく、面の d と探索の条件から作る
+        var seeds = formMain.dataSet.DataTableCrystal.CheckedItems.Select(c => c.Plane.Where(p => p.IsFittingChecked && p.SerchOption != PeakFunctionForm.Simple)
+            .Select(p => (Target: ReferenceEquals(c, TargetCrystal), Plane: p, Function: new PeakFunction { X = HorizontalAxisConverter.ConvertFromD(p.d, axis), range = p.SerchRange * SerchRangeFactor, Hk = p.FWHM * SerchRangeFactor, Option = p.SerchOption }))
+            .Where(t => t.Target || double.IsFinite(t.Function.X)).ToArray()).ToArray(); // 選択中の結晶のピークは、測定できない位置のものも残し、下で調べる
+        var targets = seeds.SelectMany(c => c).Where(t => t.Target).Select(t => (t.Plane, t.Function, XCalc: t.Function.X)).ToArray();
+        var targetSet = new HashSet<PeakFunction>(targets.Select(t => t.Function), ReferenceEqualityComparer.Instance);
+
+        var outside = targets.Count(t => !(double.IsFinite(t.XCalc) && t.Function.range > 0 && t.Function.Hk > 0) || points.Count(q => Math.Abs(q.X - t.XCalc) <= t.Function.range) < 3);
+        if (outside > 0)
+        {
+            reason = Crystallography.Localization.Loc(en: $"{outside} of the checked peaks are outside of the measured range.", ja: $"チェックされたピークのうち {outside} 本が、測定の範囲にありません。");
+            return false;
+        }
+
+        var groups = MakeGroups(seeds.Select(c => c.Select(t => t.Function))).Where(g => g.Any(targetSet.Contains)).ToArray(); // 選択中の結晶のピークを含む群だけ
+        var failed = new bool[groups.Length];
+        Parallel.For(0, groups.Length, i =>
+        {
+            try
+            {
+                var g = groups[i].ToArray();
+                FittingPeak.FitMultiPeaksThread(points, true, 0, ref g);
+                failed[i] = !g.Zip(groups[i]).All(t => ReferenceEquals(t.First, t.Second) && t.First.Success && double.IsFinite(t.First.X) && double.IsFinite(t.First.Hk) && t.First.Hk > 0);
+            }
+            catch { failed[i] = true; }
+        });
+        var bad = targets.Where(t => groups.Where((_, i) => failed[i]).Any(g => g.Contains(t.Function, ReferenceEqualityComparer.Instance))).ToArray();
+        if (bad.Length > 0)
+        {
+            reason = Crystallography.Localization.Loc(en: $"Some peaks could not be fitted: {string.Join(", ", bad.Take(6).Select(t => $"{t.XCalc:g6}"))}", ja: $"当てはめられないピークがあります: {string.Join(", ", bad.Take(6).Select(t => $"{t.XCalc:g6}"))}");
+            return false;
+        }
+        result.AddRange(targets.Select(t => (t.Plane, t.XCalc, t.Function.X, t.Function)));
+
+        var array = points.ToArray();
+        foreach (var p in TargetCrystal.Plane.Where(p => p.IsFittingChecked && p.SerchOption == PeakFunctionForm.Simple))
+            if (HorizontalAxisConverter.ConvertFromD(p.d, axis) is var x && TrySimpleMaximum(array, x, p.SerchRange * SerchRangeFactor, out var peak))
+                result.Add((p, x, peak.X, null));
+        return true;
+    }
+
     /// <summary>261201Cl 追加: 測定 1 本から、選択中の結晶のチェックされたピーク (Simple を除く) を引いたプロファイルを作る。画面の当てはめの結果は使わず、リニアの強度に当て直す
     /// (重なりの推定には、チェックされた他の結晶のピークも使う)。画面の状態は変えない。作れないときは理由を返す</summary>
     internal bool TryCreatePeakRemoved(DiffractionProfile2 measurement, out DiffractionProfile2 output, out string reason)
@@ -1779,42 +1826,12 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
         if (!LinearProfiles.TryCreate(formMain.dataSet.DataTableProfile.Items, [measurement], axis, out var linear, out reason)) return false;
         var profile = linear[measurement].Profile;
 
-        // 初期値は、画面の当てはめの結果ではなく、面の d と探索の条件から作る
-        var seeds = crystals.Select(c => (Target: ReferenceEquals(c, TargetCrystal), Peaks: c.Plane.Where(p => p.IsFittingChecked && p.SerchOption != PeakFunctionForm.Simple)
-            .Select(p => new PeakFunction { X = HorizontalAxisConverter.ConvertFromD(p.d, axis), range = p.SerchRange * SerchRangeFactor, Hk = p.FWHM * SerchRangeFactor, Option = p.SerchOption })
-            .Where(p => ReferenceEquals(c, TargetCrystal) || double.IsFinite(p.X)).ToArray())).ToArray(); // 選択中の結晶のピークは、測定できない位置のものも残し、下で調べる
-        var centers = seeds.SelectMany(c => c.Peaks).ToDictionary(p => p, p => p.X, (IEqualityComparer<PeakFunction>)ReferenceEqualityComparer.Instance);
-        var targets = new HashSet<PeakFunction>(seeds.Where(c => c.Target).SelectMany(c => c.Peaks), ReferenceEqualityComparer.Instance);
-        if (targets.Count == 0)
+        if (!TryFitLinear(profile.Pt, axis, out var fitted, out reason)) return false;
+        var targets = fitted.Where(f => f.Function != null).Select(f => f.Function).ToArray();
+        var centers = fitted.Where(f => f.Function != null).ToDictionary(f => f.Function, f => f.XCalc, (IEqualityComparer<PeakFunction>)ReferenceEqualityComparer.Instance);
+        if (targets.Length == 0)
         {
             reason = Crystallography.Localization.Loc(en: "No peak to be subtracted is checked (peaks of the Simple method cannot be subtracted).", ja: "引くピークがチェックされていません (Simple 法のピークは引けません)。");
-            return false;
-        }
-
-        // 選んだピークの 1 本でも引けないときは、一部だけを引いたプロファイルを作らない
-        var outside = targets.Where(p => !(double.IsFinite(p.X) && p.range > 0 && p.Hk > 0) || profile.Pt.Count(q => Math.Abs(q.X - p.X) <= p.range) < 3).ToArray();
-        if (outside.Length > 0)
-        {
-            reason = Crystallography.Localization.Loc(en: $"{outside.Length} of the checked peaks are outside of the measured range.", ja: $"チェックされたピークのうち {outside.Length} 本が、測定の範囲にありません。");
-            return false;
-        }
-
-        var groups = MakeGroups(seeds.Select(c => c.Peaks)).Where(g => g.Any(targets.Contains)).ToArray(); // 選択中の結晶のピークを含む群だけ
-        var failed = new bool[groups.Length];
-        Parallel.For(0, groups.Length, i =>
-        {
-            try
-            {
-                var g = groups[i].ToArray();
-                FittingPeak.FitMultiPeaksThread(profile.Pt, true, 0, ref g);
-                failed[i] = !g.Zip(groups[i]).All(t => ReferenceEquals(t.First, t.Second) && t.First.Success && double.IsFinite(t.First.X) && double.IsFinite(t.First.Hk) && t.First.Hk > 0);
-            }
-            catch { failed[i] = true; }
-        });
-        if (failed.Any(q => q))
-        {
-            var at = string.Join(", ", groups.Where((_, i) => failed[i]).SelectMany(g => g.Where(targets.Contains)).Select(p => $"{centers[p]:g6}").Take(6));
-            reason = Crystallography.Localization.Loc(en: $"Some peaks could not be fitted: {at}", ja: $"当てはめられないピークがあります: {at}");
             return false;
         }
 
