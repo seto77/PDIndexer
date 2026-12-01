@@ -112,6 +112,10 @@ namespace PDIndexer
             }
 
             Application.Run(new FormMain());
+
+            // 261201Cl 追加: 言語の変更による再起動 (FormMain.languageToolStripMenuItem_Click)。終了が成立した後に 1 回だけ起動する
+            if (FormMain.RestartRequested && Environment.ProcessPath is { } exe)
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = false });
         }
 
         // 260625Cl 追加: --smoke の本体 (WiX 移行 Phase C / D-PDI-3)。Crystallography.Xraylib.Enabled の参照が

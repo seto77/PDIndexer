@@ -801,12 +801,18 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         if (!DesignMode)
         {
             var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey("Software\\Crystallography\\PDIndexer");
-            try
+            //try // 261201Cl 変更前: 版が無い・読めないだけで、マクロや装置の係数も含めて設定をすべて消していた
+            //{
+            //    if (4440 > Convert.ToInt32(key.GetValue("Version", "0"))) //260712Cl no-op Replace 除去
+            //        ClearRegistry();
+            //}
+            //catch { ClearRegistry(); }
+            // 261201Cl 変更: 消すのは、4440 より前の版と分かるときだけ。消す前に写しを PDIndexer_backup に残す。版が無い・読めないときは、読める値をそのまま使う
+            if (int.TryParse(key?.GetValue("Version")?.ToString(), out var savedVersion) && savedVersion < 4440)
             {
-                if (4440 > Convert.ToInt32(key.GetValue("Version", "0"))) //260712Cl no-op Replace 除去
-                    ClearRegistry();
+                BackupRegistry();
+                ClearRegistry();
             }
-            catch { ClearRegistry(); }
             Registry(Reg.Mode.Read);
         }
 
@@ -845,6 +851,9 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
     }
 
     //メインがロードされたときに実行
+    /// <summary>261201Cl 追加: 起動時に結晶リスト (default.xml) を読めず、写しも残せなかったとき true。終了時の自動保存で元のファイルを上書きしない</summary>
+    private bool suppressCrystalListAutoSave;
+
     private void FormMain_Load(object sender, System.EventArgs e)
     {
         if (DesignMode) return;
@@ -940,6 +949,18 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         var appPath = Path.GetDirectoryName(Assembly.GetEntryAssembly().Location) + @"\";
         if (File.Exists(appPath + "default.xml"))
             File.Copy(appPath + "default.xml", UserAppDataPath + "initial.xml", true);
+        // 261201Cl 追加: 読めない default.xml を初期の一覧で置き換える (下の Copy・終了時の自動保存) 前に、写しを残す
+        string unreadableListBackup = null;
+        void backupDefaultXml()
+        {
+            var path = UserAppDataPath + "default.xml";
+            if (!File.Exists(path) || new FileInfo(path).Length == 0) return;
+            var backup = $"{UserAppDataPath}default_unreadable_{DateTime.Now:yyyyMMddHHmmss}.xml";
+            File.Copy(path, backup, true);
+            unreadableListBackup = backup;
+        }
+        if (File.Exists(UserAppDataPath + "default.xml") && new FileInfo(UserAppDataPath + "default.xml").Length < 200) // 261201Cl 追加
+            try { backupDefaultXml(); } catch { }
         if (!File.Exists(UserAppDataPath + "default.xml") || new FileInfo(UserAppDataPath + "default.xml").Length < 200)
             File.Copy(appPath + "default.xml", UserAppDataPath + "default.xml", true);
 
@@ -956,20 +977,42 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
 
 
         //結晶ファイル読み込み
+        // 261201Cl 追加: 自動保存の設定は Registry(Read) (この後) で復元されるので、どちらのファイルを読むかを決める前に、この値だけ先に復元する
+        using (var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey("Software\\Crystallography\\PDIndexer"))
+            if (key != null)
+                Reg.RW(key, Reg.Mode.Read, () => automaticallySaveTheCrystalListToolStripMenuItem.Checked);
+        bool autoSave = automaticallySaveTheCrystalListToolStripMenuItem.Checked; // 261201Cl 追加
         try
         {
-            if (automaticallySaveTheCrystalListToolStripMenuItem.Checked)
+            if (autoSave)
                 readCrystal(UserAppDataPath + "default.Xml", false, true);
             else
                 readCrystal(UserAppDataPath + "initial.Xml", false, true);
 
             if (bindingSourceCrystal.Count is 0) //260317Cl == 0 → is 0
+            {
+                if (autoSave) // 261201Cl 追加
+                {
+                    suppressCrystalListAutoSave = true; // 写しが取れるまでは、終了時の自動保存で元のファイルを上書きしない
+                    try { backupDefaultXml(); suppressCrystalListAutoSave = false; } catch { }
+                }
                 readCrystal(UserAppDataPath + "initial.Xml", false, true);
+            }
         }
         catch
         {
+            if (autoSave) // 261201Cl 追加
+            {
+                suppressCrystalListAutoSave = true;
+                try { backupDefaultXml(); suppressCrystalListAutoSave = false; } catch { }
+            }
             readCrystal(UserAppDataPath + "initial.Xml", false, true);
         }
+        if (unreadableListBackup != null && !GuiCapture.IsCapturing)
+            MessageBox.Show(Crystallography.Localization.Loc(
+                en: $"The saved crystal list could not be read, so the initial list was loaded.\nThe original file was kept as:\n{unreadableListBackup}",
+                ja: $"保存された結晶リストを読めなかったので、初期の結晶リストを読み込みました。\n元のファイルは、次の名前で残してあります。\n{unreadableListBackup}"),
+                "PDIndexer", MessageBoxButtons.OK, MessageBoxIcon.Warning);
 
 
         initialDialog.Text = "Now Loading... Binding dataset between forms.";
@@ -1068,6 +1111,7 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         // 261124Cl 追加: 結晶リストの自動保存を先頭に移し、失敗したら利用者に選ばせる (従来は失敗しても黙って終了し、編集した結晶リストを失った)。
         //   プロファイルを消す前でないと終了を取り消せないので、ここで行う
         if (automaticallySaveTheCrystalListToolStripMenuItem.Checked
+            && !suppressCrystalListAutoSave // 261201Cl 追加
             && !ConvertCrystalData.SaveCrystalListXml([.. dataSet.DataTableCrystal.Items], UserAppDataPath + "default.xml"))
         {
             var answer = MessageBox.Show(this, Crystallography.Localization.Loc(
@@ -1137,6 +1181,19 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
 
     #region レジストリ操作
 
+    /// <summary>261201Cl 追加: 設定のキーの値を、すべて PDIndexer_backup に写す (古い版の設定を消す前の控え)</summary>
+    private static void BackupRegistry()
+    {
+        try
+        {
+            using var src = Microsoft.Win32.Registry.CurrentUser.OpenSubKey("Software\\Crystallography\\PDIndexer");
+            using var dst = Microsoft.Win32.Registry.CurrentUser.CreateSubKey("Software\\Crystallography\\PDIndexer_backup");
+            foreach (var name in src.GetValueNames())
+                dst.SetValue(name, src.GetValue(name), src.GetValueKind(name));
+        }
+        catch { }
+    }
+
     private static void ClearRegistry()
     {
         try { Microsoft.Win32.Registry.CurrentUser.DeleteSubKey("Software\\Crystallography\\PDIndexer"); }
@@ -1188,11 +1245,15 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         Reg.RW(key, mode, () => formCrystal.checkBoxShowPeakUnderProfile.Checked);
         Reg.RW(key, mode, () => formCrystal.radioButtonAllCheckedCrystals.Checked);
         Reg.RW(key, mode, () => formCrystal.numericBoxHeightOfBottomPeak.Value);
+        Reg.RW(key, mode, () => formCrystal.numericBoxThresholdIntesity.Value); // 261201Cl 追加 (作者の決定): 弱いピークを隠す設定も保存する
+        Reg.RW(key, mode, () => formCrystal.checkBoxInvisibleWeakPeak.Checked); // 261201Cl 追加
         #endregion
 
         #region マクロ
         if (mode == Reg.Mode.Read)
-            FormMacro.ZippedMacros = (byte[])key.GetValue("Macro", Array.Empty<byte>());
+            //FormMacro.ZippedMacros = (byte[])key.GetValue("Macro", Array.Empty<byte>()); // 261201Cl 変更前: 読めない値があると起動が止まった
+            try { FormMacro.ZippedMacros = key.GetValue("Macro") as byte[] ?? []; } // 261201Cl 変更
+            catch { BackupRegistry(); } // 261201Cl 追加: 終了時の書き込みで元の値が失われる前に、写しを残す
         else
             key.SetValue("Macro", FormMacro.ZippedMacros);
         #endregion
@@ -4113,6 +4174,9 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
     //     japaneseToolStripMenuItem.Checked = !englishToolStripMenuItem.Checked;
     //     Thread.CurrentThread.CurrentUICulture = englishToolStripMenuItem.Checked ? new CultureInfo("en") : new CultureInfo("ja");
     //     Language.Change(this);
+    /// <summary>261201Cl 追加: 言語の変更で、終了した後に起動し直すかどうか (Program.Main が見る)</summary>
+    internal static bool RestartRequested;
+
     private void languageToolStripMenuItem_Click(object sender, EventArgs e)
     {
         var culture = Crystallography.SupportedCultures.Resolve(LanguageMenuItemCulture((ToolStripMenuItem)sender));
@@ -4136,9 +4200,19 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
             return;
         }
 
+        var previous = Thread.CurrentThread.CurrentUICulture; // 261201Cl 追加
         Thread.CurrentThread.CurrentUICulture = new System.Globalization.CultureInfo(culture.Name);
         UpdateLanguageMenuChecks(culture.Name);
-        Application.Restart(); // FormClosing→Registry(Write) で新カルチャが保存され、再起動後に復元される
+        //Application.Restart(); // FormClosing→Registry(Write) で新カルチャが保存され、再起動後に復元される // 261201Cl 変更前: 終了を取り消しても新しいプロセスを起動していた
+        // 261201Cl 変更: 普通に閉じ、閉じ終わったら Program.Main が新しいプロセスを起動する (FormClosed→Registry(Write) で新カルチャが保存される)。取り消されたら元の言語に戻す
+        RestartRequested = true;
+        Close();
+        if (!IsDisposed)
+        {
+            RestartRequested = false;
+            Thread.CurrentThread.CurrentUICulture = previous;
+            UpdateLanguageMenuChecks(Crystallography.SupportedCultures.Current.Name);
+        }
     }
 
     // 260625Cl 追加: 言語メニュー各項目のチェックを現在カルチャに合わせて更新する (Load 時と切替時で共用)。
