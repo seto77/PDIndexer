@@ -34,6 +34,8 @@ internal class FindCandidate
     public int Matched, Used;
     /// <summary>ずれの二乗平均平方根 (比率) と、共通の倍率 (観測 d = 倍率 × 登録の d)</summary>
     public double Deviation, Scale = 1;
+    /// <summary>照合で線に掛けた倍率 (伸縮と、許容誤差の内の微調整)。仮表示の線を判定するときに使う</summary>
+    public double Factor = 1;
     /// <summary>位置の合ったピークが、登録の強い線に当たる度合い (0〜1。ピークごとに 1 / (1 + 強さの順位 / 4) の平均)</summary>
     public double Weight;
     /// <summary>プロファイルとの照合で求めた整合度 (0〜1)。NaN は照合していない (「照合したら合わなかった」の 0 とは区別する)</summary>
@@ -45,26 +47,25 @@ internal class FindCandidate
 /// <summary>261201Cl 追加 (試作): 結晶相検索 (画面に依存しない)。登録の線 (PowderLines) を、観測したピークの位置・実測のプロファイルと照合する</summary>
 internal class PhaseSearcher
 {
-    /// <summary>登録 1 件。D・I は線の符号 (PowderLines)。線が無いとき (古い形式) は、Old に d (nm) の大きい順、Rank にその強さの順位 (0 が最強)</summary>
+    /// <summary>登録 1 件。D・I は線の符号 (PowderLines)</summary>
     private class Entry
     {
         public ushort[] D;
         public byte[] I;
-        public float[] Old;
-        public byte[] Rank, Elements;
+        public byte[] Elements;
         public string Name, Key;
         public short Sym;
     }
     private readonly Entry[] entries;
     /// <summary>登録の中身 (直列化したもの)。作った時点の参照を持つので、後で一覧の行が消えたり替わったりしても、別の結晶を指さない</summary>
     private readonly byte[][] data;
-    private const int OldMax = 1000, MaxPhases = 10000, MaxOldLines = 20000;
+    private const int MaxPhases = 10000;
     /// <summary>この番号から後は COD の登録</summary>
     public int CodStart { get; }
     public bool HasCod => CodStart < data.Length;
 
-    /// <summary>lines は線の符号 (登録と同じ順)。null の所・足りない所は、登録の d (強い 16 本) で絞ってから、線をその場で計算する。codStart 番から後は COD の登録 (負なら無い)</summary>
-    public PhaseSearcher(byte[][] data, (ushort[] D, byte[] I)[] lines, CancellationToken token, int codStart = -1)
+    /// <summary>codStart 番から後は COD の登録 (負なら無い)。線の無い登録 (原子が無いなど) は検索しない</summary>
+    public PhaseSearcher(byte[][] data, CancellationToken token, int codStart = -1)
     {
         this.data = data;
         CodStart = codStart < 0 ? data.Length : codStart;
@@ -73,19 +74,14 @@ internal class PhaseSearcher
         Parallel.For(0, data.Length, new ParallelOptions { CancellationToken = token }, i =>
         {
             var c = Get(i);
-            var (d, strength) = lines != null && i < lines.Length ? lines[i] : (null, null);
-            if (!PowderLines.Valid(d, strength)) (d, strength) = (null, null);
-            if (c == null || d == null && (c.d == null || c.d.Length == 0)) return;
+            if (c == null || !PowderLines.Valid(c.lineD, c.lineI)) return;
             var e = entries[i] = new Entry
             {
-                D = d, I = strength, Name = c.name ?? "", Sym = c.sym,
+                D = c.lineD, I = c.lineI, Name = c.name ?? "", Sym = c.sym,
                 Elements = [.. (c.atoms ?? []).Select(a => a.AtomNo == 255 ? (byte)1 : a.AtomNo).Distinct().OrderBy(z => z)], // 255 は重水素
                 Key = PhaseKey(c.name, c.sym),
             };
             e.Key = keys.GetOrAdd(e.Key, e.Key);
-            if (d != null) return;
-            var order = Enumerable.Range(0, c.d.Length).OrderByDescending(k => c.d[k]).ToArray(); // c.d は、計算強度の強い順
-            (e.Old, e.Rank) = ([.. order.Select(k => c.d[k])], [.. order.Select(k => (byte)k)]);
         });
     }
 
@@ -135,7 +131,7 @@ internal class PhaseSearcher
                 if (r.Matched == 0 && !(r.Agreement > 0)) continue;
                 var score = (double)r.Matched / obs.Length + 2 * r.Agreement - 0.25 * r.Deviation;
                 if (best != null && score <= best.Score) continue;
-                best = new FindCandidate { Index = i, Name = entries[i].Name, Sym = entries[i].Sym, Matched = r.Matched, Used = obs.Length, Deviation = r.Deviation * q.Tolerance, Scale = q.Stretch > 0 ? Math.Exp((offset + r.Ratio) / PowderLines.Step) : 1, Agreement = r.Agreement, Score = score };
+                best = new FindCandidate { Index = i, Name = entries[i].Name, Sym = entries[i].Sym, Matched = r.Matched, Used = obs.Length, Deviation = r.Deviation * q.Tolerance, Scale = q.Stretch > 0 ? Math.Exp((offset + r.Ratio) / PowderLines.Step) : 1, Factor = Math.Exp((offset + r.Ratio) / PowderLines.Step), Agreement = r.Agreement, Score = score };
             }
             return best;
         }
@@ -145,46 +141,29 @@ internal class PhaseSearcher
             var e = entries[i];
             if (!Pass(e, q)) return;
             Interlocked.Increment(ref passed);
-            hits[i] = !byPosition && e.D != null ? evaluate(i, e.D, e.I) : FindByPosition(i, e, obs, q);
+            hits[i] = byPosition ? FindByPosition(i, e, obs, q) : evaluate(i, e.D, e.I);
         });
         token.ThrowIfCancellationRequested();
-        if (!byPosition)
-        {// 線を持っていない登録: 位置の上位だけ、線を計算して照合する
-            var old = Enumerable.Range(0, hits.Length).Where(i => hits[i] != null && entries[i].D == null).OrderByDescending(i => PositionScore(hits[i], q)).ToArray();
-            foreach (var i in old.Skip(OldMax)) hits[i] = null;
-            if (oldLines.Count > MaxOldLines) oldLines.Clear();
-            Parallel.ForEach(old.Take(OldMax), new ParallelOptions { CancellationToken = token }, i =>
-            {
-                var (d, s) = OldLines(i);
-                if (d != null) hits[i] = evaluate(i, d, s);
-                else hits[i].Score = (double)hits[i].Matched / obs.Length - 0.25 * hits[i].Deviation / q.Tolerance; // 線を計算できない登録は、位置の分だけの点数
-            });
-            token.ThrowIfCancellationRequested();
-            if (!hits.Any(h => h is { Agreement: > 0 }))
-            {// どれも合わないときは、位置だけで並べる。線のある登録の整合度は 0 (照合していないのではない)
-                var position = Find(q, null, progress, token);
-                foreach (var c in position.Phases.SelectMany(p => p.Members))
-                    if (entries[c.Index].D != null) c.Agreement = 0;
-                return (position.Phases, position.Passed, position.Total, position.Phases.Any(p => p.Members.Any(m => m.Agreement == 0)));
-            }
+        if (!byPosition && !hits.Any(h => h is { Agreement: > 0 }))
+        {// どれも合わないときは、位置だけで並べる。整合度は 0 (照合していないのではない)
+            var position = Find(q, null, progress, token);
+            foreach (var c in position.Phases.SelectMany(p => p.Members)) c.Agreement = 0;
+            return (position.Phases, position.Passed, position.Total, position.Phases.Count > 0);
         }
         var found = hits.Where(h => h != null).ToList();
         foreach (var c in found) if (byPosition) c.Score = PositionScore(c, q);
         return (Group(found, q, !byPosition), passed, found.Count, !byPosition);
     }
 
-    private readonly ConcurrentDictionary<int, (ushort[] D, byte[] I)> oldLines = [];
-    private (ushort[] D, byte[] I) OldLines(int index) => oldLines.GetOrAdd(index, i => PowderLines.Make(Get(i)));
-
     /// <summary>位置だけの点数: 一致した割合 − ずれ + 登録の強い線に当たる度合い。登録の強さの順位を使えないときは、本数の多い順・ずれの小さい順</summary>
     private static double PositionScore(FindCandidate c, FindRequest q)
         => q.Ranked ? (double)c.Matched / c.Used - 0.25 * c.Deviation / q.Tolerance + 0.5 * c.Weight : c.Matched - Math.Min(0.5, 0.4 * c.Deviation / q.Tolerance);
 
-    /// <summary>位置の照合。使う線は、登録の、測定の範囲で強い 16 本 (線を持たない登録では、登録の d)。2 本以上 (検索に用いたピークが 1 本だけなら 1 本) 合えば返す</summary>
+    /// <summary>位置の照合。使う線は、登録の、測定の範囲で強い 16 本。2 本以上 (検索に用いたピークが 1 本だけなら 1 本) 合えば返す</summary>
     private FindCandidate FindByPosition(int index, Entry e, double[] obs, FindRequest q)
     {
         int need = Math.Min(2, obs.Length);
-        var (lines, ranks) = e.D != null ? Strong(e.D, e.I, q.Range, q.Stretch) : (e.Old, e.Rank);
+        var (lines, ranks) = Strong(e.D, e.I, q.Range, q.Stretch);
         if (lines.Length == 0) return null;
         var best = Match(obs, lines, 1, q.Tolerance);
         double scale = 1;
@@ -220,7 +199,7 @@ internal class PhaseSearcher
             used[line] = true;
             weight += 1 / (1 + ranks[line] / 4.0);
         }
-        return new FindCandidate { Index = index, Name = e.Name, Sym = e.Sym, Matched = best.K, Used = obs.Length, Deviation = Math.Sqrt(best.Q / best.K), Scale = scale, Weight = weight / obs.Length };
+        return new FindCandidate { Index = index, Name = e.Name, Sym = e.Sym, Matched = best.K, Used = obs.Length, Deviation = Math.Sqrt(best.Q / best.K), Scale = scale, Factor = scale, Weight = weight / obs.Length };
     }
 
     /// <summary>測定の範囲で強い 16 本の d (nm、大きい順) と、強さの順位</summary>
@@ -236,26 +215,7 @@ internal class PhaseSearcher
     public static double[] ExplainedByPosition(double[] d, IEnumerable<(ushort[] D, byte[] I)> known, FindRequest q)
     {
         var lines = known.Where(k => k.D != null).SelectMany(k => Strong(k.D, k.I, q.Range, 0).D).ToArray();
-        Array.Sort(lines, (a, b) => b.CompareTo(a));
-        var obs = d.Distinct().OrderByDescending(v => v).ToArray();
-        // 候補の検索と同じく、本数を最大に、同数ならずれを最小にする対応 (既知の相の順序に依らない)
-        var f = new double[obs.Length + 1, lines.Length + 1];
-        double big = q.Tolerance * q.Tolerance * (obs.Length + 1) * 4;
-        double gain(int i, int j) => Math.Abs(obs[i - 1] / lines[j - 1] - 1) is var r && r <= q.Tolerance ? f[i - 1, j - 1] + 1 - r * r / big : double.NegativeInfinity;
-        for (int i = 1; i <= obs.Length; i++)
-            for (int j = 1; j <= lines.Length; j++)
-                f[i, j] = Math.Max(Math.Max(f[i - 1, j], f[i, j - 1]), gain(i, j));
-        var explained = new HashSet<double>();
-        for (int i = obs.Length, j = lines.Length; i > 0 && j > 0;)
-            if (f[i, j] == f[i - 1, j]) i--;
-            else if (f[i, j] == f[i, j - 1]) j--;
-            else
-            {
-                explained.Add(obs[i - 1]);
-                i--;
-                j--;
-            }
-        return [.. d.Where(explained.Contains)];
+        return [.. d.Where(o => lines.Any(l => Math.Abs(o / l - 1) <= q.Tolerance))];
     }
 
     /// <summary>名前と空間群が同じ登録を 1 つの相にまとめる。相の順位は、その中で一番上の登録の順位

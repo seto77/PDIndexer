@@ -126,7 +126,7 @@ jobs:
         run: |
           $publishDir = "${{ steps.publish.outputs.dir }}"
           # 必須ファイル (欠落は「ビルド緑・実行時死亡」型なのでここで止める)。self-contained なので coreclr 等も同梱される。
-          foreach ($f in @("PDIndexer.exe", "coreclr.dll", "libxrl-11.dll", "AMCSD.cdb3", "default.xml")) {
+          foreach ($f in @("PDIndexer.exe", "coreclr.dll", "libxrl-11.dll", "AMCSD.cdb4", "default.xml")) {
             if (-not (Test-Path (Join-Path $publishDir $f))) { throw "Required file missing from arm64 publish output: $f" }
           }
           # glfw3.dll は arm64 で不在が正常 (D-PDI-2)。混入は供給経路の意図しない変化なので検出する。

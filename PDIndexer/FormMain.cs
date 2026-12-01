@@ -678,8 +678,10 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                 && !(CrystalControl.LastSentToClipboard is { } sentByControl && bytes.AsSpan().SequenceEqual(sentByControl))
                 && !(FormAtomicPositionFinder.LastSentToClipboard is { } sentByFinder && bytes.AsSpan().SequenceEqual(sentByFinder)))
             {
-                var c2 = Crystal2.Deserialize(bytes[1..]);
-                formCrystal.crystalControl.Crystal = Crystal2.GetCrystal(c2);
+                //var c2 = Crystal2.Deserialize(bytes[1..]); // 261202Cl 変更前
+                //formCrystal.crystalControl.Crystal = Crystal2.GetCrystal(c2);
+                if (Crystal2.Deserialize(bytes[1..]) is { } c2 && Crystal2.GetCrystal(c2) is { } received) // 261202Cl 変更: 版の違う相手が送った結晶は読めない (null)
+                    formCrystal.crystalControl.Crystal = received;
             }
         }
         else
@@ -1069,7 +1071,8 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
             File.Delete(UserAppDataPath + "PDIndexerSetup.msi");
 
         //StdDbをコピー
-        try { File.Copy(appPath + "AMCSD.cdb3", UserAppDataPath + "AMCSD.cdb3", true); } // 261201Cl try を追加: 写せなくても起動は続ける
+        //try { File.Copy(appPath + "AMCSD.cdb3", UserAppDataPath + "AMCSD.cdb3", true); } // 261201Cl try を追加: 写せなくても起動は続ける // 261202Cl 変更前
+        try { File.Copy(appPath + "AMCSD.cdb4", UserAppDataPath + "AMCSD.cdb4", true); } // 261202Cl 変更 (cdb4)
         catch { }
 
         //UserAppDataPathに空フォルダがあったら削除
@@ -1984,6 +1987,8 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                         }
                 }
                 startIndex--; endIndex++;
+                if (dp.Profile.Pt.Count == 0) continue; // 261202Cl 追加: 点が無い (2θ の補正で全部の点が範囲の外に出たときなど)
+                (startIndex, endIndex) = (Math.Clamp(startIndex, 0, dp.Profile.Pt.Count - 1), Math.Clamp(endIndex, 0, dp.Profile.Pt.Count - 1)); // 261202Cl 追加: マスクの端が曲線の端か外にあると、添字が範囲を出て例外になっていた
                 //b = formProfile.SelectedMaskIndex == i ? new SolidBrush(Color.FromArgb(128, Color.Pink)) : new SolidBrush(Color.FromArgb(64, Color.Pink)); // (260624Ch) 旧: Brush 再代入で前の Brush も未破棄
                 using var edgeBrush = formProfile.SelectedMaskIndex == i ? new SolidBrush(Color.FromArgb(128, Color.Pink)) : new SolidBrush(Color.FromArgb(64, Color.Pink)); // (260624Ch)
                 startX = ConvToPicBoxCoord(dp.Profile.Pt[Math.Max(startIndex - dp.InterpolationPoints, 0)].X, 0).X;
@@ -3847,14 +3852,18 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                         }
                         if (last < 0) continue;
                         var xs = pt.GetRange(first, last - first + 1).Select(q => q.X).ToArray();
-                        foreach (var x in HorizontalAxisConverter.Convert([xs.Min(), xs.Max()], d.SrcProperty, HorizontalAxisProperty))
-                        {
-                            var shown = x + (d.IsShiftX ? d.ShiftX : 0);
-                            if (d.DoesTwoThetaOffset && AxisMode == HorizontalAxis.Angle && Math.Tan(shown / 360 * Math.PI) is var tan) // 共有の SetConvertedProfile と同じ式
-                                shown += d.TwoThetaOffsetCoeff0 + d.TwoThetaOffsetCoeff1 * tan + d.TwoThetaOffsetCoeff2 * tan * tan;
-                            if (double.IsFinite(shown))
-                                (x0, x1) = (Math.Min(x0, shown), Math.Max(x1, shown));
-                        }
+                        //foreach (var x in HorizontalAxisConverter.Convert([xs.Min(), xs.Max()], d.SrcProperty, HorizontalAxisProperty)) // 261202Cl 変更前
+                        //{
+                        //    var shown = x + (d.IsShiftX ? d.ShiftX : 0);
+                        //    if (d.DoesTwoThetaOffset && AxisMode == HorizontalAxis.Angle && Math.Tan(shown / 360 * Math.PI) is var tan) // 共有の SetConvertedProfile と同じ式
+                        //        shown += d.TwoThetaOffsetCoeff0 + d.TwoThetaOffsetCoeff1 * tan + d.TwoThetaOffsetCoeff2 * tan * tan;
+                        //    if (double.IsFinite(shown))
+                        //        (x0, x1) = (Math.Min(x0, shown), Math.Max(x1, shown));
+                        //}
+                        // 261202Cl 変更: 補正 → 換算 → シフトは共有の ConvertSourceX に任せる。係数によっては途中で折り返すので、両端だけでなく全部の点で求める
+                        d.DstProperty = HorizontalAxisProperty;
+                        foreach (var shown in d.ConvertSourceX(xs).Where(double.IsFinite))
+                            (x0, x1) = (Math.Min(x0, shown), Math.Max(x1, shown));
                     }
                     if (hasZeroEnds && x0 < x1)
                     {
@@ -4342,7 +4351,7 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                     horizontalAxisUserControl.TofTimeUnit = dp.SrcProperty.TofTimeUnit;
             }
             // 261201Cl 追加: 2θ の補正は度の式なので、補正のある測定が (加えるものか、一覧に) あるときは、横軸を度にする
-            KeepDegreesFor(radioButtonMultiProfileMode.Checked ? dataSet.DataTableProfile.Items.Append(dp) : [dp]);
+            //KeepDegreesFor(radioButtonMultiProfileMode.Checked ? dataSet.DataTableProfile.Items.Append(dp) : [dp]); // 261202Cl 変更前: 2θ の補正は、換算の前に測定の軸で行われるようになったので、横軸を度に保たなくてよい
             }
             finally { followingAxis = false; }
             if (axisStale && !skipAxisPropertyChangedEvent && radioButtonMultiProfileMode.Checked) // 261201Cl 追加: 換算を止めている間に横軸が替わっていたら、前からあるものを先に換算し直す
@@ -5328,20 +5337,22 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         zhHans: "由于换算不正确，中子的能量轴目前不可用。请使用 TOF 或 d。", zhHant: "由於換算不正確，中子的能量軸目前無法使用。請使用 TOF 或 d。", ko: "환산이 올바르지 않아 중성자의 에너지 축은 현재 사용할 수 없습니다. TOF 또는 d를 사용하십시오.");
     internal void WarnNeutronEnergy() => MessageBox.Show(this, NeutronEnergyText, "PDIndexer", MessageBoxButtons.OK, MessageBoxIcon.Warning);
 
-    /// <summary>261201Cl 追加: 2θ の補正のある測定があるときは、横軸の 2θ を度にする (補正の式は度のもの)</summary>
-    internal void KeepDegreesFor(IEnumerable<DiffractionProfile2> profiles)
-    {
-        if (AxisMode != HorizontalAxis.Angle || horizontalAxisUserControl.TwoThetaUnit == AngleUnitEnum.Degree || !profiles.Any(HasTwoThetaOffset)) return;
-        horizontalAxisUserControl.TwoThetaUnit = AngleUnitEnum.Degree;
-        WarnRead(Crystallography.Localization.Loc(
-            en: "The axis was set to degrees, because a profile has a 2θ calibration (which is defined in degrees).",
-            ja: "2θ の補正 (度で決められています) のある測定があるので、横軸を度にしました。",
-            de: "Die Achse wurde auf Grad gestellt, weil ein Profil einen 2θ-Offset hat (in Grad definiert).", fr: "L'axe a été mis en degrés, car un profil possède un offset 2θ (défini en degrés).", es: "El eje se puso en grados, porque un perfil tiene un desfase de 2θ (definido en grados).",
-            pt: "O eixo foi colocado em graus, porque um perfil tem um offset de 2θ (definido em graus).", it: "L'asse è stato impostato in gradi, perché un profilo ha un offset 2θ (definito in gradi).", ru: "Ось переведена в градусы, так как у профиля есть 2θ-смещение (заданное в градусах).",
-            zhHans: "由于有谱图带有 2θ 偏移 (以度定义)，横轴已设为度。", zhHant: "由於有譜圖帶有 2θ 偏移 (以度定義)，水平軸已設為度。", ko: "2θ 오프셋(도 단위로 정의)이 있는 프로파일이 있어 가로축을 도로 바꾸었습니다."));
-    }
-
-    private static bool HasTwoThetaOffset(DiffractionProfile2 d) => d.DoesTwoThetaOffset && (d.TwoThetaOffsetCoeff0 != 0 || d.TwoThetaOffsetCoeff1 != 0 || d.TwoThetaOffsetCoeff2 != 0);
+    #region 261202Cl 変更前: 補正がオンの間は、横軸を度に保っていた
+    ///// <summary>261201Cl 追加: 2θ の補正のある測定があるときは、横軸の 2θ を度にする (補正の式は度のもの)</summary>
+    //internal void KeepDegreesFor(IEnumerable<DiffractionProfile2> profiles)
+    //{
+    //    if (AxisMode != HorizontalAxis.Angle || horizontalAxisUserControl.TwoThetaUnit == AngleUnitEnum.Degree || !profiles.Any(HasTwoThetaOffset)) return;
+    //    horizontalAxisUserControl.TwoThetaUnit = AngleUnitEnum.Degree;
+    //    WarnRead(Crystallography.Localization.Loc(
+    //        en: "The axis was set to degrees, because a profile has a 2θ calibration (which is defined in degrees).",
+    //        ja: "2θ の補正 (度で決められています) のある測定があるので、横軸を度にしました。",
+    //        de: "Die Achse wurde auf Grad gestellt, weil ein Profil einen 2θ-Offset hat (in Grad definiert).", fr: "L'axe a été mis en degrés, car un profil possède un offset 2θ (défini en degrés).", es: "El eje se puso en grados, porque un perfil tiene un desfase de 2θ (definido en grados).",
+    //        pt: "O eixo foi colocado em graus, porque um perfil tem um offset de 2θ (definido em graus).", it: "L'asse è stato impostato in gradi, perché un profilo ha un offset 2θ (definito in gradi).", ru: "Ось переведена в градусы, так как у профиля есть 2θ-смещение (заданное в градусах).",
+    //        zhHans: "由于有谱图带有 2θ 偏移 (以度定义)，横轴已设为度。", zhHant: "由於有譜圖帶有 2θ 偏移 (以度定義)，水平軸已設為度。", ko: "2θ 오프셋(도 단위로 정의)이 있는 프로파일이 있어 가로축을 도로 바꾸었습니다."));
+    //}
+    //
+    //private static bool HasTwoThetaOffset(DiffractionProfile2 d) => d.DoesTwoThetaOffset && (d.TwoThetaOffsetCoeff0 != 0 || d.TwoThetaOffsetCoeff1 != 0 || d.TwoThetaOffsetCoeff2 != 0);
+    #endregion
 
     private bool axisStale; // 261201Cl 追加: 横軸の変更のイベントを止めている間に横軸が替わり、一覧のものを換算し直していないとき true
     private bool followingAxis; // 261201Cl 追加: 横軸を、加えるプロファイルに合わせている途中か
@@ -5351,28 +5362,32 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
     {
         var p = HorizontalAxisProperty;
         var neutron = IsNeutronEnergy(p);
-        // 2θ の補正の式は度のもので、共有の変換は単位によらず同じ式を使う
-        var offset = p.AxisMode == HorizontalAxis.Angle && p.TwoThetaUnit != AngleUnitEnum.Degree
-            ? dataSet.DataTableProfile.Items.FirstOrDefault(HasTwoThetaOffset) : null;
-        if (!neutron && offset == null) return;
+        #region 261202Cl 変更前: 2θ の補正のある測定があるときは、度のほかの単位も断っていた
+        //// 2θ の補正の式は度のもので、共有の変換は単位によらず同じ式を使う
+        //var offset = p.AxisMode == HorizontalAxis.Angle && p.TwoThetaUnit != AngleUnitEnum.Degree
+        //    ? dataSet.DataTableProfile.Items.FirstOrDefault(HasTwoThetaOffset) : null;
+        //if (!neutron && offset == null) return;
+        //// 1 回の操作で線源・単位などのイベントが続けて来るので、知らせるのは 1 回だけ
+        //var repeated = rejectedAt.IsRunning && rejectedAt.ElapsedMilliseconds < 500;
+        //if (!repeated && neutron) WarnNeutronEnergy();
+        //else if (!repeated)
+        //    MessageBox.Show(this, Crystallography.Localization.Loc(
+        //        en: $"The 2θ calibration of {offset.Name} is defined in degrees. Please keep the axis in degrees, or turn off the calibration.",
+        //        ja: $"{offset.Name} の 2θ の補正は、度で決められています。横軸を度のままにするか、補正をオフにしてください。",
+        //        de: $"Der 2θ-Offset von {offset.Name} ist in Grad definiert. Bitte die Achse in Grad belassen oder den Offset ausschalten.", fr: $"L'offset 2θ de {offset.Name} est défini en degrés. Veuillez garder l'axe en degrés ou désactiver l'offset.", es: $"El desfase de 2θ de {offset.Name} está definido en grados. Mantenga el eje en grados o desactive el desfase.",
+        //        pt: $"O offset de 2θ de {offset.Name} é definido em graus. Mantenha o eixo em graus ou desative o offset.", it: $"L'offset 2θ di {offset.Name} è definito in gradi. Mantenere l'asse in gradi o disattivare l'offset.", ru: $"2θ-смещение профиля {offset.Name} задано в градусах. Оставьте ось в градусах или отключите смещение.",
+        //        zhHans: $"{offset.Name} 的 2θ 偏移以度定义。请将横轴保持为度，或关闭该偏移。", zhHant: $"{offset.Name} 的 2θ 偏移以度定義。請將水平軸保持為度，或關閉該偏移。", ko: $"{offset.Name}의 2θ 오프셋은 도 단위로 정의되어 있습니다. 가로축을 도로 두거나 오프셋을 끄십시오."), "PDIndexer", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        #endregion
+        if (!neutron) return; // 261202Cl 変更
         // 1 回の操作で線源・単位などのイベントが続けて来るので、知らせるのは 1 回だけ
-        var repeated = rejectedAt.IsRunning && rejectedAt.ElapsedMilliseconds < 500;
-        if (!repeated && neutron) WarnNeutronEnergy();
-        else if (!repeated)
-            MessageBox.Show(this, Crystallography.Localization.Loc(
-                en: $"The 2θ calibration of {offset.Name} is defined in degrees. Please keep the axis in degrees, or turn off the calibration.",
-                ja: $"{offset.Name} の 2θ の補正は、度で決められています。横軸を度のままにするか、補正をオフにしてください。",
-                de: $"Der 2θ-Offset von {offset.Name} ist in Grad definiert. Bitte die Achse in Grad belassen oder den Offset ausschalten.", fr: $"L'offset 2θ de {offset.Name} est défini en degrés. Veuillez garder l'axe en degrés ou désactiver l'offset.", es: $"El desfase de 2θ de {offset.Name} está definido en grados. Mantenga el eje en grados o desactive el desfase.",
-                pt: $"O offset de 2θ de {offset.Name} é definido em graus. Mantenha o eixo em graus ou desative o offset.", it: $"L'offset 2θ di {offset.Name} è definito in gradi. Mantenere l'asse in gradi o disattivare l'offset.", ru: $"2θ-смещение профиля {offset.Name} задано в градусах. Оставьте ось в градусах или отключите смещение.",
-                zhHans: $"{offset.Name} 的 2θ 偏移以度定义。请将横轴保持为度，或关闭该偏移。", zhHant: $"{offset.Name} 的 2θ 偏移以度定義。請將水平軸保持為度，或關閉該偏移。", ko: $"{offset.Name}의 2θ 오프셋은 도 단위로 정의되어 있습니다. 가로축을 도로 두거나 오프셋을 끄십시오."), "PDIndexer", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        if (!(rejectedAt.IsRunning && rejectedAt.ElapsedMilliseconds < 500)) WarnNeutronEnergy();
         rejectedAt.Restart();
         skipAxisPropertyChangedEvent = true;
         try
         {
-            if (neutron)
-                horizontalAxisUserControl.AxisMode = HorizontalAxis.d; // 線源は選ばれた中性子のまま、横軸だけを d にする
-            else
-                horizontalAxisUserControl.TwoThetaUnit = AngleUnitEnum.Degree;
+            horizontalAxisUserControl.AxisMode = HorizontalAxis.d; // 線源は選ばれた中性子のまま、横軸だけを d にする
+            //else // 261202Cl 変更前
+            //    horizontalAxisUserControl.TwoThetaUnit = AngleUnitEnum.Degree;
         }
         finally { skipAxisPropertyChangedEvent = false; }
     }
@@ -5918,7 +5933,7 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
             if (formPhaseFinder.Visible) formPhaseFinder.Activate();
             else toolStripButtonPhaseFinder.Checked = true;
         }
-        else if (e.KeyCode == Keys.Escape && formPhaseFinder is { Visible: true }) // 261201Cl 追加
+        else if (e.KeyCode == Keys.Escape && ReferenceEquals(sender, this) && formPhaseFinder is { Visible: true }) // 261201Cl 追加 // 261202Cl 変更: ほかの画面から回ってきた Esc では止めない
             formPhaseFinder.EscapePressed();
         else if (e.Control && e.Shift && e.KeyCode == Keys.E)
             toolStripButtonEquationOfState.Checked = !toolStripButtonEquationOfState.Checked;

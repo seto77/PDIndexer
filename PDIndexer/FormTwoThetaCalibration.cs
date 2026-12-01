@@ -180,7 +180,8 @@ namespace PDIndexer
         }
 
         /// <summary>261201Cl 追加: 選択中の結晶 (標準) のチェックされたピークで、2θ の補正の係数を求める。測定・画面・当てはめの結果は変えない。
-        /// 補正は、横軸のシフトをした後・補正をする前の角度 u (度) に対して 2θ = u + c0 + c1·tan(u/2) + c2·tan²(u/2) (共有の SetConvertedProfile と同じ式)。
+        /// 補正は、測定した角度 u (測定した波長の 2θ、度。横軸のシフトの前) に対して F(u) = u + c0 + c1·tan(u/2) + c2·tan²(u/2) (共有の convertMeasuredX と同じ式)。
+        /// 261202Cl 変更 (Crystallography 533aa07): 補正は横軸のシフトの前に行われるので、当てはめ・残差・逆算はすべてシフトの無い角度で行う (シフトを c0 が吸収しないように)。
         /// 残差 (計算 − 観測、度) が小さくなる間だけ、係数を 0.9 倍ずつ動かす</summary>
         internal bool TryCalibrate(DiffractionProfile2 dp, int parameters, out (double C0, double C1, double C2) coeff, out double rmsBefore, out double rmsAfter, out string reason)
         {
@@ -209,14 +210,20 @@ namespace PDIndexer
             if (!LinearProfiles.TryCreate(formMain.dataSet.DataTableProfile.Items, [dp], axis, out var linear, out reason)) return false;
             var work = linear[dp];
 
-            // 261201Cl 追加: 補正の前の角度 (横軸のシフトの後)
+            // 261201Cl 追加: 補正の前の角度 (横軸のシフトの後) // 261202Cl 変更: シフトの前 (測定した角度)
+            var shift = work.IsShiftX ? work.ShiftX : 0; // 261202Cl 追加
             work.DoesTwoThetaOffset = false;
             work.SetConvertedProfile(axis);
-            double[] before = [.. work.ConvertedProfile.Pt.Select(p => p.X)];
+            double[] before = [.. work.ConvertedProfile.Pt.Select(p => p.X - shift)];
             static double apply(double u, double[] c)
             {
                 var t = Math.Tan(u / 360 * Math.PI);
                 return u + c[0] + c[1] * t + c[2] * t * t;
+            }
+            static double slope(double u, double[] c) // 261202Cl 追加: F′(u)
+            {
+                var t = Math.Tan(u / 360 * Math.PI);
+                return 1 + Math.PI / 360 * (c[1] + 2 * c[2] * t) * (1 + t * t);
             }
 
             // 次数より上の係数は使わない (画面の式のとおり)
@@ -229,8 +236,9 @@ namespace PDIndexer
                 peaks = [];
                 //for (int i = 1; i < work.Profile.Pt.Count; i++) // 補正で角度の順が入れ替わる係数は使わない // 261201Cl 変更前: 変換の中で並べ替えられた後なので、入れ替わりが分からなかった
                 //    if (!(work.Profile.Pt[i].X > work.Profile.Pt[i - 1].X))
-                for (int i = 1; i < before.Length; i++) // 261201Cl 変更: 補正の前の角度の順に、補正の式の値を調べる
-                    if (before[i] > before[i - 1] && !(apply(before[i], c) > apply(before[i - 1], c)))
+                //for (int i = 1; i < before.Length; i++) // 261201Cl 変更: 補正の前の角度の順に、補正の式の値を調べる // 261202Cl 変更前
+                //    if (before[i] > before[i - 1] && !(apply(before[i], c) > apply(before[i - 1], c)))
+                if (before.Any(u => !(slope(u, c) > 0))) // 261202Cl 変更: 測定した角度での傾き F′ で調べる
                     {
                         why = Crystallography.Localization.Loc(en: "The calibration function is not monotonic in the measured range.", ja: "補正の式が、測定の範囲で単調になりません。",
                             de: "Die Verschiebungsfunktion ist im gemessenen Bereich nicht monoton.", fr: "La fonction de décalage n'est pas monotone dans la plage mesurée.", es: "La función de desplazamiento no es monótona en el rango medido.",
@@ -238,7 +246,8 @@ namespace PDIndexer
                             zhHans: "位移函数在测量范围内不是单调的。", zhHant: "偏移函數在量測範圍內不是單調的。", ko: "시프트 함수가 측정 범위에서 단조롭지 않습니다.");
                         return false;
                     }
-                return formMain.formFitting.TryFitLinear(work.Profile.Pt, axis, out peaks, out why);
+                //return formMain.formFitting.TryFitLinear(work.Profile.Pt, axis, out peaks, out why); // 261202Cl 変更前
+                return formMain.formFitting.TryFitLinear([.. work.Profile.Pt.Select(p => new PointD(p.X - shift, p.Y))], axis, out peaks, out why); // 261202Cl 変更: 表示のシフトを引いてから当てはめる
             }
             static double rms(List<(Plane Plane, double XCalc, double XObs, PeakFunction Function)> p) => Math.Sqrt(p.Average(q => (q.XCalc - q.XObs) * (q.XCalc - q.XObs)));
 
@@ -265,13 +274,22 @@ namespace PDIndexer
                 // 観測した角度 (補正の後) から、補正の前の角度 u を求める
                 double undoOffset(double x)
                 {
-                    var u = x;
-                    for (int k = 0; k < 50; k++)
+                    //var u = x; // 261202Cl 変更前: 反復が収束しないことがあった
+                    //for (int k = 0; k < 50; k++)
+                    //{
+                    //    var t = Math.Tan(u / 360 * Math.PI);
+                    //    u = x - (c[0] + c[1] * t + c[2] * t * t);
+                    //}
+                    //return u;
+                    // 261202Cl 変更: 測定の範囲で単調に増える (observe で確かめた) ので、区間を半分ずつ狭める
+                    double lo = before.Min(), hi = before.Max();
+                    for (int k = 0; k < 100; k++)
                     {
-                        var t = Math.Tan(u / 360 * Math.PI);
-                        u = x - (c[0] + c[1] * t + c[2] * t * t);
+                        var mid = (lo + hi) / 2;
+                        if (apply(mid, c) < x) lo = mid;
+                        else hi = mid;
                     }
-                    return u;
+                    return (lo + hi) / 2;
                 }
                 var tans = peaks.Select(p => Math.Tan(undoOffset(p.XObs) / 360 * Math.PI)).ToArray();
                 var scale = Math.Max(tans.Max(Math.Abs), 1E-12); // 列の大きさを揃える

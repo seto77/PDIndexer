@@ -256,7 +256,7 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
             setShiftOption(dp);
             setCommentOption(dp);
 
-            formMain.KeepDegreesFor([dp]); // 261201Cl 追加
+            //formMain.KeepDegreesFor([dp]); // 261201Cl 追加 // 261202Cl 変更前
             dp.SetConvertedProfile(formMain.HorizontalAxisProperty);
             UpdateDependents(dp); // 261201Cl 追加: 背景としてこのプロファイルを参照しているもの (以前は、変える前の背景を引いたまま残った)
             checkBoxRemoveKalpha2.ForeColor = dp.Kalpha2RemovalSkipped ? Color.Red : SystemColors.ControlText; // 261124Cl 追加: この横軸では Kα2 を除去できないことを示す
@@ -279,7 +279,7 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
             setShiftOption(dp);
             //dp.SetConvertedProfile(formMain.HorizontalAxisProperty); // 261124Cl 追加: setShiftOption から移した変換 (従来と同じく各プロファイル 1 回) // 261201Cl 変更前
         }
-        formMain.KeepDegreesFor(dataSetProfile.DataTableProfile.Items); // 261201Cl 追加
+        //formMain.KeepDegreesFor(dataSetProfile.DataTableProfile.Items); // 261201Cl 追加 // 261202Cl 変更前
         foreach (var dp in LinearProfiles.InReferenceOrder(dataSetProfile.DataTableProfile.Items)) // 261201Cl 変更: 背景に参照されているものを先に変換する
             dp.SetConvertedProfile(formMain.HorizontalAxisProperty);
         formMain.formFitting.RefitIfChanged(); // 261201Cl 追加
@@ -479,7 +479,7 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
     internal void ApplyTwoThetaOffset(DiffractionProfile2 dp, bool does, double c0, double c1, double c2)
     {
         (dp.DoesTwoThetaOffset, dp.TwoThetaOffsetCoeff0, dp.TwoThetaOffsetCoeff1, dp.TwoThetaOffsetCoeff2) = (does, c0, c1, c2);
-        formMain.KeepDegreesFor([dp]); // 261201Cl 追加
+        //formMain.KeepDegreesFor([dp]); // 261201Cl 追加 // 261202Cl 変更前
         dp.SetConvertedProfile(formMain.HorizontalAxisProperty);
         foreach (var d in LinearProfiles.Dependents(dataSetProfile.DataTableProfile.Items, dp))
             d.SetConvertedProfile(formMain.HorizontalAxisProperty);

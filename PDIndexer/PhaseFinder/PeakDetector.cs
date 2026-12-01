@@ -46,10 +46,10 @@ internal static class PeakDetector
             (v, w) = (w, v);
         }
         var net = y.Select((a, i) => { var t = Math.Exp(Math.Exp(v[i]) - 1) - 1; return a - low - (t * t - 1); }).ToArray();
-        // 雑音: 隣との差の中央値から。低角側など背景の高い所は雑音も大きいので、区間ごとに求める
-        var diff = Enumerable.Range(1, y.Length - 1).Select(i => Math.Abs(raw[i] - raw[i - 1])).ToArray();
+        // 雑音: 2 階差分 (強いピークの裾の傾きを雑音とみなさないように) の中央値から。低角側など背景の高い所は雑音も大きいので、区間ごとに求める
+        var diff = Enumerable.Range(1, y.Length - 2).Select(i => Math.Abs(raw[i - 1] - 2 * raw[i] + raw[i + 1]) / Math.Sqrt(6)).ToArray();
         int block = Math.Clamp(diff.Length / 20, 20, 200);
-        var noises = diff.Chunk(block).Select(c => { Array.Sort(c); return Math.Max(c[c.Length / 2] / 0.954, 1e-12); }).ToArray();
+        var noises = diff.Chunk(block).Select(c => { Array.Sort(c); return Math.Max(c[c.Length / 2] is > 0 and var m ? m / 0.6745 : c.Average() / 0.8, 1e-12); }).ToArray();
         return (net, [.. Enumerable.Range(0, raw.Length).Select(i => noises[Math.Min(i / block, noises.Length - 1)])]);
     }
 

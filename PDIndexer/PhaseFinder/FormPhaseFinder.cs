@@ -67,6 +67,13 @@ public partial class FormPhaseFinder : FormBase
         public HorizontalAxisProperty Source;
         public string Process;
         public int Sensitivity = -1;
+        /// <summary>処理などが変わって、結果を捨てた回数</summary>
+        public int Version;
+        /// <summary>止めた検索 (RequestKey)。同じ条件では、自動では検索しない</summary>
+        public string AutoStopped, HandStopped;
+        /// <summary>測定した点 (SourceProfile の順) が、横軸 Axis のどこに出るか (拾った点を、処理や較正が変わったときに移すため)</summary>
+        public double[] ShownX;
+        public HorizontalAxisProperty Axis;
     }
 
     private readonly System.Runtime.CompilerServices.ConditionalWeakTable<DiffractionProfile2, ProfileState> states = [];
@@ -186,7 +193,7 @@ public partial class FormPhaseFinder : FormBase
             SyncTarget();
             UpdateView();
         }
-        else
+        else if (!formMain.toolStripButtonPhaseFinder.Checked) // 主画面を最小化しただけなら、検索や選択を続ける
         {
             Cancel();
             timerLive.Stop();
@@ -200,13 +207,14 @@ public partial class FormPhaseFinder : FormBase
 
     private void FormPhaseFinder_FormClosing(object sender, FormClosingEventArgs e)
     {
+        if (e.CloseReason == CloseReason.FormOwnerClosing) return; // 主画面が閉じるときは主画面に任せる (終了を取り消したときに、この画面だけ隠れないように)
         e.Cancel = true;
         formMain.toolStripButtonPhaseFinder.Checked = false;
     }
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
-        if (keyData == Keys.Escape)
+        if (keyData == Keys.Escape && !comboBoxTolerance.DroppedDown && !comboBoxStretch.DroppedDown && !comboBoxSensitivity.DroppedDown) // 開いた一覧を閉じる Esc は、一覧に任せる
         {
             if (!EscapePressed()) formMain.toolStripButtonPhaseFinder.Checked = false;
             return true;
@@ -250,23 +258,28 @@ public partial class FormPhaseFinder : FormBase
         if (State is { } s)
         {
             var process = ProcessKey(target);
-            if (s.Process != null && (s.Source != target.SrcProperty || s.Process != process))
+            if (s.Process != process || s.Source != target.SrcProperty)
             {
-                Cancel();
-                Select(null, false);
-                replacing = false;
-                added = message = "";
-                s.Auto = null;
-                s.AutoResult = s.HandResult = null;
-                var (a, b) = (s.Source, target.SrcProperty);
-                if (a != b && a.AxisMode == b.AxisMode && a.TwoThetaUnit == b.TwoThetaUnit && a.EnergyUnit == b.EnergyUnit && a.DspacingUnit == b.DspacingUnit && a.WaveNumberUnit == b.WaveNumberUnit && a.TofTimeUnit == b.TofTimeUnit)
-                    for (int i = 0; i < s.Hand.Count; i++) // 波長などの較正が変わっても、拾った点は、測った横軸の位置を保つ
-                        s.Hand[i] = HorizontalAxisConverter.ConvertToD(HorizontalAxisConverter.ConvertFromD(s.Hand[i], a), b);
-                changed = true;
+                var shownX = target.ConvertSourceX([.. target.SourceProfile.Pt.Select(p => p.X)]);
+                if (s.Process != null)
+                {
+                    Cancel();
+                    Select(null, false);
+                    replacing = false;
+                    added = message = "";
+                    s.Auto = null;
+                    s.AutoResult = s.HandResult = null;
+                    s.Version++;
+                    if (s.ShownX?.Length == shownX.Length) // 補正・シフト・波長などが変わっても、拾った点は、測定した点に付いていく
+                        for (int i = 0; i < s.Hand.Count; i++) s.Hand[i] = Follow(s.Hand[i], s.ShownX, s.Axis, shownX, target.DstProperty);
+                    changed = true;
+                }
+                (s.ShownX, s.Axis) = (shownX, target.DstProperty);
             }
             (s.Source, s.Process) = (target.SrcProperty, process);
             if (s.Auto != null && s.Sensitivity != comboBoxSensitivity.SelectedIndex)
             {// 検出感度は全プロファイル共通なので、ほかのプロファイルを見ている間に変えたら、検出し直す
+                Cancel();
                 (s.Auto, s.AutoResult) = (null, null);
                 changed = true;
             }
@@ -284,17 +297,31 @@ public partial class FormPhaseFinder : FormBase
             syncing = false;
         }
     }
+    /// <summary>前の横軸の d (nm) の点を、同じ測定の位置の、新しい横軸での d にする</summary>
+    private static double Follow(double d, double[] before, HorizontalAxisProperty axisBefore, double[] after, HorizontalAxisProperty axisAfter)
+    {
+        var x = HorizontalAxisConverter.ConvertFromD(d, axisBefore);
+        for (int i = 1; i < before.Length; i++)
+        {
+            double a = before[i - 1], b = before[i];
+            if (a == b || !((a - x) * (b - x) <= 0)) continue;
+            var moved = HorizontalAxisConverter.ConvertToD(after[i - 1] + (x - a) / (b - a) * (after[i] - after[i - 1]), axisAfter);
+            return double.IsFinite(moved) && moved > 0 && Math.Abs(moved / d - 1) > 1e-5 ? moved : d; // 横軸を替えただけなら、補間の誤差を溜めない
+        }
+        return d;
+    }
+
     private bool shown;
     private string AxisText => target == null ? "" : formMain.AxisCaption;
 
-    /// <summary>ピークの位置や強度を変える処理の設定を 1 つの文字列にする (表示の軸は含めない)</summary>
+    /// <summary>ピークの位置や強度を変える処理の設定を 1 つの文字列にする。横軸のシフト・マスク・Kα2 の除去・背景は表示の軸で行われるので、表示の軸も含める</summary>
     private static string ProcessKey(DiffractionProfile2 d)
-        => $"{d.SourceProfile.Pt.Count} {d.DoesTwoThetaOffset} {d.TwoThetaOffsetCoeff0} {d.TwoThetaOffsetCoeff1} {d.TwoThetaOffsetCoeff2} {d.IsShiftX} {d.ShiftX} {d.DoesSmoothing} {d.SazitkyGorayM} {d.SazitkyGorayN} {d.DoesRemoveKalpha2} {d.DoesBandpassFilter} {d.DoesHighPath} {d.DoesLowPath} {d.HighPathLimit} {d.LowPathLimit} {d.SubtractBackground} {d.BgMode} {d.BackgroundReferrenceScale} {d.DoesMaskAndInterpolate} {string.Join(",", d.maskingRanges?.Select(r => $"{r.Minimum}-{r.Maximum}") ?? [])} {d.InterpolationOrder} {d.InterpolationPoints} {d.BgPointsNumber} {string.Join(",", d.BgPoints?.Select(p => $"{p.X:R}:{p.Y:R}") ?? [])} {(d.SubtractBackground && d.BgMode == BackgroundMode.ReferrenceProfile && d.BackgroundReferrenceProfile is { } r ? $"{r.Pt.Count} {r.Pt.Sum(p => p.Y):R}" : "")}";
+        => d.DstProperty is var x ? $"{x.AxisMode} {x.WaveSource} {x.WaveColor} {x.WaveLength} {x.TwoThetaUnit} {x.DspacingUnit} {x.EnergyUnit} {x.WaveNumberUnit} {x.TofTimeUnit} {x.EnergyTakeoffAngle} {x.TofAngle} {x.TofLength} {d.SourceProfile.Pt.Count} {d.DoesTwoThetaOffset} {d.TwoThetaOffsetCoeff0} {d.TwoThetaOffsetCoeff1} {d.TwoThetaOffsetCoeff2} {d.IsShiftX} {d.ShiftX} {d.DoesSmoothing} {d.SazitkyGorayM} {d.SazitkyGorayN} {d.DoesRemoveKalpha2} {d.DoesBandpassFilter} {d.DoesHighPath} {d.DoesLowPath} {d.HighPathLimit} {d.LowPathLimit} {d.SubtractBackground} {d.BgMode} {d.BackgroundReferrenceScale} {d.DoesMaskAndInterpolate} {string.Join(",", d.maskingRanges?.Select(r => $"{r.Minimum}-{r.Maximum}") ?? [])} {(d.SubtractBackground ? $"{d.DoesNormarizeIntensity} {d.NormarizeAsAverage} {d.NormarizeRangeStart} {d.NormarizeRangeEnd} {d.NormarizeIntensity} {d.IsCPS} {d.ExposureTime}" : "")} {d.InterpolationOrder} {d.InterpolationPoints} {d.BgPointsNumber} {string.Join(",", d.BgPoints?.Select(p => $"{p.X:R}:{p.Y:R}") ?? [])} {(d.SubtractBackground && d.BgMode == BackgroundMode.ReferrenceProfile && d.BackgroundReferrenceProfile is { } r ? $"{r.Pt.Count} {r.Pt.Sum(p => p.Y):R}" : "")}" : "";
 
     /// <summary>選んでいる間の、プロファイルのクリック。処理したら true (メイン画面の普段の操作をしない)</summary>
     internal bool GraphMouseDown(MouseEventArgs e, PointD pt)
     {
-        if (!Picking || State is not { } s) return false;
+        if (!Picking || State is not { } s || target.Mode != DiffractionProfileMode.Concentric) return false;
         var data = target.Profile.Pt;
         if (e.Button == MouseButtons.Left && (e.Y < BannerHeight || data.Count == 0 || pt.X < data[0].X || pt.X > data[^1].X)) return true; // 案内の帯と、データの無い所では拾わない
         var range = Math.Abs(formMain.ConvToRealCoord(e.X + 8, e.Y).X - pt.X);
@@ -565,7 +592,10 @@ public partial class FormPhaseFinder : FormBase
         if (sender == checkBoxKnown) knownTouched = true;
         if (sender == checkBoxLive) slow = 0;
         if (sender == comboBoxSensitivity && State != null)
+        {
+            Cancel();
             (State.Auto, State.AutoResult) = (null, null);
+        }
         replacing = false;
         conditionChanged();
     }
@@ -573,7 +603,10 @@ public partial class FormPhaseFinder : FormBase
 
     #region 検索
     private string Signature() => SignatureOf(Peaks);
-    private string SignatureOf(double[] peaks) => string.Join(" ", peaks.Select(d => d.ToString("R"))) + $"|{Tolerance}|{Stretch}|{string.Join(",", Required)}|{string.Join(",", Excluded)}|{checkBoxVerify.Checked}|{checkBoxCod.Checked}|{KnownState()}";
+    private string SignatureOf(double[] peaks) => string.Join(" ", peaks.Select(d => d.ToString("R"))) + Conditions();
+    /// <summary>自動の検索し直しの 1 回分を見分ける鍵 (自動検出のピークは、検索の途中で決まるので含めない)</summary>
+    private string RequestKey() => State is not { } s ? "" : $"{System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(s)} {s.Version} {(s.Manual ? string.Join(" ", s.Hand.Select(d => d.ToString("R"))) : $"auto {comboBoxSensitivity.SelectedIndex}")}{Conditions()}";
+    private string Conditions() => $"|{Tolerance}|{Stretch}|{string.Join(",", Required)}|{string.Join(",", Excluded)}|{checkBoxVerify.Checked}|{checkBoxCod.Checked}|{KnownState()}";
 
     /// <summary>結晶リストでチェックした結晶 (原子があって、線の強度を計算できるもの)</summary>
     private Crystal[] CheckedCrystals => [.. formMain.dataSet.DataTableCrystal.CheckedItems.Where(c => c?.Atoms is { Length: > 0 })];
@@ -610,14 +643,13 @@ public partial class FormPhaseFinder : FormBase
         UpdateView();
     }
 
-    /// <summary>止めた条件 (次に変えるまで、自動では検索しない)</summary>
-    private string stopped;
-
     private void StopSearch()
     {
         Cancel();
         timerLive.Stop();
-        stopped = Signature();
+        if (State is not { } s) return;
+        if (s.Manual) s.HandStopped = RequestKey();
+        else s.AutoStopped = RequestKey();
     }
 
     private void buttonRetry_Click(object sender, EventArgs e)
@@ -630,7 +662,7 @@ public partial class FormPhaseFinder : FormBase
 
     #region 条件を変えるたびに自動で検索
     /// <summary>条件が変わったら、自動で検索し直すか (検索の用意ができていて、一度は検索した、または手動で選んだピークがある)</summary>
-    private bool LiveReady => checkBoxLive.Checked && finder != null && (!checkBoxCod.Checked || finder.HasCod) && slow < 2 && Visible && !replacing && State is { } s && (s.Manual ? s.Hand.Count > 0 : s.Searched)
+    private bool LiveReady => checkBoxLive.Checked && finder != null && (!checkBoxCod.Checked || finder.HasCod) && slow < 2 && Visible && !replacing && State is { } s && target.Mode == DiffractionProfileMode.Concentric && (s.Manual ? s.Hand.Count > 0 : s.Searched)
         && periodicTable is not { Visible: true };
 
     /// <summary>自動の検索し直しを待っているか (その間は、前の結果を出したままにする)</summary>
@@ -658,12 +690,13 @@ public partial class FormPhaseFinder : FormBase
     /// <summary>live は、条件が変わったので自動で検索し直すとき (画面の状態を変えず、前の結果も新しい結果が出るまで残す)</summary>
     private async Task Search(bool live)
     {
-        if (State is not { } s) return;
+        if (State is not { } s || target.Mode != DiffractionProfileMode.Concentric) return;
         Cancel();
         timerLive.Stop();
         if (!live)
         {
-            stopped = null;
+            if (s.Manual) s.HandStopped = null;
+            else s.AutoStopped = null;
             Picking = replacing = false;
             added = message = "";
             Select(null, false);
@@ -691,7 +724,7 @@ public partial class FormPhaseFinder : FormBase
             {
                 var sensitivity = comboBoxSensitivity.SelectedIndex;
                 var found = await detect(sensitivity);
-                if (cts.IsCancellationRequested) return;
+                if (cts.IsCancellationRequested || sensitivity != comboBoxSensitivity.SelectedIndex) return;
                 (s.Pool, s.Auto, s.Sensitivity) = (found, [.. found.Take(max).OrderByDescending(d => d)], sensitivity);
                 formMain.Draw();
             }
@@ -710,7 +743,7 @@ public partial class FormPhaseFinder : FormBase
             }
             while (running is { IsCompleted: false }) await Task.WhenAny(running); // 取り消した古い検索が終わるのを待つ
             if (cts.IsCancellationRequested) return;
-            string signature = Signature();
+            string signature = Signature(), request0 = RequestKey();
             Crystal[] known = checkBoxKnown.Checked ? CheckedCrystals : [];
             var keys = known.Select(c => PhaseSearcher.PhaseKey(c.Name, c.SymmetrySeriesNumber)).ToHashSet();
             known = [.. known.DistinctBy(KnownKey)]; // 同じ構造は 1 回だけ引く
@@ -733,7 +766,7 @@ public partial class FormPhaseFinder : FormBase
                 if (copies.Length > 0)
                 {
                     explained = v != null ? v.Subtract(copies.Select(c => get(knownLines, (c.Key, wave, v.MinD), () => PhaseSearcher.Lines(c.Copy, wave, source, v.MinD))).ToArray(), basis)
-                        : PhaseSearcher.ExplainedByPosition(all, copies.Select(c => get(knownCodes, c.Key, () => PowderLines.Make(c.Copy))).ToArray(), request);
+                        : PhaseSearcher.ExplainedByPosition(all, copies.Select(c => get(knownCodes, c.Key, () => c.Copy.GetPowderLines())).ToArray(), request);
                     var left = all.Where(d => !explained.Any(e => Math.Abs(e / d - 1) < 1e-9)).ToArray();
                     var kept = v?.Keep(left, max); // 自動検出では、残りの高さの大きいものから
                     request = request with { D = [.. (manual || v == null ? left.Take(max) : kept).OrderByDescending(d => d)] };
@@ -744,7 +777,7 @@ public partial class FormPhaseFinder : FormBase
             });
             running = task;
             var result = await task;
-            if (cts.IsCancellationRequested || live && signature != Signature()) return; // 途中で条件が変わった、自動の検索の結果は使わない
+            if (cts.IsCancellationRequested || live && request0 != RequestKey()) return; // 途中で条件が変わった、自動の検索の結果は使わない
             if (live) slow = watch.ElapsedMilliseconds > 1000 ? slow + 1 : 0;
             var old = manual ? s.HandResult : s.AutoResult;
             if (live && old != null)
@@ -797,13 +830,12 @@ public partial class FormPhaseFinder : FormBase
     /// <summary>測定の範囲の d (nm)</summary>
     private (double Min, double Max)? SpacingRange()
     {
-        var pt = target.Profile.Pt;
-        if (pt.Count == 0) return null;
         var axis = formMain.HorizontalAxisProperty;
-        double a = HorizontalAxisConverter.ConvertToD(pt[0].X, axis), b = HorizontalAxisConverter.ConvertToD(pt[^1].X, axis);
-        if (!(a > 0)) a = double.PositiveInfinity; // 2θ = 0 など
-        if (!(b > 0)) b = double.PositiveInfinity;
-        return (Math.Min(a, b), Math.Max(a, b));
+        var d = target.Profile.Pt.Select(p => HorizontalAxisConverter.ConvertToD(p.X, axis)).Where(v => double.IsFinite(v) && v > 0).ToArray();
+        if (d.Length == 0) return null;
+        // 2θ・波数・エネルギーが 0 以下の点があれば、d の大きい側は限りが無い (d や TOF の 0 は、d の小さい側の端)
+        var open = axis.AxisMode is not (HorizontalAxis.d or HorizontalAxis.NeutronTOF) && target.Profile.Pt.Any(p => p.X <= 0);
+        return (d.Min(), open ? double.PositiveInfinity : d.Max());
     }
 
     private double ToAngle(double x, HorizontalAxisProperty axis) => 2 * Math.Asin(target.SrcProperty.WaveLength / 2 / HorizontalAxisConverter.ConvertToD(x, axis)) * 180 / Math.PI;
@@ -813,7 +845,12 @@ public partial class FormPhaseFinder : FormBase
     {
         if (!target.DoesMaskAndInterpolate) return [];
         var axis = formMain.HorizontalAxisProperty;
-        return [.. target.maskingRanges.Select(r => (A: ToAngle(r.Minimum, axis), B: ToAngle(r.Maximum, axis))).Where(r => double.IsFinite(r.A) && double.IsFinite(r.B)).Select(r => (Math.Min(r.A, r.B), Math.Max(r.A, r.B)))];
+        double edge(double x)
+        {
+            var d = HorizontalAxisConverter.ConvertToD(x, axis);
+            return d > target.SrcProperty.WaveLength / 2 && double.IsFinite(d) ? ToAngle(x, axis) : axis.AxisMode == HorizontalAxis.d || d > 0 && double.IsFinite(d) ? 180 : 0; // 測れない側の端
+        }
+        return [.. target.maskingRanges.Select(r => (A: edge(r.Minimum), B: edge(r.Maximum))).Select(r => (Math.Min(r.A, r.B), Math.Max(r.A, r.B)))];
     }
 
     private void linkLabelMinor_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
@@ -850,14 +887,13 @@ public partial class FormPhaseFinder : FormBase
         byte[][] cod = [];
         if (checkBoxCod.Checked)
         {
-            cod = rows(Crystal2.DataType.COD);
-            if (cod.Length == 0)
+            if (!db.COD_Has_Read)
             {
                 db.COD_Checked = false; // 前の読み込みが失敗していたときも、読み直す
-                db.COD_Checked = true; // 読み込みが始まる (手元に無ければ、取得するか尋ねる)
+                db.COD_Checked = true; // 読み込みが始まる (手元に無い・最新でないときは、尋ねずに取得する)
                 await loaded();
-                cod = rows(Crystal2.DataType.COD);
             }
+            if (db.COD_Has_Read) cod = rows(Crystal2.DataType.COD); // 途中までしか読めなかったものは使わない
             if (cod.Length == 0)
             {
                 skipEvent = true;
@@ -867,8 +903,7 @@ public partial class FormPhaseFinder : FormBase
             }
         }
         var amcsd = rows(Crystal2.DataType.AMCSD);
-        var progress = new Progress<double>(v => { if (searching != null && finder == null) { progressBar.Style = ProgressBarStyle.Continuous; progressBar.Value = Math.Clamp((int)(v * 100), 0, 100); } });
-        return await Task.Run(() => new PhaseSearcher([.. amcsd, .. cod], PowderLines.MakeAll(amcsd, progress, token), token, amcsd.Length), token);
+        return await Task.Run(() => new PhaseSearcher([.. amcsd, .. cod], token, amcsd.Length), token);
     }
     #endregion
 
@@ -1010,7 +1045,7 @@ public partial class FormPhaseFinder : FormBase
         }
         var search = Result.Finder;
         var c2 = search.Get(c.Index);
-        previewLines = [.. (c2.d ?? []).Select(d => ((double)d, 0.2, LineState.Undecided))]; // 先に登録の 16 本を出し、計算できたら強度つきの線に替える
+        previewLines = [.. c2.GetStrongLines().Select(d => ((double)d, 0.2, LineState.Undecided))]; // 先に登録の強い 16 本を出し、計算できたら強度つきの線に替える
         if (draw) formMain.Draw();
         double dMin = Peaks.DefaultIfEmpty(0.1).Min() * 0.9 / c.Scale, wave = formMain.WaveLength;
         var (waveSource, color) = (formMain.WaveSource, formMain.WaveColor);
@@ -1018,7 +1053,7 @@ public partial class FormPhaseFinder : FormBase
         {
             if (Result is { Verifier: { } verifier } r && r.Signature == Signature())
             {// 照合した候補は、線ごとに「ある・判定できない・無い」を描き分ける
-                var classified = await Task.Run(() => verifier.Classify(search.Lines(c.Index, verifier.Wave, r.Source, verifier.MinD / (1 + r.Request.Stretch)) ?? [], c.Scale));
+                var classified = await Task.Run(() => verifier.Classify(search.Lines(c.Index, verifier.Wave, r.Source, verifier.MinD / (1 + r.Request.Stretch)) ?? [], c.Factor));
                 if (version != previewVersion) return;
                 if (classified.Length > 0)
                 {
@@ -1093,16 +1128,17 @@ public partial class FormPhaseFinder : FormBase
     {
         if (formMain == null || IsDisposed) return;
         var (s, r, peaks, busy) = (State, Result, Peaks, searching != null);
-        bool has = s != null, stale = r != null && r.Signature != Signature(), editing = periodicTable is { Visible: true };
+        bool radial = s != null && target.Mode != DiffractionProfileMode.Concentric; // 横軸が方位角のプロファイルでは検索できない
+        bool has = s != null && !radial, stale = r != null && r.Signature != Signature(), editing = periodicTable is { Visible: true };
         busy &= !updating;
         if (updating && r != null && !stale) Cancel(); // 条件が、いま出している結果のものに戻った
         // 条件が変わっていれば、少し待って自動で検索し直す
-        if (stopped != null && stopped != Signature()) stopped = null;
-        if (LiveReady && !busy && (r == null || stale) && stopped == null)
+        var request = RequestKey();
+        if (LiveReady && !busy && (r == null || stale) && request != (s.Manual ? s.HandStopped : s.AutoStopped))
         {
-            if (scheduled != Signature())
+            if (scheduled != request)
             {
-                scheduled = Signature();
+                scheduled = request;
                 timerLive.Stop();
                 timerLive.Start();
             }
@@ -1113,7 +1149,7 @@ public partial class FormPhaseFinder : FormBase
             scheduled = null;
         }
         bool waiting = Waiting && (r == null || stale);
-        bool valid = r != null && !busy && !editing && (!stale || waiting);
+        bool valid = has && r != null && !busy && !editing && (!stale || waiting);
         bool zero = valid && r.Phases.Count == 0;
         (knownShown, knownCount) = (KnownState(), has ? CheckedCrystals.Length : 0);
         if (selected != null && (!valid || !r.Phases.Any(p => p.Members.Contains(selected))))
@@ -1127,7 +1163,7 @@ public partial class FormPhaseFinder : FormBase
         SuspendLayout();
         tableLayoutPanelRoot.SuspendLayout();
         skipEvent = true;
-        labelTarget.Text = has ? target.Name : T.NoProfile;
+        labelTarget.Text = has || radial ? target.Name : T.NoProfile;
         labelAxis.Text = AxisText;
         groupBoxPeaks.Enabled = has;
         radioButtonAuto.Checked = !has || !s.Manual;
@@ -1213,7 +1249,8 @@ public partial class FormPhaseFinder : FormBase
         SetNext(buttonAdd, buttonAdd.Enabled);
 
         var scaled = selected == null || selected.Scale == 1 ? "" : $"{(selected.Scale - 1) * 100:+0.0;-0.0} %";
-        labelGuide.Text = !has ? T.GuideRead
+        labelGuide.Text = radial ? T.GuideRadial
+            : !has ? T.GuideRead
             : busy ? T.GuideSearching(target.Name)
             : editing ? T.GuideElements
             : message != "" ? message

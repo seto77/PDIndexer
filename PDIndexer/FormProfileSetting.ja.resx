@@ -154,7 +154,7 @@
     <value>プロファイル処理</value>
   </data>
   <data name="checkBoxTwoThetaOffset.Text" xml:space="preserve">
-    <value>1. 2θ オフセット (角度が横軸の場合のみ)</value>
+    <value>1. 2θ オフセット (角度分散型の測定のみ)</value>
   </data>
   <data name="checkBoxMaskingMode.Text" xml:space="preserve">
     <value>2. マスクと補間</value>

@@ -219,7 +219,7 @@ jobs:
           if ($prods.Count -ne 1) { throw "expected exactly 1 product after upgrade (ARP must be replaced), got $($prods.Count): $($prods | ConvertTo-Json -Compress)" }
           if ($prods[0].Version -ne '${{ steps.version.outputs.test_product_version }}') { throw "upgraded version mismatch: $($prods[0].Version)" }
           Write-Host "upgraded: v$($prods[0].Version) $($prods[0].Code)"
-          foreach ($f in 'PDIndexer.exe','libxrl-11.dll','AMCSD.cdb3','default.xml','LICENSE.rtf','REQUIREMENT.rtf') {
+          foreach ($f in 'PDIndexer.exe','libxrl-11.dll','AMCSD.cdb4','default.xml','LICENSE.rtf','REQUIREMENT.rtf') {
             if (-not (Test-Path "$appDir\$f")) { throw "upgrade: $f missing in install dir" }
           }
           # Major Upgrade で旧版の glfw3.dll が除去されていること (WiX 新版は同梱しない)
