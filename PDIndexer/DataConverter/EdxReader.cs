@@ -70,10 +70,20 @@ internal static class EdxReader
     {
         static bool readable(HDF.H5DatasetAdv d) => d.DataType == typeof(int) && d.Space.Dimensions.Length == 2 && d.Space.Dimensions.All(n => n > 0);
         var datasets = nxs.Datasets.Where(e => e.Path.EndsWith("/histogram")).ToArray();
-        var numbered = datasets.Select(e => (Match: Regex.Match(e.Path, @"/channel(\d+)/histogram$"), Dataset: e)).Where(t => t.Match.Success && t.Match.Groups[1].Length < 9)
-            .Select(t => (Channel: int.Parse(t.Match.Groups[1].Value), t.Dataset)).OrderBy(t => t.Channel).ToArray();
+        var numbered = datasets.Select(e => (Match: Regex.Match(e.Path, @"/channel(\d+)/histogram$"), Dataset: e)).Where(t => t.Match.Success)
+            .Select(t => (Channel: int.TryParse(t.Match.Groups[1].Value, out var n) ? n : -1, t.Dataset)).Where(t => t.Channel >= 0).OrderBy(t => t.Channel).ToArray();
         if (numbered.Length == 0)
             return [.. datasets.Where(readable).Select((e, i) => (i, e))];
+        // 番号の付いた histogram を持つ装置が複数あるときは、xspress3 だけを使う (ほかの装置の番号と混ぜない)
+        static string device((int, HDF.H5DatasetAdv Dataset) t) => t.Dataset.Path[..t.Dataset.Path.LastIndexOf("/channel", System.StringComparison.Ordinal)];
+        var devices = numbered.Select(device).Distinct().ToArray();
+        if (devices.Length > 1)
+        {
+            var main = devices.Where(d => d.Contains("xspress3")).ToArray();
+            if (main.Length != 1)
+                throw new System.IO.InvalidDataException($"More than one device has detectors: {string.Join(", ", devices)}");
+            numbered = [.. numbered.Where(t => device(t) == main[0])];
+        }
         foreach (var (channel, d) in numbered)
         {
             if (!readable(d))

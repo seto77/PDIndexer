@@ -43,10 +43,17 @@ public partial record struct FileProperty
     public FileProperty()
     { }
 
-    /// <summary>261201Cl 追加: 横軸の種類・線源・単位が、すべて決められた値のどれかであるか (壊れた設定の値を使わないため)</summary>
+    /// <summary>261201Cl 追加: 横軸の種類・線源と、その横軸で使う単位が、決められた値のどれかであるか (壊れた設定の値を使わないため。使っていない単位は問わない)</summary>
     public static bool IsDefined(HorizontalAxisProperty p)
-        => Enum.IsDefined(p.AxisMode) && Enum.IsDefined(p.WaveSource) && Enum.IsDefined(p.WaveColor) && Enum.IsDefined(p.XrayLine) && Enum.IsDefined(p.TwoThetaUnit)
-        && Enum.IsDefined(p.EnergyUnit) && Enum.IsDefined(p.DspacingUnit) && Enum.IsDefined(p.WaveNumberUnit) && Enum.IsDefined(p.TofTimeUnit);
+        => Enum.IsDefined(p.AxisMode) && Enum.IsDefined(p.WaveSource) && Enum.IsDefined(p.WaveColor) && p.AxisMode switch
+        {
+            HorizontalAxis.Angle => Enum.IsDefined(p.TwoThetaUnit),
+            HorizontalAxis.d => p.DspacingUnit is LengthUnitEnum.Angstrom or LengthUnitEnum.NanoMeter,
+            HorizontalAxis.WaveNumber => p.WaveNumberUnit is LengthUnitEnum.AngstromInverse or LengthUnitEnum.NanoMeterInverse,
+            HorizontalAxis.EnergyXray or HorizontalAxis.EnergyElectron or HorizontalAxis.EnergyNeutron => p.EnergyUnit is EnergyUnitEnum.eV or EnergyUnitEnum.KeV or EnergyUnitEnum.MeV,
+            HorizontalAxis.NeutronTOF => Enum.IsDefined(p.TofTimeUnit),
+            _ => true
+        };
 }
 #endregion
 
@@ -535,7 +542,14 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         get => formSequentialAnalysis.textBoxDirectory.Text;
         set => formSequentialAnalysis.textBoxDirectory.Text = value;
     }
-    public void RunSequentialAnalysis() => formSequentialAnalysis.buttonExecute.PerformClick();
+    //public void RunSequentialAnalysis() => formSequentialAnalysis.buttonExecute.PerformClick(); // 261201Cl 変更前: 実行できなかったときも、前回の表が今回の結果として読めた
+    public void RunSequentialAnalysis() // 261201Cl 変更: 実行できなかったときは、マクロをそこで止める
+    {
+        formSequentialAnalysis.Completed = false;
+        formSequentialAnalysis.buttonExecute.PerformClick();
+        if (!formSequentialAnalysis.Completed)
+            throw new InvalidOperationException("The sequential analysis was not completed.");
+    }
     public string GetSequentialCsv(int index) => formSequentialAnalysis.GetText(true, index);
 
     public bool SeqAutoSaveTwoTheta      { get => formSequentialAnalysis.checkBoxAutoSaveTwoTheta.Checked; set => formSequentialAnalysis.checkBoxAutoSaveTwoTheta.Checked = value; }
@@ -977,6 +991,16 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
             {
                 var info = new FileInfo(UserAppDataPath + "default.xml");
                 if (!info.Exists || info.Length == 0) return true;
+                if (info.Length <= 10_000_000) // 同じ中身の写しがあれば、増やさない
+                {
+                    var bytes = File.ReadAllBytes(info.FullName);
+                    foreach (var f in Directory.GetFiles(UserAppDataPath, "default_unreadable_*.xml"))
+                        if (new FileInfo(f).Length == bytes.Length && File.ReadAllBytes(f).AsSpan().SequenceEqual(bytes))
+                        {
+                            unreadableListBackup = f;
+                            return true;
+                        }
+                }
                 var name = $"{UserAppDataPath}default_unreadable_{DateTime.Now:yyyyMMddHHmmss}";
                 var backup = name + ".xml";
                 for (int n = 2; File.Exists(backup); n++)
@@ -1009,7 +1033,8 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
             File.Delete(UserAppDataPath + "PDIndexerSetup.msi");
 
         //StdDbをコピー
-        File.Copy(appPath + "AMCSD.cdb3", UserAppDataPath + "AMCSD.cdb3", true);
+        try { File.Copy(appPath + "AMCSD.cdb3", UserAppDataPath + "AMCSD.cdb3", true); } // 261201Cl try を追加: 写せなくても起動は続ける
+        catch { }
 
         //UserAppDataPathに空フォルダがあったら削除
         foreach (var dir in Directory.GetDirectories(UserAppDataPath))
@@ -1188,16 +1213,18 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
             }
         }
 
-        SkipDrawing = true; // (260624Ch) 終了処理中の再描画で破棄済み画像を PictureBox に戻さない
-        foreach (var form in EnumerateCaptureDependentForms().Prepend(this)) // (260624Ch)
-            DetachPictureBoxImagesForClosing(form); // (260624Ch)
-
-        timerBlinkDiffraction.Stop();
-        //formFitting.Close();
-        //formCrystal.Close();
-        //formProfile.Close();
-        //formEOS.Close();
-        dataSet.DataTableProfile.Clear();
+        // 261201Cl 変更: 画像の切り離し・タイマーの停止・プロファイルの削除は、閉じることが決まった後 (FormClosed) に移した。
+        //   Windows の終了の問い合わせで FormClosing が呼ばれた後、他のアプリが終了を中止すると、この画面は開いたまま、測定だけが消えていた
+        //SkipDrawing = true; // (260624Ch) 終了処理中の再描画で破棄済み画像を PictureBox に戻さない
+        //foreach (var form in EnumerateCaptureDependentForms().Prepend(this)) // (260624Ch)
+        //    DetachPictureBoxImagesForClosing(form); // (260624Ch)
+        //
+        //timerBlinkDiffraction.Stop();
+        ////formFitting.Close();
+        ////formCrystal.Close();
+        ////formProfile.Close();
+        ////formEOS.Close();
+        //dataSet.DataTableProfile.Clear();
 
         e.Cancel = false;
 
@@ -1224,6 +1251,13 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
     //フォームクローズ時
     private void FormMain_FormClosed(object sender, FormClosedEventArgs e)
     {
+        // 261201Cl 追加: FormClosing から移した
+        SkipDrawing = true; // (260624Ch) 終了処理中の再描画で破棄済み画像を PictureBox に戻さない
+        foreach (var form in EnumerateCaptureDependentForms().Prepend(this)) // (260624Ch)
+            DetachPictureBoxImagesForClosing(form); // (260624Ch)
+        timerBlinkDiffraction.Stop();
+        dataSet.DataTableProfile.Clear();
+
         //クリップボードを切る
         ChangeClipboardChain(this.Handle, NextHandle);
         if (!clearRegistryToolStripMenuItem.Checked)//Flagが立っていなければレジストリに書き込み
@@ -1255,6 +1289,9 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         catch { return false; }
     }
 
+    /// <summary>261201Cl 追加: nxs の設定の値があるのに読めなかったとき true。旧い設定からの移行をしない (検出器の番号が違うかもしれないため)</summary>
+    private bool edxUnreadable;
+
     /// <summary>261201Cl 追加: 古い版の設定の写しを残せなかったとき true。終了時に設定を書き込まない</summary>
     private bool suppressRegistrySave;
 
@@ -1273,7 +1310,11 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
     {
         var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey("Software\\Crystallography\\PDIndexer");
         if (key == null) return;
-        if (mode == Reg.Mode.Write && suppressRegistrySave) return; // 261201Cl 追加
+        if (mode == Reg.Mode.Write && suppressRegistrySave) // 261201Cl 追加
+        {
+            if (RestartRequested) Reg.RW(key, mode, () => Thread.CurrentThread.CurrentUICulture.Name); // いま選んだ言語だけは次の起動に渡す
+            return;
+        }
 
         if (mode == Reg.Mode.Write)
             key.SetValue("Version", Version.VersionValue);
@@ -1336,11 +1377,17 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
 
         #region ファイルタイプごとのパラメータ
         Reg.RW(key, mode, () => FileProperties);
+        var edxBefore = EdxSettings; // 261201Cl 追加
         Reg.RW(key, mode, () => EdxSettings); // 261201Cl 追加
+        if (mode == Reg.Mode.Read && ReferenceEquals(edxBefore, EdxSettings) && key.GetValue($"{Name}.{nameof(EdxSettings)}") != null) // 261201Cl 追加: 値はあるのに読めないときは、終了時に上書きする前に写しを残す
+        {
+            edxUnreadable = true;
+            BackupRegistry($"{Name}.{nameof(EdxSettings)}");
+        }
         EdxSettings ??= new(); // 261201Cl 追加
         EdxSettings.Detectors = [.. (EdxSettings.Detectors ?? []).Where(d => d != null).DistinctBy(d => d.Channel)]; // 261201Cl 追加
         // 261201Cl 追加: 旧い設定は、並びの順 = 検出器の番号として、全部を最初に 1 回だけ移す (開いたファイルの行の順で補うと、別の検出器の係数が入る)
-        if (mode == Reg.Mode.Read && EdxSettings.Detectors.Length == 0 && FileProperties?.ElementAtOrDefault((int)FileType.NXS) is { Valid: true, EGC: { Length: > 0 } legacyEgc })
+        if (mode == Reg.Mode.Read && EdxSettings.Detectors.Length == 0 && !edxUnreadable && FileProperties?.ElementAtOrDefault((int)FileType.NXS) is { Valid: true, EGC: { Length: > 0 } legacyEgc })
             EdxSettings.Detectors = [.. legacyEgc.Select((egc, i) => new EdxDetectorSetting { Channel = i, EGC = EdxReader.RepairEGC(egc) })];
 
         if (FileProperties == null)
@@ -1519,7 +1566,8 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         MaximalX = maximalX;
         MinimalX = minimalX;//2行上のコメント参照
         MinimalY = Math.Min(0, minimalY);
-        MaximalY = maximalY * 1.1;
+        //MaximalY = maximalY * 1.1; // 261201Cl 変更前: 全部が負のとき、上限がデータより下になった
+        MaximalY = maximalY > 0 ? maximalY * 1.1 : maximalY + 0.1 * (maximalY - minimalY); // 261201Cl 変更
     }
 
     /// <summary>
@@ -3273,8 +3321,11 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         }
     }
 
+    private readonly List<string> readWarnings = []; // 261201Cl 追加: 読み込みで知らせること (まとめて読んだ後、所要時間と一緒に出す)
+
     public void readProfile(string[] fileNames)
     {
+        readWarnings.Clear(); // 261201Cl 追加
         stopwatch.Restart();
         var showFormDataConverter = true;
         Array.Sort(fileNames, StringComparer.OrdinalIgnoreCase);
@@ -3310,6 +3361,9 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
             bindingSourceProfile.Position -= fileNames.Length - 1;
 
         toolStripStatusLabel1.Text = $"Time taken to read profiles: {stopwatch.ElapsedMilliseconds / 1000.0:f1} sec.";
+        if (readWarnings.Count > 0) // 261201Cl 追加
+            toolStripStatusLabel1.Text = string.Join("  ", readWarnings);
+        readWarnings.Clear(); // 261201Cl 追加
     }
 
     /// <summary>261201Cl 追加: XML のルートの要素の名前。XML として読めないときは null</summary>
@@ -3361,7 +3415,7 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                 if (dp.Count is 0) //260317Cl == 0 → is 0
                     return;
                 // 261201Cl 追加: 拡張子が pdi2 でも、中身が現行の形 (ArrayOfDiffractionProfile2) でないものは、旧い形式として読まれている
-                bool legacyPdi = ext == "pdi" || RootElementName(fileName) != "ArrayOfDiffractionProfile2";
+                bool legacyPdi = ext == "pdi" || RootElementName(fileName) is { } root && root != "ArrayOfDiffractionProfile2"; // 見分けられないときは、測定点を削る旧い処理をしない
                 //for (int i = 0; i < dp.Count; i++) // 261201Cl 変更前: 現行の pdi2 でも、波長の換算・背景の差し引きの解除・両端の強度 0 の点の削除をしていた (保存し直すと測定点と設定が失われた)
                 for (int i = 0; legacyPdi && i < dp.Count; i++) // 261201Cl 変更: 旧い形式 (pdi) だけにする。pdi2 は保存した内容のまま読み、両端の 0 は最初の表示範囲からだけ外す (この下)
                 {
@@ -3401,17 +3455,42 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
 
                 // 261201Cl 追加: 一覧に加える前に (単一モードでは、加えるときに今の測定が消える)、背景を計算できるかを確かめる。できないものは、背景をオフにして読む (制御点は残る)
                 var failedBackgrounds = new List<string>();
-                foreach (var d in dp.Where(d => d.SubtractBackground))
-                    try { d.SetConvertedProfile(d.SrcProperty); }
-                    catch
+                bool convertible(DiffractionProfile2 d)
+                {
+                    try
                     {
+                        (d.IsCPS, d.IsLogIntensity) = (radioButtonCountsPerStep.Checked, radioButtonLogarithm.Checked);
+                        d.SetConvertedProfile(d.SrcProperty);
+                        d.SetConvertedProfile(HorizontalAxisProperty);
+                        return true;
+                    }
+                    catch { return false; }
+                }
+                var unreadable = new List<string>();
+                foreach (var d in dp.ToArray())
+                    if (!convertible(d))
+                    {
+                        var hadBackground = d.SubtractBackground;
                         d.SubtractBackground = false;
-                        failedBackgrounds.Add(d.Name);
+                        if (hadBackground && convertible(d))
+                            failedBackgrounds.Add(d.Name);
+                        else
+                        {
+                            dp.Remove(d);
+                            unreadable.Add(d.Name);
+                        }
                     }
                 if (failedBackgrounds.Count > 0)
-                    toolStripStatusLabel1.Text = Crystallography.Localization.Loc(
+                    readWarnings.Add(Crystallography.Localization.Loc(
                         en: $"The background could not be calculated, so the subtraction was turned off: {string.Join(", ", failedBackgrounds.Take(5))}",
-                        ja: $"背景を計算できないので、背景の差し引きをオフにしました: {string.Join(", ", failedBackgrounds.Take(5))}");
+                        ja: $"背景を計算できないので、背景の差し引きをオフにしました: {string.Join(", ", failedBackgrounds.Take(5))}"));
+                if (unreadable.Count > 0)
+                    readWarnings.Add(Crystallography.Localization.Loc(
+                        en: $"These profiles could not be read: {string.Join(", ", unreadable.Take(5))}",
+                        ja: $"読めないプロファイルがありました: {string.Join(", ", unreadable.Take(5))}"));
+                if (readWarnings.Count > 0)
+                    toolStripStatusLabel1.Text = string.Join("  ", readWarnings);
+                if (dp.Count is 0) return;
             }
             #endregion
 
@@ -3453,8 +3532,11 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
 
                 //if (!showFormDataConverter || formDataConverter.ShowDialog() == DialogResult.OK) // 261201Cl 変更前
                 var accepted = !showFormDataConverter || formDataConverter.ShowDialog() == DialogResult.OK; // 261201Cl 変更
+                var (previousEdx, previousProperty) = (MemoryPackSerializer.Deserialize<EdxSettings>(MemoryPackSerializer.Serialize(EdxSettings)), FileProperties[fileTypeNum]); // 261201Cl 追加: 1 本も読めなかったときに戻す
                 if (nxs != null)
                 {
+                    if (formDataConverter.AxisMode != HorizontalAxis.EnergyXray) // 検出器の横軸はエネルギー (d などへの換算は、読んだ後の表示の横軸で行う)
+                        formDataConverter.AxisMode = HorizontalAxis.EnergyXray;
                     if (accepted) formDataConverter.GetEdxSettings(EdxSettings, channels);
                     (formDataConverter.LowEnergyCutoff, formDataConverter.LowEnergyCutoffValue) = otherCutoff; // nxs の閾値を、次に読む別の形式に使わない
                 }
@@ -3484,7 +3566,10 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                             });
                         }
                         if (dp.Count == 0)
+                        {
                             toolStripStatusLabel1.Text = $"No data point remained in {Path.GetFileName(fileName)}.";
+                            (EdxSettings, FileProperties[fileTypeNum]) = (previousEdx, previousProperty); // 261201Cl 追加: 読めなかった回の設定 (大きすぎる閾値など) を、次の読み込みに使わない
+                        }
                         #region 261201Cl 変更前
                         //var nxs = new HDF(fileName);
                         //int n = 0;
@@ -3563,7 +3648,8 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                             hasZeroEnds |= first > 0 || last < pt.Count - 1;
                         }
                         if (last < 0) continue;
-                        foreach (var x in HorizontalAxisConverter.Convert([pt[first].X, pt[last].X], d.SrcProperty, HorizontalAxisProperty))
+                        var xs = pt.GetRange(first, last - first + 1).Select(q => q.X).ToArray();
+                        foreach (var x in HorizontalAxisConverter.Convert([xs.Min(), xs.Max()], d.SrcProperty, HorizontalAxisProperty))
                         {
                             var shown = x + (d.IsShiftX ? d.ShiftX : 0);
                             if (d.DoesTwoThetaOffset && AxisMode == HorizontalAxis.Angle && Math.Tan(shown / 360 * Math.PI) is var tan) // 共有の SetConvertedProfile と同じ式
@@ -4844,7 +4930,7 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
     internal void ExportGsas(DiffractionProfile2 dp, string fileName)
     {
         {
-            if (dp.Profile.Pt.Count < 2) return; // 261124Cl 追加: 下で Pt[1] を使う (1 点以下だと例外)
+            if (!IsLogIntensity && dp.Profile.Pt.Count < 2) return; // 261124Cl 追加: 下で Pt[1] を使う (1 点以下だと例外) // 261201Cl: 対数表示のときは、リニアに戻してから調べる
             //double div = AxisMode == HorizontalAxis.NeutronTOF ? 1 : 100; // 261124Cl 変更前: 表示単位に関係なく 100 倍していた (3000 センチ度の表示なら 300000、ラジアンや d 表示でも 100 倍)
             // 261124Cl 変更: 定波長の FXYE は 2θ をセンチ度で書く。表示中の 2θ の単位からセンチ度へ換算する。2θ・TOF 以外の横軸では書き出さない
             double div;

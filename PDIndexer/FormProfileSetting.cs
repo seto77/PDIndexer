@@ -144,6 +144,21 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
         formMain.ShowBackgroundProfile = (checkBoxShowBackgroundProfile.Checked && checkBoxBackgroundSubtraction.Checked);
         formMain.BackGroundPointSelectMode = radioButtonBagkgroundBSpline.Checked;
 
+        // 261201Cl 追加: 一覧に無い参照 (pdi2 に保存されていた曲線) は、保存したときの横軸・縦軸の値がそのまま入っている。使う前に確かめる
+        if (!skipEvent && checkBoxBackgroundSubtraction.Checked && radioButtonBackgroundReferrence.Checked && formMain.CurrentProfile is { SubtractBackground: false, BackgroundReferrenceProfile: not null } current
+            && !dataSetProfile.DataTableProfile.Items.Any(d => ReferenceEquals(d.Profile, current.BackgroundReferrenceProfile))
+            && MessageBox.Show(this, Crystallography.Localization.Loc(
+                en: "The reference background of this profile is the curve stored in the file, in the horizontal and intensity axes that were used when it was saved.\nIt is correct only if the same axes are used now. Use it?\n(To use another profile as the reference, choose No and select it in the list.)",
+                ja: "このプロファイルの参照背景は、ファイルに保存されていた曲線で、保存したときの横軸・縦軸の値です。\nいまの横軸・縦軸が同じときだけ、正しく引けます。使いますか？\n(別のプロファイルを参照にするには、[いいえ] を選んでから、一覧で選び直してください。)"),
+                Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+        {
+            skipEvent = true;
+            checkBoxBackgroundSubtraction.Checked = flowLayoutPanelBackgroundSubtraction.Visible = false;
+            formMain.ShowBackgroundProfile = false;
+            skipEvent = false;
+            return;
+        }
+
         SetCurrentProfile();
         formMain.SetDrawRangeLimit();
     }
@@ -208,6 +223,8 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
             setCommentOption(dp);
 
             dp.SetConvertedProfile(formMain.HorizontalAxisProperty);
+            foreach (var d in LinearProfiles.Dependents(dataSetProfile.DataTableProfile.Items, dp)) // 261201Cl 追加: 背景としてこのプロファイルを参照しているもの (以前は、変える前の背景を引いたまま残った)
+                d.SetConvertedProfile(formMain.HorizontalAxisProperty);
             checkBoxRemoveKalpha2.ForeColor = dp.Kalpha2RemovalSkipped ? Color.Red : SystemColors.ControlText; // 261124Cl 追加: この横軸では Kα2 を除去できないことを示す
             formMain.ReportKalpha2RemovalSkipped(); // 261124Cl 追加
 
@@ -691,7 +708,8 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
             for (int j = 0; j < xs.Length; j++)
             {
                 p.Pt.Add(new PointD(xs[j], sum[j]));
-                p.Err.Add(new PointD(xs[j], errN[j] != 0 ? Math.Sqrt(errSq[j]) / errN[j] : 0));
+                //p.Err.Add(new PointD(xs[j], errN[j] != 0 ? Math.Sqrt(errSq[j]) / errN[j] : 0)); // 261201Cl 変更前: 誤差が無いのに 0 (誤差が無限に小さい) と書いていた
+                p.Err.Add(new PointD(xs[j], errN[j] != 0 ? Math.Sqrt(errSq[j]) / errN[j] : double.NaN)); // 261201Cl 変更
             }
         }
         else if (radioButtonTwoProfiles.Checked
@@ -706,7 +724,8 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
             for (int j = 0; j < dp[0].Profile.Pt.Count; j++)
             {
                 p.Pt.Add(new PointD(dp[0].Profile.Pt[j].X, dp[0].Profile.Pt[j].Y));//参照渡しを避けるため
-                p.Err.Add(new PointD(dp[0].Profile.Pt[j].X, j < dp[0].Profile.Err.Count ? dp[0].Profile.Err[j].Y : 0));
+                //p.Err.Add(new PointD(dp[0].Profile.Pt[j].X, j < dp[0].Profile.Err.Count ? dp[0].Profile.Err[j].Y : 0)); // 261201Cl 変更前
+                p.Err.Add(new PointD(dp[0].Profile.Pt[j].X, j < dp[0].Profile.Err.Count ? dp[0].Profile.Err[j].Y : double.NaN)); // 261201Cl 変更: 誤差が無いときは欠測 (GSAS などで、誤差 0 の測定値として扱われないように)
             }
 
             #region 261111Cl 変更前
@@ -760,23 +779,25 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
             // (2) 割り算で RemoveAt した後に j-- が無く、次の点を飛ばしていた (3) ラジオボタンの状態をループの外で読む
             bool isAddition = radioButtonAddition.Checked, isSubtraction = radioButtonSubtraction.Checked,
                 isMultiplication = radioButtonMutiplication.Checked, isDivision = radioButtonDivision.Checked;
+            bool hasErr = dp[1].Profile.Err.Count == dp[1].Profile.Pt.Count && dp[1].Profile.Err.Count > 0; // 261201Cl 追加
+            double getErr(double x) => hasErr ? dp[1].Profile.GetErr(x) : double.NaN; // 261201Cl 追加
             for (int j = 0; j < p.Pt.Count; j++)
                 if (isAddition)//足し算
                 {
                     p.Pt[j] = new PointD(p.Pt[j].X, p.Pt[j].Y + dp[1].Profile.GetValue(p.Pt[j].X, 1, 0));
-                    double err1 = p.Err[j].Y, err2 = dp[1].Profile.GetErr(p.Pt[j].X);
+                    double err1 = p.Err[j].Y, err2 = getErr(p.Pt[j].X); // 261201Cl ← dp[1].Profile.GetErr
                     p.Err[j] = new PointD(p.Err[j].X, Math.Sqrt(err1 * err1 + err2 * err2));
                 }
                 else if (isSubtraction)//引き算
                 {
                     p.Pt[j] = new PointD(p.Pt[j].X, p.Pt[j].Y - dp[1].Profile.GetValue(p.Pt[j].X, 1, 0));
-                    double err1 = p.Err[j].Y, err2 = dp[1].Profile.GetErr(p.Pt[j].X);
+                    double err1 = p.Err[j].Y, err2 = getErr(p.Pt[j].X); // 261201Cl ← dp[1].Profile.GetErr
                     p.Err[j] = new PointD(p.Err[j].X, Math.Sqrt(err1 * err1 + err2 * err2));
                 }
                 else if (isMultiplication)//掛け算
                 {
                     double x = p.Pt[j].Y, y = dp[1].Profile.GetValue(p.Pt[j].X, 1, 0);
-                    double sx = p.Err[j].Y, sy = dp[1].Profile.GetErr(p.Pt[j].X);
+                    double sx = p.Err[j].Y, sy = getErr(p.Pt[j].X); // 261201Cl ← dp[1].Profile.GetErr
                     p.Pt[j] = new PointD(p.Pt[j].X, x * y);
                     p.Err[j] = new PointD(p.Err[j].X, Math.Sqrt(y * sx * (y * sx) + x * sy * (x * sy)));
                 }
@@ -792,7 +813,7 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
                     else
                     {
                         double z = p.Pt[j].Y / y;
-                        double sx = p.Err[j].Y, sy = dp[1].Profile.GetErr(p.Pt[j].X);
+                        double sx = p.Err[j].Y, sy = getErr(p.Pt[j].X); // 261201Cl ← dp[1].Profile.GetErr
                         p.Pt[j] = new PointD(p.Pt[j].X, z);
                         p.Err[j] = new PointD(p.Err[j].X, Math.Sqrt(sx * sx + z * sy * (z * sy)) / Math.Abs(y));
                     }
@@ -804,7 +825,8 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
             for (int j = 0; j < dp.Profile.Pt.Count; j++)
             {
                 p.Pt.Add(new PointD(dp.Profile.Pt[j].X, dp.Profile.Pt[j].Y));//参照渡しを避けるため
-                p.Err.Add(new PointD(dp.Profile.Pt[j].X, j < dp.Profile.Err.Count ? dp.Profile.Err[j].Y : 0));
+                //p.Err.Add(new PointD(dp.Profile.Pt[j].X, j < dp.Profile.Err.Count ? dp.Profile.Err[j].Y : 0)); // 261201Cl 変更前
+                p.Err.Add(new PointD(dp.Profile.Pt[j].X, j < dp.Profile.Err.Count ? dp.Profile.Err[j].Y : double.NaN)); // 261201Cl 変更
             }
 
             //for (int j = 0; j < p.Pt.Count; j++)

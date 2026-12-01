@@ -332,6 +332,8 @@ public partial class FormSequentialAnalysis : FormBase //260604Cl Form→FormBas
     private static string IndexKey(string hkl) => string.Join("+", (hkl ?? "").Split('+').Select(t => string.Join(" ", t.Split(' ', StringSplitOptions.RemoveEmptyEntries))).Order(StringComparer.Ordinal));
 
     private bool running; // 261201Cl 追加
+    /// <summary>261201Cl 追加: 直前の解析が最後まで終わったか (マクロが、実行できなかったことを知るため)</summary>
+    internal bool Completed;
 
     private void buttonExecute_Click(object sender, EventArgs e)
     {
@@ -595,6 +597,7 @@ public partial class FormSequentialAnalysis : FormBase //260604Cl Form→FormBas
         AutoSave();
 
         toolStripStatusLabel1.Text = $"100 % Completed!  Elapsed time: {sw.ElapsedMilliseconds / 1000.0:f1} sec";
+        Completed = true; // 261201Cl 追加
     }
 
     /// <summary>261201Cl 追加: 格子定数と誤差の控え</summary>

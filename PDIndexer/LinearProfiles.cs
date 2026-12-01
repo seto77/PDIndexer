@@ -75,6 +75,20 @@ internal static class LinearProfiles
         return list;
     }
 
+    /// <summary>背景として source を (直接または間接に) 参照しているものを、変換する順に返す (source 自身は含まない)</summary>
+    internal static List<DiffractionProfile2> Dependents(IReadOnlyList<DiffractionProfile2> all, DiffractionProfile2 source)
+    {
+        var changed = new HashSet<Profile>(ReferenceEqualityComparer.Instance) { source.Profile };
+        var list = new List<DiffractionProfile2>();
+        foreach (var d in InReferenceOrder(all))
+            if (!ReferenceEquals(d, source) && UsesReference(d) && changed.Contains(d.BackgroundReferrenceProfile))
+            {
+                changed.Add(d.Profile);
+                list.Add(d);
+            }
+        return list;
+    }
+
     private static bool UsesReference(DiffractionProfile2 d) => d.SubtractBackground && d.BgMode == BackgroundMode.ReferrenceProfile && d.BackgroundReferrenceProfile != null;
 
     private static Dictionary<Profile, DiffractionProfile2> Owners(IReadOnlyList<DiffractionProfile2> all)
