@@ -169,7 +169,10 @@ namespace PDIndexer
             {
                 MessageBox.Show(this, Crystallography.Localization.Loc(
                     en: $"The last calibration was applied to \"{u.Profile.Name}\". Please select it in the profile list to revert.",
-                    ja: $"直前の較正は「{u.Profile.Name}」に対するものです。プロファイルの一覧で選んでから、元に戻してください。"), Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    ja: $"直前の較正は「{u.Profile.Name}」に対するものです。プロファイルの一覧で選んでから、元に戻してください。",
+                    de: $"Die letzte Kalibrierung betraf \"{u.Profile.Name}\". Zum Rückgängigmachen bitte dieses Profil in der Liste auswählen.", fr: $"Le dernier étalonnage a été appliqué à « {u.Profile.Name} ». Sélectionnez-le dans la liste des profils pour l'annuler.", es: $"La última calibración se aplicó a \"{u.Profile.Name}\". Selecciónelo en la lista de perfiles para deshacerla.",
+                    pt: $"A última calibração foi aplicada a \"{u.Profile.Name}\". Selecione-o na lista de perfis para desfazer.", it: $"L'ultima calibrazione è stata applicata a \"{u.Profile.Name}\". Selezionarlo nell'elenco dei profili per annullarla.", ru: $"Последняя калибровка применена к «{u.Profile.Name}». Чтобы отменить её, выберите этот профиль в списке.",
+                    zhHans: $"上一次校准应用于“{u.Profile.Name}”。要还原，请在谱图列表中选择它。", zhHant: $"上一次校正套用於「{u.Profile.Name}」。要還原，請在譜圖清單中選擇它。", ko: $"마지막 보정은 \"{u.Profile.Name}\"에 적용되었습니다. 되돌리려면 프로파일 목록에서 선택하십시오."), Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
             formMain.formProfile.ApplyTwoThetaOffset(u.Profile, u.Does, u.C0, u.C1, u.C2);
@@ -189,12 +192,18 @@ namespace PDIndexer
             {
                 reason = Crystallography.Localization.Loc(
                     en: "The 2θ calibration requires the horizontal axis to be 2θ in degrees at the wavelength of the measurement.",
-                    ja: "2θ の較正には、横軸を、測定した波長の 2θ (度) にしてください。");
+                    ja: "2θ の較正には、横軸を、測定した波長の 2θ (度) にしてください。",
+                    de: "Für die 2θ-Kalibrierung muss die horizontale Achse 2θ in Grad bei der Messwellenlänge sein.", fr: "L'étalonnage 2θ nécessite un axe horizontal en 2θ en degrés, à la longueur d'onde de la mesure.", es: "La calibración de 2θ requiere que el eje horizontal sea 2θ en grados con la longitud de onda de la medición.",
+                    pt: "A calibração de 2θ requer que o eixo horizontal seja 2θ em graus no comprimento de onda da medição.", it: "La calibrazione 2θ richiede che l'asse orizzontale sia 2θ in gradi alla lunghezza d'onda della misura.", ru: "Для калибровки 2θ горизонтальная ось должна быть 2θ в градусах на длине волны измерения.",
+                    zhHans: "进行 2θ 校准时，横轴必须是测量波长下的 2θ (度)。", zhHant: "進行 2θ 校正時，水平軸必須是量測波長下的 2θ (度)。", ko: "2θ 보정을 하려면 가로축이 측정 파장의 2θ(도)여야 합니다.");
                 return false;
             }
             if (!formMain.formFitting.IsTargetChecked)
             {
-                reason = Crystallography.Localization.Loc(en: "The selected crystal is not checked in the crystal list.", ja: "選択中の結晶が、結晶リストでチェックされていません。");
+                reason = Crystallography.Localization.Loc(en: "The selected crystal is not checked in the crystal list.", ja: "選択中の結晶が、結晶リストでチェックされていません。",
+                    de: "Der ausgewählte Kristall ist in der Kristallliste nicht aktiviert.", fr: "Le cristal sélectionné n'est pas coché dans la liste des cristaux.", es: "El cristal seleccionado no está marcado en la lista de cristales.",
+                    pt: "O cristal selecionado não está marcado na lista de cristais.", it: "Il cristallo selezionato non è spuntato nell'elenco dei cristalli.", ru: "Выбранный кристалл не отмечен в списке кристаллов.",
+                    zhHans: "所选晶体在晶体列表中未勾选。", zhHant: "所選結晶在結晶清單中未勾選。", ko: "선택한 결정이 결정 목록에서 체크되어 있지 않습니다.");
                 return false;
             }
             if (!LinearProfiles.TryCreate(formMain.dataSet.DataTableProfile.Items, [dp], axis, out var linear, out reason)) return false;
@@ -223,7 +232,10 @@ namespace PDIndexer
                 for (int i = 1; i < before.Length; i++) // 261201Cl 変更: 補正の前の角度の順に、補正の式の値を調べる
                     if (before[i] > before[i - 1] && !(apply(before[i], c) > apply(before[i - 1], c)))
                     {
-                        why = Crystallography.Localization.Loc(en: "The calibration function is not monotonic in the measured range.", ja: "補正の式が、測定の範囲で単調になりません。");
+                        why = Crystallography.Localization.Loc(en: "The calibration function is not monotonic in the measured range.", ja: "補正の式が、測定の範囲で単調になりません。",
+                            de: "Die Verschiebungsfunktion ist im gemessenen Bereich nicht monoton.", fr: "La fonction de décalage n'est pas monotone dans la plage mesurée.", es: "La función de desplazamiento no es monótona en el rango medido.",
+                            pt: "A função de deslocamento não é monótona na faixa medida.", it: "La funzione di shift non è monotona nell'intervallo misurato.", ru: "Функция сдвига не монотонна в измеренном диапазоне.",
+                            zhHans: "位移函数在测量范围内不是单调的。", zhHant: "偏移函數在量測範圍內不是單調的。", ko: "시프트 함수가 측정 범위에서 단조롭지 않습니다.");
                         return false;
                     }
                 return formMain.formFitting.TryFitLinear(work.Profile.Pt, axis, out peaks, out why);
@@ -239,7 +251,10 @@ namespace PDIndexer
             {
                 reason = Crystallography.Localization.Loc(
                     en: $"{parameters} reflections at different angles are required ({peaks.Count} were observed).",
-                    ja: $"角度の違う反射が {parameters} 本以上必要です (観測できたのは {peaks.Count} 本)。");
+                    ja: $"角度の違う反射が {parameters} 本以上必要です (観測できたのは {peaks.Count} 本)。",
+                    de: $"{parameters} Reflexe bei verschiedenen Winkeln sind erforderlich ({peaks.Count} wurden beobachtet).", fr: $"{parameters} réflexions à des angles différents sont nécessaires ({peaks.Count} ont été observées).", es: $"Se requieren {parameters} reflexiones a ángulos distintos (se observaron {peaks.Count}).",
+                    pt: $"São necessárias {parameters} reflexões em ângulos diferentes ({peaks.Count} foram observadas).", it: $"Sono necessarie {parameters} riflessioni ad angoli diversi (ne sono state osservate {peaks.Count}).", ru: $"Требуется отражений под разными углами: {parameters} (наблюдалось: {peaks.Count}).",
+                    zhHans: $"需要 {parameters} 个不同角度的反射 (观测到 {peaks.Count} 个)。", zhHant: $"需要 {parameters} 個不同角度的反射 (觀測到 {peaks.Count} 個)。", ko: $"각도가 다른 반사가 {parameters}개 이상 필요합니다 (관측된 것은 {peaks.Count}개).");
                 return false;
             }
             var planes = peaks.Select(p => p.Plane).ToArray();
@@ -265,7 +280,10 @@ namespace PDIndexer
                 var svd = X.Svd();
                 if (svd.S[parameters - 1] < svd.S[0] * 1E-9)
                 {
-                    reason = Crystallography.Localization.Loc(en: "The angles of the reflections are too close to determine the coefficients.", ja: "反射の角度が近すぎて、係数を決められません。");
+                    reason = Crystallography.Localization.Loc(en: "The angles of the reflections are too close to determine the coefficients.", ja: "反射の角度が近すぎて、係数を決められません。",
+                        de: "Die Winkel der Reflexe liegen zu nah beieinander, um die Koeffizienten zu bestimmen.", fr: "Les angles des réflexions sont trop proches pour déterminer les coefficients.", es: "Los ángulos de las reflexiones están demasiado próximos para determinar los coeficientes.",
+                        pt: "Os ângulos das reflexões são próximos demais para determinar os coeficientes.", it: "Gli angoli delle riflessioni sono troppo vicini per determinare i coefficienti.", ru: "Углы отражений слишком близки, чтобы определить коэффициенты.",
+                        zhHans: "反射的角度过于接近，无法确定系数。", zhHant: "反射的角度過於接近，無法決定係數。", ko: "반사의 각도가 너무 가까워 계수를 결정할 수 없습니다.");
                     return false;
                 }
                 var delta = svd.Solve(Y);
@@ -282,7 +300,10 @@ namespace PDIndexer
             }
             if (!(rmsAfter <= rmsBefore) || c.Any(v => !double.IsFinite(v)) || (rmsAfter == rmsBefore && rmsBefore > 1E-6))
             {
-                reason = Crystallography.Localization.Loc(en: "The residual could not be made smaller.", ja: "残差を小さくできませんでした。");
+                reason = Crystallography.Localization.Loc(en: "The residual could not be made smaller.", ja: "残差を小さくできませんでした。",
+                    de: "Das Residuum konnte nicht verkleinert werden.", fr: "Le résidu n'a pas pu être réduit.", es: "No se pudo reducir el residuo.",
+                    pt: "Não foi possível reduzir o resíduo.", it: "Non è stato possibile ridurre il residuo.", ru: "Не удалось уменьшить невязку.",
+                    zhHans: "无法减小残差。", zhHant: "無法減小殘差。", ko: "잔차를 줄일 수 없습니다.");
                 return false;
             }
             if (currentPeaks != null) // 261201Cl 追加
@@ -294,7 +315,10 @@ namespace PDIndexer
                 {
                     reason = Crystallography.Localization.Loc(
                         en: $"The coefficients in use give a smaller residual ({rmsBefore:g3}° → {(after.Count < common.Count ? double.NaN : rms(after)):g3}°), so they were kept. To start again, turn off the 2θ calibration first.",
-                        ja: $"いまの係数の方が残差が小さいので、変えませんでした ({rmsBefore:g3}° → {(after.Count < common.Count ? double.NaN : rms(after)):g3}°)。やり直すときは、先に 2θ の補正をオフにしてください。");
+                        ja: $"いまの係数の方が残差が小さいので、変えませんでした ({rmsBefore:g3}° → {(after.Count < common.Count ? double.NaN : rms(after)):g3}°)。やり直すときは、先に 2θ の補正をオフにしてください。",
+                        de: $"Die aktuellen Koeffizienten ergeben ein kleineres Residuum ({rmsBefore:g3}° → {(after.Count < common.Count ? double.NaN : rms(after)):g3}°) und wurden beibehalten. Für einen Neubeginn zuerst den 2θ-Offset ausschalten.", fr: $"Les coefficients actuels donnent un résidu plus faible ({rmsBefore:g3}° → {(after.Count < common.Count ? double.NaN : rms(after)):g3}°) ; ils ont été conservés. Pour recommencer, désactivez d'abord l'offset 2θ.", es: $"Los coeficientes actuales dan un residuo menor ({rmsBefore:g3}° → {(after.Count < common.Count ? double.NaN : rms(after)):g3}°), por lo que se conservaron. Para empezar de nuevo, desactive primero el desfase de 2θ.",
+                        pt: $"Os coeficientes atuais dão um resíduo menor ({rmsBefore:g3}° → {(after.Count < common.Count ? double.NaN : rms(after)):g3}°), portanto foram mantidos. Para recomeçar, desative primeiro o offset de 2θ.", it: $"I coefficienti attuali danno un residuo minore ({rmsBefore:g3}° → {(after.Count < common.Count ? double.NaN : rms(after)):g3}°) e sono stati mantenuti. Per ricominciare, disattivare prima l'offset 2θ.", ru: $"Текущие коэффициенты дают меньшую невязку ({rmsBefore:g3}° → {(after.Count < common.Count ? double.NaN : rms(after)):g3}°), поэтому они сохранены. Чтобы начать заново, сначала отключите 2θ-смещение.",
+                        zhHans: $"当前系数的残差更小 ({rmsBefore:g3}° → {(after.Count < common.Count ? double.NaN : rms(after)):g3}°)，因此保持不变。要重新开始，请先关闭 2θ 偏移。", zhHant: $"目前係數的殘差更小 ({rmsBefore:g3}° → {(after.Count < common.Count ? double.NaN : rms(after)):g3}°)，因此保持不變。要重新開始，請先關閉 2θ 偏移。", ko: $"현재 계수의 잔차가 더 작으므로 ({rmsBefore:g3}° → {(after.Count < common.Count ? double.NaN : rms(after)):g3}°) 그대로 두었습니다. 다시 하려면 먼저 2θ 오프셋을 끄십시오.");
                     return false;
                 }
             }

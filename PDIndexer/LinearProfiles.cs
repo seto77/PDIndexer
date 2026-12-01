@@ -23,7 +23,10 @@ internal static class LinearProfiles
             if (path.Contains(d))
             {
                 var names = string.Join(" → ", path.Skip(path.IndexOf(d)).Append(d).Select(q => q.Name));
-                error = Localization.Loc(en: $"The background references form a loop: {names}", ja: $"背景の参照が循環しています: {names}");
+                error = Localization.Loc(en: $"The background references form a loop: {names}", ja: $"背景の参照が循環しています: {names}",
+                    de: $"Die Untergrundreferenzen bilden eine Schleife: {names}", fr: $"Les références de fond forment une boucle : {names}", es: $"Las referencias de fondo forman un bucle: {names}",
+                    pt: $"As referências de fundo formam um ciclo: {names}", it: $"I riferimenti del fondo formano un ciclo: {names}", ru: $"Ссылки на фон образуют цикл: {names}",
+                    zhHans: $"背景的参考形成了循环: {names}", zhHant: $"背景的參考形成了循環: {names}", ko: $"배경의 참조가 순환합니다: {names}");
                 return null;
             }
             path.Add(d);
@@ -35,7 +38,10 @@ internal static class LinearProfiles
                 {
                     error = Localization.Loc(
                         en: $"The background reference of {d.Name} is not in the profile list. Please select the reference again, or turn off the background subtraction.",
-                        ja: $"{d.Name} の背景の参照先がプロファイルの一覧にありません。参照先を選び直すか、背景の差し引きをオフにしてください。");
+                        ja: $"{d.Name} の背景の参照先がプロファイルの一覧にありません。参照先を選び直すか、背景の差し引きをオフにしてください。",
+                        de: $"Die Untergrundreferenz von {d.Name} ist nicht in der Profilliste. Bitte die Referenz neu auswählen oder den Untergrundabzug ausschalten.", fr: $"La référence de fond de {d.Name} n'est pas dans la liste des profils. Veuillez la sélectionner à nouveau ou désactiver la soustraction du fond.", es: $"La referencia de fondo de {d.Name} no está en la lista de perfiles. Selecciónela de nuevo o desactive la sustracción del fondo.",
+                        pt: $"A referência de fundo de {d.Name} não está na lista de perfis. Selecione-a novamente ou desative a subtração de fundo.", it: $"Il riferimento del fondo di {d.Name} non è nell'elenco dei profili. Selezionarlo di nuovo o disattivare la sottrazione del fondo.", ru: $"Опорного фона для {d.Name} нет в списке профилей. Выберите его снова или отключите вычитание фона.",
+                        zhHans: $"{d.Name} 的背景参考不在谱图列表中。请重新选择参考，或关闭背景扣除。", zhHant: $"{d.Name} 的背景參考不在譜圖清單中。請重新選擇參考，或關閉背景扣除。", ko: $"{d.Name}의 배경 참조가 프로파일 목록에 없습니다. 참조를 다시 선택하거나 배경 빼기를 끄십시오.");
                     return null;
                 }
                 if (visit(owner) is not { } reference) return null;
@@ -44,7 +50,10 @@ internal static class LinearProfiles
             try { copy.SetConvertedProfile(axis); }
             catch (System.Exception ex)
             {
-                error = Localization.Loc(en: $"{d.Name} could not be converted: {ex.Message}", ja: $"{d.Name} を変換できません: {ex.Message}");
+                error = Localization.Loc(en: $"{d.Name} could not be converted: {ex.Message}", ja: $"{d.Name} を変換できません: {ex.Message}",
+                    de: $"{d.Name} konnte nicht umgerechnet werden: {ex.Message}", fr: $"{d.Name} n'a pas pu être converti : {ex.Message}", es: $"No se pudo convertir {d.Name}: {ex.Message}",
+                    pt: $"Não foi possível converter {d.Name}: {ex.Message}", it: $"Impossibile convertire {d.Name}: {ex.Message}", ru: $"Не удалось преобразовать {d.Name}: {ex.Message}",
+                    zhHans: $"无法换算 {d.Name}: {ex.Message}", zhHant: $"無法換算 {d.Name}: {ex.Message}", ko: $"{d.Name}을(를) 변환할 수 없습니다: {ex.Message}");
                 return null;
             }
             path.RemoveAt(path.Count - 1);

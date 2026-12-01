@@ -55,7 +55,10 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
             var referrers = LinearProfiles.Referrers(dataSetProfile.DataTableProfile.Items, formMain.CurrentProfile);
             if (referrers.Count > 0 && MessageBox.Show(this, Crystallography.Localization.Loc(
                 en: $"{formMain.CurrentProfile.Name} is used as the background of: {string.Join(", ", referrers.Take(5).Select(d => d.Name))}\r\nIf it is deleted, their background subtraction will be turned off. Delete it?",
-                ja: $"{formMain.CurrentProfile.Name} は、次の測定の背景に使われています: {string.Join(", ", referrers.Take(5).Select(d => d.Name))}\r\n削除すると、それらの背景の差し引きはオフになります。削除しますか?"),
+                ja: $"{formMain.CurrentProfile.Name} は、次の測定の背景に使われています: {string.Join(", ", referrers.Take(5).Select(d => d.Name))}\r\n削除すると、それらの背景の差し引きはオフになります。削除しますか?",
+                de: $"{formMain.CurrentProfile.Name} wird als Untergrund verwendet von: {string.Join(", ", referrers.Take(5).Select(d => d.Name))}\r\nBeim Löschen wird deren Untergrundabzug ausgeschaltet. Löschen?", fr: $"{formMain.CurrentProfile.Name} est utilisé comme fond de : {string.Join(", ", referrers.Take(5).Select(d => d.Name))}\r\nS'il est supprimé, leur soustraction du fond sera désactivée. Le supprimer ?", es: $"{formMain.CurrentProfile.Name} se usa como fondo de: {string.Join(", ", referrers.Take(5).Select(d => d.Name))}\r\nSi se elimina, se desactivará la sustracción del fondo de esos perfiles. ¿Eliminarlo?",
+                pt: $"{formMain.CurrentProfile.Name} é usado como fundo de: {string.Join(", ", referrers.Take(5).Select(d => d.Name))}\r\nSe for excluído, a subtração de fundo deles será desativada. Excluir?", it: $"{formMain.CurrentProfile.Name} è usato come fondo di: {string.Join(", ", referrers.Take(5).Select(d => d.Name))}\r\nSe viene eliminato, la sottrazione del fondo di questi profili verrà disattivata. Eliminarlo?", ru: $"{formMain.CurrentProfile.Name} используется как фон для: {string.Join(", ", referrers.Take(5).Select(d => d.Name))}\r\nПри удалении вычитание фона у них будет отключено. Удалить?",
+                zhHans: $"{formMain.CurrentProfile.Name} 被用作以下谱图的背景: {string.Join(", ", referrers.Take(5).Select(d => d.Name))}\r\n删除后，它们的背景扣除将被关闭。是否删除？", zhHant: $"{formMain.CurrentProfile.Name} 被用作以下譜圖的背景: {string.Join(", ", referrers.Take(5).Select(d => d.Name))}\r\n刪除後，它們的背景扣除將被關閉。是否刪除？", ko: $"{formMain.CurrentProfile.Name}은(는) 다음 프로파일의 배경으로 사용되고 있습니다: {string.Join(", ", referrers.Take(5).Select(d => d.Name))}\r\n삭제하면 이들의 배경 빼기가 꺼집니다. 삭제하시겠습니까?"),
                 PdiText.TitleWarning, MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) != DialogResult.OK) return;
             DeleteProfiles(bindingSourceProfile.Position);
         }
@@ -77,7 +80,10 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
             if (referrers.Count > 0)
                 formMain.ShowStatus(Crystallography.Localization.Loc(
                     en: $"The background subtraction was turned off: {string.Join(", ", referrers.Take(5).Select(d => d.Name))}",
-                    ja: $"背景の差し引きをオフにしました: {string.Join(", ", referrers.Take(5).Select(d => d.Name))}"));
+                    ja: $"背景の差し引きをオフにしました: {string.Join(", ", referrers.Take(5).Select(d => d.Name))}",
+                    de: $"Der Untergrundabzug wurde ausgeschaltet: {string.Join(", ", referrers.Take(5).Select(d => d.Name))}", fr: $"La soustraction du fond a été désactivée : {string.Join(", ", referrers.Take(5).Select(d => d.Name))}", es: $"Se desactivó la sustracción del fondo: {string.Join(", ", referrers.Take(5).Select(d => d.Name))}",
+                    pt: $"A subtração de fundo foi desativada: {string.Join(", ", referrers.Take(5).Select(d => d.Name))}", it: $"La sottrazione del fondo è stata disattivata: {string.Join(", ", referrers.Take(5).Select(d => d.Name))}", ru: $"Вычитание фона отключено: {string.Join(", ", referrers.Take(5).Select(d => d.Name))}",
+                    zhHans: $"已关闭背景扣除: {string.Join(", ", referrers.Take(5).Select(d => d.Name))}", zhHant: $"已關閉背景扣除: {string.Join(", ", referrers.Take(5).Select(d => d.Name))}", ko: $"배경 빼기를 껐습니다: {string.Join(", ", referrers.Take(5).Select(d => d.Name))}"));
             //if (dataSet.DataTableProfile.Rows.Count == 1)
             bindingSourceProfile.Position = 0;
             if (n < dataSetProfile.DataTableProfile.Rows.Count)
@@ -170,7 +176,10 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
         {
             formMain.ShowStatus(Crystallography.Localization.Loc(
                 en: "The reference background stored in the file is not used, because its axes are not known. Please select the reference profile in the list.",
-                ja: "ファイルに保存されていた参照背景は、どの軸の値か分からないので使いません。一覧で参照先を選んでください。"));
+                ja: "ファイルに保存されていた参照背景は、どの軸の値か分からないので使いません。一覧で参照先を選んでください。",
+                de: "Der in der Datei gespeicherte Referenz-Untergrund wird nicht verwendet, da seine Achsen unbekannt sind. Bitte das Referenzprofil in der Liste auswählen.", fr: "Le fond de référence enregistré dans le fichier n'est pas utilisé, car ses axes sont inconnus. Veuillez sélectionner le profil de référence dans la liste.", es: "El fondo de referencia guardado en el archivo no se usa, porque no se conocen sus ejes. Seleccione el perfil de referencia en la lista.",
+                pt: "O fundo de referência salvo no arquivo não é usado, pois seus eixos são desconhecidos. Selecione o perfil de referência na lista.", it: "Il fondo di riferimento salvato nel file non viene usato, perché i suoi assi non sono noti. Selezionare il profilo di riferimento nell'elenco.", ru: "Сохранённый в файле опорный фон не используется, так как его оси неизвестны. Выберите опорный профиль в списке.",
+                zhHans: "由于不知道其坐标轴，文件中保存的参考背景不会被使用。请在列表中选择参考谱图。", zhHant: "由於不知道其座標軸，檔案中儲存的參考背景不會被使用。請在清單中選擇參考譜圖。", ko: "파일에 저장된 참조 배경은 축을 알 수 없어 사용하지 않습니다. 목록에서 참조 프로파일을 선택하십시오."));
             current.SubtractBackground = false;
             return;
         }
@@ -346,7 +355,10 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
             skipEvent = skip;
             formMain.ShowStatus(Crystallography.Localization.Loc(
                 en: $"The background was not subtracted, because the background of {looped.Name} refers to {dp.Name}. Please select another reference.",
-                ja: $"{looped.Name} の背景が {dp.Name} を参照しているので、背景を引きません。別の参照先を選んでください。"));
+                ja: $"{looped.Name} の背景が {dp.Name} を参照しているので、背景を引きません。別の参照先を選んでください。",
+                de: $"Der Untergrund wurde nicht abgezogen, da der Untergrund von {looped.Name} auf {dp.Name} verweist. Bitte eine andere Referenz wählen.", fr: $"Le fond n'a pas été soustrait, car le fond de {looped.Name} renvoie à {dp.Name}. Veuillez choisir une autre référence.", es: $"No se restó el fondo, porque el fondo de {looped.Name} hace referencia a {dp.Name}. Seleccione otra referencia.",
+                pt: $"O fundo não foi subtraído, porque o fundo de {looped.Name} se refere a {dp.Name}. Selecione outra referência.", it: $"Il fondo non è stato sottratto, perché il fondo di {looped.Name} rimanda a {dp.Name}. Selezionare un altro riferimento.", ru: $"Фон не вычтен, так как фон {looped.Name} ссылается на {dp.Name}. Выберите другой опорный профиль.",
+                zhHans: $"由于 {looped.Name} 的背景参照了 {dp.Name}，因此未扣除背景。请选择其他参考。", zhHant: $"由於 {looped.Name} 的背景參照了 {dp.Name}，因此未扣除背景。請選擇其他參考。", ko: $"{looped.Name}의 배경이 {dp.Name}을(를) 참조하므로 배경을 빼지 않았습니다. 다른 참조를 선택하십시오."));
         }
     }
 

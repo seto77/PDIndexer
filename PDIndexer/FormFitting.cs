@@ -1821,7 +1821,10 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
         var outside = targets.Count(t => !(double.IsFinite(t.XCalc) && t.Function.range > 0 && t.Function.Hk > 0) || points.Count(q => Math.Abs(q.X - t.XCalc) <= t.Function.range) < 3);
         if (outside > 0)
         {
-            reason = Crystallography.Localization.Loc(en: $"{outside} of the checked peaks are outside of the measured range.", ja: $"チェックされたピークのうち {outside} 本が、測定の範囲にありません。");
+            reason = Crystallography.Localization.Loc(en: $"{outside} of the checked peaks are outside of the measured range.", ja: $"チェックされたピークのうち {outside} 本が、測定の範囲にありません。",
+                de: $"{outside} der markierten Reflexe liegen außerhalb des gemessenen Bereichs.", fr: $"{outside} des pics cochés sont hors de la plage mesurée.", es: $"{outside} de los picos marcados están fuera del rango medido.",
+                pt: $"{outside} dos picos marcados estão fora da faixa medida.", it: $"{outside} dei picchi spuntati sono fuori dall'intervallo misurato.", ru: $"Отмеченных пиков вне измеренного диапазона: {outside}.",
+                zhHans: $"勾选的峰中有 {outside} 个在测量范围之外。", zhHant: $"勾選的峰中有 {outside} 個在量測範圍之外。", ko: $"체크한 피크 중 {outside}개가 측정 범위 밖에 있습니다.");
             return false;
         }
 
@@ -1840,7 +1843,10 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
         var bad = targets.Where(t => groups.Where((_, i) => failed[i]).Any(g => g.Contains(t.Function, ReferenceEqualityComparer.Instance))).ToArray();
         if (bad.Length > 0)
         {
-            reason = Crystallography.Localization.Loc(en: $"Some peaks could not be fitted: {string.Join(", ", bad.Take(6).Select(t => $"{t.XCalc:g6}"))}", ja: $"当てはめられないピークがあります: {string.Join(", ", bad.Take(6).Select(t => $"{t.XCalc:g6}"))}");
+            reason = Crystallography.Localization.Loc(en: $"Some peaks could not be fitted: {string.Join(", ", bad.Take(6).Select(t => $"{t.XCalc:g6}"))}", ja: $"当てはめられないピークがあります: {string.Join(", ", bad.Take(6).Select(t => $"{t.XCalc:g6}"))}",
+                de: $"Einige Reflexe konnten nicht angepasst werden: {string.Join(", ", bad.Take(6).Select(t => $"{t.XCalc:g6}"))}", fr: $"Certains pics n'ont pas pu être ajustés : {string.Join(", ", bad.Take(6).Select(t => $"{t.XCalc:g6}"))}", es: $"Algunos picos no se pudieron ajustar: {string.Join(", ", bad.Take(6).Select(t => $"{t.XCalc:g6}"))}",
+                pt: $"Alguns picos não puderam ser ajustados: {string.Join(", ", bad.Take(6).Select(t => $"{t.XCalc:g6}"))}", it: $"Alcuni picchi non sono stati fittati: {string.Join(", ", bad.Take(6).Select(t => $"{t.XCalc:g6}"))}", ru: $"Не удалось подогнать некоторые пики: {string.Join(", ", bad.Take(6).Select(t => $"{t.XCalc:g6}"))}",
+                zhHans: $"有些峰无法拟合: {string.Join(", ", bad.Take(6).Select(t => $"{t.XCalc:g6}"))}", zhHant: $"有些峰無法擬合: {string.Join(", ", bad.Take(6).Select(t => $"{t.XCalc:g6}"))}", ko: $"피팅할 수 없는 피크가 있습니다: {string.Join(", ", bad.Take(6).Select(t => $"{t.XCalc:g6}"))}");
             return false;
         }
         result.AddRange(targets.Select(t => (t.Plane, t.XCalc, t.Function.X, t.Function)));
@@ -1860,7 +1866,10 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
         var crystals = formMain.dataSet.DataTableCrystal.CheckedItems;
         if (!crystals.Contains(TargetCrystal))
         {
-            reason = Crystallography.Localization.Loc(en: "The selected crystal is not checked in the crystal list.", ja: "選択中の結晶が、結晶リストでチェックされていません。");
+            reason = Crystallography.Localization.Loc(en: "The selected crystal is not checked in the crystal list.", ja: "選択中の結晶が、結晶リストでチェックされていません。",
+                de: "Der ausgewählte Kristall ist in der Kristallliste nicht aktiviert.", fr: "Le cristal sélectionné n'est pas coché dans la liste des cristaux.", es: "El cristal seleccionado no está marcado en la lista de cristales.",
+                pt: "O cristal selecionado não está marcado na lista de cristais.", it: "Il cristallo selezionato non è spuntato nell'elenco dei cristalli.", ru: "Выбранный кристалл не отмечен в списке кристаллов.",
+                zhHans: "所选晶体在晶体列表中未勾选。", zhHant: "所選結晶在結晶清單中未勾選。", ko: "선택한 결정이 결정 목록에서 체크되어 있지 않습니다.");
             return false;
         }
         var axis = formMain.HorizontalAxisProperty;
@@ -1872,7 +1881,10 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
         var centers = fitted.Where(f => f.Function != null).ToDictionary(f => f.Function, f => f.XCalc, (IEqualityComparer<PeakFunction>)ReferenceEqualityComparer.Instance);
         if (targets.Length == 0)
         {
-            reason = Crystallography.Localization.Loc(en: "No peak to be subtracted is checked (peaks of the Simple method cannot be subtracted).", ja: "引くピークがチェックされていません (Simple 法のピークは引けません)。");
+            reason = Crystallography.Localization.Loc(en: "No peak to be subtracted is checked (peaks of the Simple method cannot be subtracted).", ja: "引くピークがチェックされていません (Simple 法のピークは引けません)。",
+                de: "Kein abzuziehender Reflex ist markiert (Reflexe der Simple-Methode können nicht abgezogen werden).", fr: "Aucun pic à soustraire n'est coché (les pics de la méthode Simple ne peuvent pas être soustraits).", es: "No hay ningún pico marcado para restar (los picos del método Simple no se pueden restar).",
+                pt: "Nenhum pico a subtrair está marcado (picos do método Simple não podem ser subtraídos).", it: "Nessun picco da sottrarre è spuntato (i picchi del metodo Simple non possono essere sottratti).", ru: "Не отмечено ни одного пика для вычитания (пики метода Simple вычесть нельзя).",
+                zhHans: "没有勾选要扣除的峰 (Simple 法的峰无法扣除)。", zhHant: "沒有勾選要扣除的峰 (Simple 法的峰無法扣除)。", ko: "제거할 피크가 체크되어 있지 않습니다 (Simple 방법의 피크는 제거할 수 없습니다).");
             return false;
         }
 
@@ -1890,13 +1902,19 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
         }
         if (!pt.All(q => double.IsFinite(q.Y)))
         {
-            reason = Crystallography.Localization.Loc(en: "The result contains values that are not finite.", ja: "引いた結果に、有限でない値があります。");
+            reason = Crystallography.Localization.Loc(en: "The result contains values that are not finite.", ja: "引いた結果に、有限でない値があります。",
+                de: "Das Ergebnis enthält nicht endliche Werte.", fr: "Le résultat contient des valeurs non finies.", es: "El resultado contiene valores no finitos.",
+                pt: "O resultado contém valores não finitos.", it: "Il risultato contiene valori non finiti.", ru: "Результат содержит неконечные значения.",
+                zhHans: "结果中含有非有限的值。", zhHant: "結果中含有非有限的值。", ko: "결과에 유한하지 않은 값이 있습니다.");
             return false;
         }
         if (formMain.IsLogIntensity && !pt.Any(q => q.Y > 0))
         {
             reason = Crystallography.Localization.Loc(en: "No positive intensity remains, so the result cannot be shown on the logarithmic axis. Please run this with the linear intensity axis.",
-                ja: "引いた残りに正の強度が無く、対数では表示できません。縦軸をリニアにして実行してください。");
+                ja: "引いた残りに正の強度が無く、対数では表示できません。縦軸をリニアにして実行してください。",
+                de: "Es bleibt keine positive Intensität übrig, daher kann das Ergebnis nicht logarithmisch dargestellt werden. Bitte mit linearer Intensitätsachse ausführen.", fr: "Il ne reste aucune intensité positive : le résultat ne peut pas être affiché sur l'axe logarithmique. Veuillez utiliser l'axe d'intensité linéaire.", es: "No queda ninguna intensidad positiva, por lo que el resultado no se puede mostrar en el eje logarítmico. Ejecútelo con el eje de intensidad lineal.",
+                pt: "Não resta nenhuma intensidade positiva, portanto o resultado não pode ser mostrado no eixo logarítmico. Execute com o eixo de intensidade linear.", it: "Non rimane alcuna intensità positiva, quindi il risultato non può essere mostrato sull'asse logaritmico. Eseguire con l'asse di intensità lineare.", ru: "Положительной интенсивности не осталось, поэтому результат нельзя показать на логарифмической оси. Выполните это с линейной осью интенсивности.",
+                zhHans: "没有剩下正的强度，无法用对数显示。请将纵轴设为线性后执行。", zhHant: "沒有剩下正的強度，無法以對數顯示。請將縱軸設為線性後執行。", ko: "양의 강도가 남지 않아 로그 축으로 표시할 수 없습니다. 세로축을 선형으로 하고 실행하십시오.");
             return false;
         }
 

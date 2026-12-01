@@ -1106,11 +1106,25 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
             tryRead("initial.Xml");
         }
         if ((unreadableListBackup != null || suppressCrystalListAutoSave || bindingSourceCrystal.Count == 0) && !GuiCapture.IsCapturing)
-            MessageBox.Show(Crystallography.Localization.Loc(
-                en: "The saved crystal list could not be read" + (bindingSourceCrystal.Count > 0 ? ", so the initial list was loaded.\n" : ", and the initial list could not be read either.\n")
-                    + (unreadableListBackup != null ? $"The original file was kept as:\n{unreadableListBackup}" : !suppressCrystalListAutoSave ? "" : "The original file could not be copied, so it is left as it is, and the crystal list will not be saved automatically when PDIndexer is closed."),
-                ja: "保存された結晶リストを読めなかったので、" + (bindingSourceCrystal.Count > 0 ? "初期の結晶リストを読み込みました。\n" : "初期の結晶リストを読み込もうとしましたが、それも読めませんでした。\n")
-                    + (unreadableListBackup != null ? $"元のファイルは、次の名前で残してあります。\n{unreadableListBackup}" : !suppressCrystalListAutoSave ? "" : "元のファイルの写しを残せなかったので、元のファイルはそのままにし、終了時の結晶リストの自動保存は行いません。")),
+            MessageBox.Show((bindingSourceCrystal.Count > 0
+                ? Crystallography.Localization.Loc(en: "The saved crystal list could not be read, so the initial list was loaded.", ja: "保存された結晶リストを読めなかったので、初期の結晶リストを読み込みました。",
+                    de: "Die gespeicherte Kristallliste konnte nicht gelesen werden, daher wurde die Anfangsliste geladen.", fr: "La liste des cristaux enregistrée n'a pas pu être lue ; la liste initiale a été chargée.", es: "No se pudo leer la lista de cristales guardada, por lo que se cargó la lista inicial.",
+                    pt: "Não foi possível ler a lista de cristais salva, portanto a lista inicial foi carregada.", it: "Impossibile leggere l'elenco dei cristalli salvato: è stato caricato l'elenco iniziale.", ru: "Не удалось прочитать сохранённый список кристаллов, поэтому загружен исходный список.",
+                    zhHans: "无法读取已保存的晶体列表，已加载初始列表。", zhHant: "無法讀取已儲存的結晶清單，已載入初始清單。", ko: "저장된 결정 목록을 읽을 수 없어 초기 목록을 불러왔습니다.")
+                : Crystallography.Localization.Loc(en: "The saved crystal list could not be read, and the initial list could not be read either.", ja: "保存された結晶リストを読めなかったので、初期の結晶リストを読み込もうとしましたが、それも読めませんでした。",
+                    de: "Weder die gespeicherte Kristallliste noch die Anfangsliste konnte gelesen werden.", fr: "Ni la liste des cristaux enregistrée ni la liste initiale n'ont pu être lues.", es: "No se pudo leer la lista de cristales guardada ni la lista inicial.",
+                    pt: "Não foi possível ler a lista de cristais salva nem a lista inicial.", it: "Impossibile leggere sia l'elenco dei cristalli salvato sia l'elenco iniziale.", ru: "Не удалось прочитать ни сохранённый список кристаллов, ни исходный список.",
+                    zhHans: "已保存的晶体列表和初始列表均无法读取。", zhHant: "已儲存的結晶清單與初始清單均無法讀取。", ko: "저장된 결정 목록과 초기 목록을 모두 읽을 수 없습니다."))
+                + "\n" + (unreadableListBackup != null
+                ? Crystallography.Localization.Loc(en: "The original file was kept as:", ja: "元のファイルは、次の名前で残してあります。",
+                    de: "Die ursprüngliche Datei wurde aufbewahrt als:", fr: "Le fichier d'origine a été conservé sous :", es: "El archivo original se conservó como:",
+                    pt: "O arquivo original foi mantido como:", it: "Il file originale è stato conservato come:", ru: "Исходный файл сохранён как:",
+                    zhHans: "原文件已保留为:", zhHant: "原檔案已保留為:", ko: "원래 파일은 다음 이름으로 남겨 두었습니다:") + "\n" + unreadableListBackup
+                : !suppressCrystalListAutoSave ? ""
+                : Crystallography.Localization.Loc(en: "The original file could not be copied, so it is left as it is, and the crystal list will not be saved automatically when PDIndexer is closed.", ja: "元のファイルの写しを残せなかったので、元のファイルはそのままにし、終了時の結晶リストの自動保存は行いません。",
+                    de: "Die ursprüngliche Datei konnte nicht kopiert werden und bleibt unverändert; die Kristallliste wird beim Schließen nicht automatisch gespeichert.", fr: "Le fichier d'origine n'a pas pu être copié ; il est laissé tel quel et la liste des cristaux ne sera pas enregistrée automatiquement à la fermeture.", es: "No se pudo copiar el archivo original, por lo que se deja como está, y la lista de cristales no se guardará automáticamente al cerrar PDIndexer.",
+                    pt: "Não foi possível copiar o arquivo original, portanto ele foi mantido, e a lista de cristais não será salva automaticamente ao fechar o PDIndexer.", it: "Non è stato possibile copiare il file originale, che resta invariato; l'elenco dei cristalli non verrà salvato automaticamente alla chiusura.", ru: "Исходный файл не удалось скопировать, поэтому он оставлен без изменений, и список кристаллов не будет сохраняться автоматически при закрытии.",
+                    zhHans: "无法复制原文件，因此保持原样，关闭 PDIndexer 时不会自动保存晶体列表。", zhHant: "無法複製原檔案，因此保持原樣，關閉 PDIndexer 時不會自動儲存結晶清單。", ko: "원래 파일을 복사할 수 없어 그대로 두며, PDIndexer를 닫을 때 결정 목록을 자동으로 저장하지 않습니다.")),
                 "PDIndexer", MessageBoxButtons.OK, MessageBoxIcon.Warning);
 
 
@@ -1207,10 +1221,16 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
             MessageBox.Show(suppressRegistrySave
                 ? Crystallography.Localization.Loc(
                     en: "The settings of the older version could not be backed up, so they are left as they are. The settings will not be saved when PDIndexer is closed.",
-                    ja: "古い版の設定の写しを残せなかったので、元の設定をそのままにします。終了時に設定は保存されません。")
+                    ja: "古い版の設定の写しを残せなかったので、元の設定をそのままにします。終了時に設定は保存されません。",
+                    de: "Die Einstellungen der älteren Version konnten nicht gesichert werden und bleiben unverändert. Beim Schließen von PDIndexer werden keine Einstellungen gespeichert.", fr: "Les réglages de l'ancienne version n'ont pas pu être sauvegardés ; ils sont laissés tels quels. Les réglages ne seront pas enregistrés à la fermeture de PDIndexer.", es: "No se pudo hacer copia de la configuración de la versión anterior, por lo que se deja como está. La configuración no se guardará al cerrar PDIndexer.",
+                    pt: "Não foi possível fazer cópia das configurações da versão anterior, portanto elas foram mantidas. As configurações não serão salvas ao fechar o PDIndexer.", it: "Non è stato possibile salvare una copia delle impostazioni della versione precedente, che restano invariate. Le impostazioni non verranno salvate alla chiusura di PDIndexer.", ru: "Не удалось сохранить копию настроек старой версии, поэтому они оставлены без изменений. При закрытии PDIndexer настройки не сохранятся.",
+                    zhHans: "无法备份旧版本的设置，因此保持原样。关闭 PDIndexer 时不会保存设置。", zhHant: "無法備份舊版本的設定，因此保持原樣。關閉 PDIndexer 時不會儲存設定。", ko: "이전 버전의 설정을 백업할 수 없어 그대로 둡니다. PDIndexer를 닫을 때 설정은 저장되지 않습니다.")
                 : Crystallography.Localization.Loc(
                     en: "The saved macros could not be read or backed up, so they are left as they are. Macros will not be saved when PDIndexer is closed.",
-                    ja: "保存されたマクロを読めず、写しも残せなかったので、元のマクロをそのままにします。終了時にマクロは保存されません。"),
+                    ja: "保存されたマクロを読めず、写しも残せなかったので、元のマクロをそのままにします。終了時にマクロは保存されません。",
+                    de: "Die gespeicherten Makros konnten weder gelesen noch gesichert werden und bleiben unverändert. Beim Schließen von PDIndexer werden keine Makros gespeichert.", fr: "Les macros enregistrées n'ont pu être ni lues ni sauvegardées ; elles sont laissées telles quelles. Les macros ne seront pas enregistrées à la fermeture de PDIndexer.", es: "No se pudieron leer ni copiar las macros guardadas, por lo que se dejan como están. Las macros no se guardarán al cerrar PDIndexer.",
+                    pt: "As macros salvas não puderam ser lidas nem copiadas, portanto foram mantidas. As macros não serão salvas ao fechar o PDIndexer.", it: "Le macro salvate non sono state né lette né copiate e restano invariate. Le macro non verranno salvate alla chiusura di PDIndexer.", ru: "Сохранённые макросы не удалось ни прочитать, ни скопировать, поэтому они оставлены без изменений. При закрытии PDIndexer макросы не сохранятся.",
+                    zhHans: "无法读取也无法备份已保存的宏，因此保持原样。关闭 PDIndexer 时不会保存宏。", zhHant: "無法讀取也無法備份已儲存的巨集，因此保持原樣。關閉 PDIndexer 時不會儲存巨集。", ko: "저장된 매크로를 읽거나 백업할 수 없어 그대로 둡니다. PDIndexer를 닫을 때 매크로는 저장되지 않습니다."),
                 "PDIndexer", MessageBoxButtons.OK, MessageBoxIcon.Warning);
     }
 
@@ -1222,7 +1242,10 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
             if (e.CloseReason is not (CloseReason.WindowsShutDown or CloseReason.TaskManagerClosing))
             {
                 e.Cancel = true;
-                ShowStatus(Crystallography.Localization.Loc(en: "PDIndexer cannot be closed during the sequential analysis.", ja: "逐次解析の途中では、終了できません。"));
+                ShowStatus(Crystallography.Localization.Loc(en: "PDIndexer cannot be closed during the sequential analysis.", ja: "逐次解析の途中では、終了できません。",
+                    de: "PDIndexer kann während der seriellen Analyse nicht geschlossen werden.", fr: "PDIndexer ne peut pas être fermé pendant l'analyse séquentielle.", es: "PDIndexer no se puede cerrar durante el análisis secuencial.",
+                    pt: "O PDIndexer não pode ser fechado durante a análise sequencial.", it: "PDIndexer non può essere chiuso durante l'analisi sequenziale.", ru: "PDIndexer нельзя закрыть во время серийного анализа.",
+                    zhHans: "连续分析过程中无法关闭 PDIndexer。", zhHant: "連續解析過程中無法關閉 PDIndexer。", ko: "연속 해석 중에는 PDIndexer를 닫을 수 없습니다."));
                 return;
             }
             formSequentialAnalysis.RestoreCell?.Invoke();
@@ -1234,11 +1257,19 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
             //&& !ConvertCrystalData.SaveCrystalListXml([.. dataSet.DataTableCrystal.Items], UserAppDataPath + "default.xml")) // 261201Cl 変更前
             && (suppressCrystalListAutoSave || !ConvertCrystalData.SaveCrystalListXml([.. dataSet.DataTableCrystal.Items], UserAppDataPath + "default.xml"))) // 261201Cl 変更: 元のファイルを守るために自動保存をしないときも、別のファイルに残せるようにする
         {
-            var answer = MessageBox.Show(this, Crystallography.Localization.Loc(
-                    en: (suppressCrystalListAutoSave ? "The crystal list is not saved automatically, to keep the original file that could not be read." : "The crystal list could not be saved automatically.")
-                        + "\nYes: save it to another file.  No: quit without saving.  Cancel: do not quit.",
-                    ja: (suppressCrystalListAutoSave ? "読めなかった元のファイルを残すために、結晶リストを自動保存していません。" : "結晶リストを自動保存できませんでした。")
-                        + "\nはい: 別のファイルに保存する  いいえ: 保存せずに終了する  キャンセル: 終了しない"),
+            var answer = MessageBox.Show(this, (suppressCrystalListAutoSave
+                    ? Crystallography.Localization.Loc(en: "The crystal list is not saved automatically, to keep the original file that could not be read.", ja: "読めなかった元のファイルを残すために、結晶リストを自動保存していません。",
+                        de: "Die Kristallliste wird nicht automatisch gespeichert, um die nicht lesbare Originaldatei zu erhalten.", fr: "La liste des cristaux n'est pas enregistrée automatiquement, afin de conserver le fichier d'origine qui n'a pas pu être lu.", es: "La lista de cristales no se guarda automáticamente, para conservar el archivo original que no se pudo leer.",
+                        pt: "A lista de cristais não é salva automaticamente, para preservar o arquivo original que não pôde ser lido.", it: "L'elenco dei cristalli non viene salvato automaticamente, per conservare il file originale che non è stato possibile leggere.", ru: "Список кристаллов не сохраняется автоматически, чтобы сохранить исходный файл, который не удалось прочитать.",
+                        zhHans: "为保留无法读取的原文件，晶体列表没有自动保存。", zhHant: "為保留無法讀取的原檔案，結晶清單沒有自動儲存。", ko: "읽을 수 없었던 원래 파일을 남기기 위해 결정 목록을 자동으로 저장하지 않습니다.")
+                    : Crystallography.Localization.Loc(en: "The crystal list could not be saved automatically.", ja: "結晶リストを自動保存できませんでした。",
+                        de: "Die Kristallliste konnte nicht automatisch gespeichert werden.", fr: "La liste des cristaux n'a pas pu être enregistrée automatiquement.", es: "No se pudo guardar automáticamente la lista de cristales.",
+                        pt: "Não foi possível salvar automaticamente a lista de cristais.", it: "Impossibile salvare automaticamente l'elenco dei cristalli.", ru: "Не удалось автоматически сохранить список кристаллов.",
+                        zhHans: "无法自动保存晶体列表。", zhHant: "無法自動儲存結晶清單。", ko: "결정 목록을 자동으로 저장할 수 없습니다."))
+                    + "\n" + Crystallography.Localization.Loc(en: "Yes: save it to another file.  No: quit without saving.  Cancel: do not quit.", ja: "はい: 別のファイルに保存する  いいえ: 保存せずに終了する  キャンセル: 終了しない",
+                        de: "Ja: in eine andere Datei speichern.  Nein: ohne Speichern beenden.  Abbrechen: nicht beenden.", fr: "Oui : enregistrer dans un autre fichier.  Non : quitter sans enregistrer.  Annuler : ne pas quitter.", es: "Sí: guardar en otro archivo.  No: salir sin guardar.  Cancelar: no salir.",
+                        pt: "Sim: salvar em outro arquivo.  Não: sair sem salvar.  Cancelar: não sair.", it: "Sì: salva in un altro file.  No: esci senza salvare.  Annulla: non uscire.", ru: "Да: сохранить в другой файл.  Нет: выйти без сохранения.  Отмена: не выходить.",
+                        zhHans: "是: 保存到其他文件。  否: 不保存并退出。  取消: 不退出。", zhHant: "是: 儲存到其他檔案。  否: 不儲存並結束。  取消: 不結束。", ko: "예: 다른 파일에 저장합니다.  아니요: 저장하지 않고 종료합니다.  취소: 종료하지 않습니다."),
                 "PDIndexer", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Warning);
             if (answer == DialogResult.Cancel)
             {
@@ -3422,8 +3453,14 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
             try { readProfile(fileName, showFormDataConverter, isChecked, isDrawn, changePos); }
             catch (Exception ex)
             {
-                var reason = ex is IOException or UnauthorizedAccessException ? ex.Message : Crystallography.Localization.Loc(en: "it may be incomplete or in another format", ja: "途中で切れているか、形式が違う可能性があります");
-                var text = Crystallography.Localization.Loc(en: $"{Path.GetFileName(fileName)} could not be read ({reason}).", ja: $"{Path.GetFileName(fileName)} を読めませんでした ({reason})。");
+                var reason = ex is IOException or UnauthorizedAccessException ? ex.Message : Crystallography.Localization.Loc(en: "it may be incomplete or in another format", ja: "途中で切れているか、形式が違う可能性があります",
+                    de: "möglicherweise unvollständig oder in einem anderen Format", fr: "il est peut-être incomplet ou dans un autre format", es: "puede estar incompleto o en otro formato",
+                    pt: "pode estar incompleto ou em outro formato", it: "potrebbe essere incompleto o in un altro formato", ru: "возможно, он неполный или в другом формате",
+                    zhHans: "文件可能不完整或格式不同", zhHant: "檔案可能不完整或格式不同", ko: "파일이 불완전하거나 형식이 다를 수 있습니다");
+                var text = Crystallography.Localization.Loc(en: $"{Path.GetFileName(fileName)} could not be read ({reason}).", ja: $"{Path.GetFileName(fileName)} を読めませんでした ({reason})。",
+                    de: $"{Path.GetFileName(fileName)} konnte nicht gelesen werden ({reason}).", fr: $"{Path.GetFileName(fileName)} n'a pas pu être lu ({reason}).", es: $"No se pudo leer {Path.GetFileName(fileName)} ({reason}).",
+                    pt: $"Não foi possível ler {Path.GetFileName(fileName)} ({reason}).", it: $"Impossibile leggere {Path.GetFileName(fileName)} ({reason}).", ru: $"Не удалось прочитать {Path.GetFileName(fileName)} ({reason}).",
+                    zhHans: $"无法读取 {Path.GetFileName(fileName)} ({reason})。", zhHant: $"無法讀取 {Path.GetFileName(fileName)} ({reason})。", ko: $"{Path.GetFileName(fileName)}을(를) 읽을 수 없습니다 ({reason}).");
                 WarnRead(text);
                 if (fileNames.Length == 1) MessageBox.Show(this, text, "PDIndexer", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
@@ -3586,11 +3623,17 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                 if (failedBackgrounds.Count > 0)
                     WarnRead(Crystallography.Localization.Loc(
                         en: $"The background could not be calculated, so the subtraction was turned off: {string.Join(", ", failedBackgrounds.Take(5))}",
-                        ja: $"背景を計算できないので、背景の差し引きをオフにしました: {string.Join(", ", failedBackgrounds.Take(5))}"));
+                        ja: $"背景を計算できないので、背景の差し引きをオフにしました: {string.Join(", ", failedBackgrounds.Take(5))}",
+                        de: $"Der Untergrund konnte nicht berechnet werden, daher wurde der Abzug ausgeschaltet: {string.Join(", ", failedBackgrounds.Take(5))}", fr: $"Le fond n'a pas pu être calculé, la soustraction a donc été désactivée : {string.Join(", ", failedBackgrounds.Take(5))}", es: $"No se pudo calcular el fondo, por lo que se desactivó la sustracción: {string.Join(", ", failedBackgrounds.Take(5))}",
+                        pt: $"O fundo não pôde ser calculado, portanto a subtração foi desativada: {string.Join(", ", failedBackgrounds.Take(5))}", it: $"Impossibile calcolare il fondo, la sottrazione è stata disattivata: {string.Join(", ", failedBackgrounds.Take(5))}", ru: $"Не удалось вычислить фон, поэтому вычитание отключено: {string.Join(", ", failedBackgrounds.Take(5))}",
+                        zhHans: $"无法计算背景，已关闭背景扣除: {string.Join(", ", failedBackgrounds.Take(5))}", zhHant: $"無法計算背景，已關閉背景扣除: {string.Join(", ", failedBackgrounds.Take(5))}", ko: $"배경을 계산할 수 없어 배경 빼기를 껐습니다: {string.Join(", ", failedBackgrounds.Take(5))}"));
                 if (unreadable.Count > 0)
                     WarnRead(Crystallography.Localization.Loc(
                         en: $"These profiles could not be read: {string.Join(", ", unreadable.Take(5))}",
-                        ja: $"読めないプロファイルがありました: {string.Join(", ", unreadable.Take(5))}"));
+                        ja: $"読めないプロファイルがありました: {string.Join(", ", unreadable.Take(5))}",
+                        de: $"Diese Profile konnten nicht gelesen werden: {string.Join(", ", unreadable.Take(5))}", fr: $"Ces profils n'ont pas pu être lus : {string.Join(", ", unreadable.Take(5))}", es: $"No se pudieron leer estos perfiles: {string.Join(", ", unreadable.Take(5))}",
+                        pt: $"Estes perfis não puderam ser lidos: {string.Join(", ", unreadable.Take(5))}", it: $"Impossibile leggere questi profili: {string.Join(", ", unreadable.Take(5))}", ru: $"Не удалось прочитать эти профили: {string.Join(", ", unreadable.Take(5))}",
+                        zhHans: $"无法读取这些谱图: {string.Join(", ", unreadable.Take(5))}", zhHant: $"無法讀取這些譜圖: {string.Join(", ", unreadable.Take(5))}", ko: $"읽을 수 없는 프로파일이 있습니다: {string.Join(", ", unreadable.Take(5))}"));
                 if (dp.Count is 0) return;
             }
             #endregion
@@ -3621,7 +3664,10 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                 }
                 if (nxs != null && histograms.Length == 0)
                 {
-                    WarnRead(Crystallography.Localization.Loc(en: $"No histogram was found in {Path.GetFileName(fileName)}.", ja: $"{Path.GetFileName(fileName)} にヒストグラムがありません。")); // 261201Cl 変更
+                    WarnRead(Crystallography.Localization.Loc(en: $"No histogram was found in {Path.GetFileName(fileName)}.", ja: $"{Path.GetFileName(fileName)} にヒストグラムがありません。",
+                        de: $"In {Path.GetFileName(fileName)} wurde kein Histogramm gefunden.", fr: $"Aucun histogramme n'a été trouvé dans {Path.GetFileName(fileName)}.", es: $"No se encontró ningún histograma en {Path.GetFileName(fileName)}.",
+                        pt: $"Nenhum histograma foi encontrado em {Path.GetFileName(fileName)}.", it: $"Nessun istogramma trovato in {Path.GetFileName(fileName)}.", ru: $"В {Path.GetFileName(fileName)} не найдено гистограмм.",
+                        zhHans: $"{Path.GetFileName(fileName)} 中没有直方图。", zhHant: $"{Path.GetFileName(fileName)} 中沒有直方圖。", ko: $"{Path.GetFileName(fileName)}에 히스토그램이 없습니다.")); // 261201Cl 変更
                     return;
                 }
                 int[] channels = [.. histograms.Select(h => h.Channel)];
@@ -3671,7 +3717,10 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                         {
                             WarnRead(Crystallography.Localization.Loc( // 261201Cl 変更
                                 en: $"No data point remained in {Path.GetFileName(fileName)}. Please check the coefficients and the low energy cutoff.",
-                                ja: $"{Path.GetFileName(fileName)} に残る点がありません。係数と低エネルギーの下限を確かめてください。"));
+                                ja: $"{Path.GetFileName(fileName)} に残る点がありません。係数と低エネルギーの下限を確かめてください。",
+                                de: $"In {Path.GetFileName(fileName)} ist kein Datenpunkt übrig geblieben. Bitte die Koeffizienten und den Niederenergie-Grenzwert prüfen.", fr: $"Il ne reste aucun point dans {Path.GetFileName(fileName)}. Veuillez vérifier les coefficients et la coupure basse énergie.", es: $"No quedó ningún punto en {Path.GetFileName(fileName)}. Compruebe los coeficientes y el corte de baja energía.",
+                                pt: $"Não restou nenhum ponto em {Path.GetFileName(fileName)}. Verifique os coeficientes e o corte de baixa energia.", it: $"Non è rimasto alcun punto in {Path.GetFileName(fileName)}. Controllare i coefficienti e il taglio a bassa energia.", ru: $"В {Path.GetFileName(fileName)} не осталось точек. Проверьте коэффициенты и отсечку низких энергий.",
+                                zhHans: $"{Path.GetFileName(fileName)} 中没有剩余的数据点。请检查系数和低能量截止。", zhHant: $"{Path.GetFileName(fileName)} 中沒有剩餘的資料點。請檢查係數與低能量截止。", ko: $"{Path.GetFileName(fileName)}에 남은 데이터 점이 없습니다. 계수와 저에너지 차단을 확인하십시오."));
                             (EdxSettings, FileProperties[fileTypeNum]) = (previousEdx, previousProperty); // 261201Cl 追加: 読めなかった回の設定 (大きすぎる閾値など) を、次の読み込みに使わない
                         }
                         #region 261201Cl 変更前
@@ -4630,8 +4679,14 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         // 切替には再起動が要る (作業中の状態は失われる) ことを、まだ切り替わっていない現在の言語で確認する。
         var msg = Crystallography.Localization.Loc(
             en: $"Switching the display language to \"{culture.NativeName}\" requires restarting PDIndexer.\nUnsaved work will be lost. Restart now?",
-            ja: $"表示言語を「{culture.NativeName}」に切り替えるには PDIndexer の再起動が必要です。\n保存していない作業は失われます。今すぐ再起動しますか？");
-        if (MessageBox.Show(this, msg, Crystallography.Localization.Loc(en: "Change language", ja: "言語の変更"),
+            ja: $"表示言語を「{culture.NativeName}」に切り替えるには PDIndexer の再起動が必要です。\n保存していない作業は失われます。今すぐ再起動しますか？",
+            de: $"Um die Anzeigesprache auf \"{culture.NativeName}\" umzustellen, muss PDIndexer neu gestartet werden.\nNicht gespeicherte Arbeit geht verloren. Jetzt neu starten?", fr: $"Le passage de la langue d'affichage à « {culture.NativeName} » nécessite le redémarrage de PDIndexer.\nLe travail non enregistré sera perdu. Redémarrer maintenant ?", es: $"Para cambiar el idioma a \"{culture.NativeName}\" es necesario reiniciar PDIndexer.\nSe perderá el trabajo no guardado. ¿Reiniciar ahora?",
+            pt: $"Para mudar o idioma para \"{culture.NativeName}\" é necessário reiniciar o PDIndexer.\nO trabalho não salvo será perdido. Reiniciar agora?", it: $"Per passare alla lingua \"{culture.NativeName}\" occorre riavviare PDIndexer.\nIl lavoro non salvato andrà perso. Riavviare ora?", ru: $"Чтобы переключить язык на «{culture.NativeName}», нужно перезапустить PDIndexer.\nНесохранённая работа будет потеряна. Перезапустить сейчас?",
+            zhHans: $"将显示语言切换为“{culture.NativeName}”需要重新启动 PDIndexer。\n未保存的工作将会丢失。现在重新启动吗？", zhHant: $"將顯示語言切換為「{culture.NativeName}」需要重新啟動 PDIndexer。\n未儲存的工作將會遺失。現在重新啟動嗎？", ko: $"표시 언어를 \"{culture.NativeName}\"(으)로 바꾸려면 PDIndexer를 다시 시작해야 합니다.\n저장하지 않은 작업은 사라집니다. 지금 다시 시작하시겠습니까?");
+        if (MessageBox.Show(this, msg, Crystallography.Localization.Loc(en: "Change language", ja: "言語の変更",
+            de: "Sprache ändern", fr: "Changer de langue", es: "Cambiar idioma",
+            pt: "Alterar idioma", it: "Cambia lingua", ru: "Смена языка",
+            zhHans: "更改语言", zhHant: "變更語言", ko: "언어 변경"),
                 MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
         {
             // キャンセル: メニューのチェックを現在の言語へ戻す。
@@ -4945,7 +5000,13 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         using var dlg = new SaveFileDialog { Filter = s == "," ? "*.csv|*.csv" : "*.tsv|*.tsv" }; // (260624Ch)
         // 261201Cl 追加: 対数表示のときは、リニアの強度 (既定) と、表示している log10 の値のどちらを書くかを、ファイルの種類で選べるようにする (以前は断りなく log10 の値を書いていた)
         if (IsLogIntensity)
-            dlg.Filter = Crystallography.Localization.Loc(en: "Intensity (linear)", ja: "強度 (リニア)") + " " + dlg.Filter + "|" + Crystallography.Localization.Loc(en: "Displayed values (log10)", ja: "表示している値 (log10)") + " " + dlg.Filter;
+            dlg.Filter = Crystallography.Localization.Loc(en: "Intensity (linear)", ja: "強度 (リニア)",
+                de: "Intensität (linear)", fr: "Intensité (linéaire)", es: "Intensidad (lineal)",
+                pt: "Intensidade (linear)", it: "Intensità (lineare)", ru: "Интенсивность (линейная)",
+                zhHans: "强度 (线性)", zhHant: "強度 (線性)", ko: "강도 (선형)") + " " + dlg.Filter + "|" + Crystallography.Localization.Loc(en: "Displayed values (log10)", ja: "表示している値 (log10)",
+                    de: "Angezeigte Werte (log10)", fr: "Valeurs affichées (log10)", es: "Valores mostrados (log10)",
+                    pt: "Valores exibidos (log10)", it: "Valori visualizzati (log10)", ru: "Отображаемые значения (log10)",
+                    zhHans: "显示的值 (log10)", zhHant: "顯示的值 (log10)", ko: "표시된 값 (log10)") + " " + dlg.Filter;
 
         if (dlg.ShowDialog() == DialogResult.OK)
         {
@@ -5030,7 +5091,10 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                 var existing = files.Where(File.Exists).ToArray();
                 if (existing.Length > 0 && MessageBox.Show(this, Crystallography.Localization.Loc(
                         en: $"{existing.Length} files already exist and will be overwritten. Continue?\n{string.Join("\n", existing.Take(5).Select(Path.GetFileName))}",
-                        ja: $"次の {existing.Length} 個のファイルが既にあります。上書きしますか？\n{string.Join("\n", existing.Take(5).Select(Path.GetFileName))}"),
+                        ja: $"次の {existing.Length} 個のファイルが既にあります。上書きしますか？\n{string.Join("\n", existing.Take(5).Select(Path.GetFileName))}",
+                    de: $"{existing.Length} Dateien sind bereits vorhanden und werden überschrieben. Fortfahren?\n{string.Join("\n", existing.Take(5).Select(Path.GetFileName))}", fr: $"{existing.Length} fichiers existent déjà et seront écrasés. Continuer ?\n{string.Join("\n", existing.Take(5).Select(Path.GetFileName))}", es: $"{existing.Length} archivos ya existen y se sobrescribirán. ¿Continuar?\n{string.Join("\n", existing.Take(5).Select(Path.GetFileName))}",
+                    pt: $"{existing.Length} arquivos já existem e serão substituídos. Continuar?\n{string.Join("\n", existing.Take(5).Select(Path.GetFileName))}", it: $"{existing.Length} file esistono già e verranno sovrascritti. Continuare?\n{string.Join("\n", existing.Take(5).Select(Path.GetFileName))}", ru: $"Файлов, которые уже существуют и будут перезаписаны: {existing.Length}. Продолжить?\n{string.Join("\n", existing.Take(5).Select(Path.GetFileName))}",
+                    zhHans: $"已有 {existing.Length} 个文件将被覆盖。是否继续？\n{string.Join("\n", existing.Take(5).Select(Path.GetFileName))}", zhHant: $"已有 {existing.Length} 個檔案將被覆寫。是否繼續？\n{string.Join("\n", existing.Take(5).Select(Path.GetFileName))}", ko: $"이미 있는 파일 {existing.Length}개를 덮어씁니다. 계속하시겠습니까?\n{string.Join("\n", existing.Take(5).Select(Path.GetFileName))}"),
                         PdiText.TitleExportOption, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
                     return;
                 for (int k = 0; k < dp.Count; k++)
@@ -5085,7 +5149,10 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
             {
                 MessageBox.Show(Crystallography.Localization.Loc(
                     en: "GSAS export requires the horizontal axis to be 2θ or neutron TOF.",
-                    ja: "GSAS 形式で書き出すには、横軸を 2θ か中性子 TOF にしてください。"));
+                    ja: "GSAS 形式で書き出すには、横軸を 2θ か中性子 TOF にしてください。",
+                    de: "Für den GSAS-Export muss die horizontale Achse 2θ oder Neutronen-TOF sein.", fr: "L'export GSAS nécessite un axe horizontal en 2θ ou en TOF de neutrons.", es: "Para exportar en GSAS, el eje horizontal debe ser 2θ o TOF de neutrones.",
+                    pt: "Para exportar em GSAS, o eixo horizontal deve ser 2θ ou TOF de nêutrons.", it: "Per l'esportazione GSAS l'asse orizzontale deve essere 2θ o TOF di neutroni.", ru: "Для экспорта в GSAS горизонтальная ось должна быть 2θ или TOF нейтронов.",
+                    zhHans: "导出 GSAS 格式时，横轴必须是 2θ 或中子 TOF。", zhHant: "匯出 GSAS 格式時，水平軸必須是 2θ 或中子 TOF。", ko: "GSAS 형식으로 내보내려면 가로축이 2θ 또는 중성자 TOF여야 합니다."));
                 return;
             }
             // 261201Cl 追加: 対数表示でも、リニアの強度を書き出す (以前は log10 の値を強度として書いていた)
@@ -5105,7 +5172,10 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
             {
                 MessageBox.Show(this, Crystallography.Localization.Loc(
                     en: $"GSAS file was not written: {negative.Length} points have a negative intensity without a measured error (first: X = {dp.Profile.Pt[negative[0]].X:g6}).",
-                    ja: $"GSAS 形式で書き出せません: 測った誤差が無く、強度が負の点が {negative.Length} 個あります (最初は X = {dp.Profile.Pt[negative[0]].X:g6})。"),
+                    ja: $"GSAS 形式で書き出せません: 測った誤差が無く、強度が負の点が {negative.Length} 個あります (最初は X = {dp.Profile.Pt[negative[0]].X:g6})。",
+                    de: $"GSAS-Datei wurde nicht geschrieben: {negative.Length} Punkte haben eine negative Intensität ohne gemessenen Fehler (erster: X = {dp.Profile.Pt[negative[0]].X:g6}).", fr: $"Le fichier GSAS n'a pas été écrit : {negative.Length} points ont une intensité négative sans erreur mesurée (premier : X = {dp.Profile.Pt[negative[0]].X:g6}).", es: $"No se escribió el archivo GSAS: {negative.Length} puntos tienen intensidad negativa sin error medido (primero: X = {dp.Profile.Pt[negative[0]].X:g6}).",
+                    pt: $"O arquivo GSAS não foi gravado: {negative.Length} pontos têm intensidade negativa sem erro medido (primeiro: X = {dp.Profile.Pt[negative[0]].X:g6}).", it: $"Il file GSAS non è stato scritto: {negative.Length} punti hanno intensità negativa senza errore misurato (primo: X = {dp.Profile.Pt[negative[0]].X:g6}).", ru: $"Файл GSAS не записан: точек с отрицательной интенсивностью без измеренной погрешности: {negative.Length} (первая: X = {dp.Profile.Pt[negative[0]].X:g6}).",
+                    zhHans: $"未写入 GSAS 文件: 有 {negative.Length} 个点强度为负且没有测量误差 (第一个: X = {dp.Profile.Pt[negative[0]].X:g6})。", zhHant: $"未寫入 GSAS 檔案: 有 {negative.Length} 個點強度為負且沒有量測誤差 (第一個: X = {dp.Profile.Pt[negative[0]].X:g6})。", ko: $"GSAS 파일을 쓰지 않았습니다: 측정 오차가 없고 강도가 음수인 점이 {negative.Length}개 있습니다 (첫 번째: X = {dp.Profile.Pt[negative[0]].X:g6})."),
                     PdiText.TitleExportOption, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
@@ -5190,7 +5260,10 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         if (skipped.Count == 0) return;
         toolStripStatusLabelCalcTime.Text = Crystallography.Localization.Loc(
             en: $"Kα2 was not removed on this axis (only on 2θ in degrees at the measured wavelength, linear intensity): {string.Join(", ", skipped)}",
-            ja: $"この横軸では Kα2 を除去できません (測定波長の 2θ (度)・線形強度のときだけ除去します): {string.Join(", ", skipped)}");
+            ja: $"この横軸では Kα2 を除去できません (測定波長の 2θ (度)・線形強度のときだけ除去します): {string.Join(", ", skipped)}",
+            de: $"Kα2 wurde auf dieser Achse nicht entfernt (nur bei 2θ in Grad, gemessener Wellenlänge und linearer Intensität): {string.Join(", ", skipped)}", fr: $"Kα2 n'a pas été retiré sur cet axe (uniquement en 2θ en degrés, à la longueur d'onde mesurée, intensité linéaire) : {string.Join(", ", skipped)}", es: $"No se eliminó Kα2 en este eje (solo en 2θ en grados, con la longitud de onda medida e intensidad lineal): {string.Join(", ", skipped)}",
+            pt: $"Kα2 não foi removido neste eixo (somente em 2θ em graus, no comprimento de onda medido e com intensidade linear): {string.Join(", ", skipped)}", it: $"Kα2 non è stato rimosso su questo asse (solo in 2θ in gradi, alla lunghezza d'onda misurata e con intensità lineare): {string.Join(", ", skipped)}", ru: $"Kα2 не удалён на этой оси (только для 2θ в градусах, на измеренной длине волны, с линейной интенсивностью): {string.Join(", ", skipped)}",
+            zhHans: $"在此横轴下无法去除 Kα2 (仅限测量波长的 2θ (度) 和线性强度): {string.Join(", ", skipped)}", zhHant: $"在此水平軸下無法去除 Kα2 (僅限量測波長的 2θ (度) 與線性強度): {string.Join(", ", skipped)}", ko: $"이 가로축에서는 Kα2를 제거할 수 없습니다 (측정 파장의 2θ(도)·선형 강도일 때만): {string.Join(", ", skipped)}");
     }
 
     #region Horizontal Axis タブ
@@ -5204,7 +5277,10 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
 
     private static string NeutronEnergyText => Crystallography.Localization.Loc(
         en: "The energy axis for neutrons is not available now, because the conversion is not correct. Please use TOF or d.",
-        ja: "中性子のエネルギー軸は、換算が正しくないため、いまは使えません。TOF か d を使ってください。");
+        ja: "中性子のエネルギー軸は、換算が正しくないため、いまは使えません。TOF か d を使ってください。",
+        de: "Die Energieachse für Neutronen ist derzeit nicht verfügbar, da die Umrechnung nicht korrekt ist. Bitte TOF oder d verwenden.", fr: "L'axe en énergie pour les neutrons n'est pas disponible actuellement, car la conversion est incorrecte. Veuillez utiliser TOF ou d.", es: "El eje de energía para neutrones no está disponible por ahora, porque la conversión no es correcta. Use TOF o d.",
+        pt: "O eixo de energia para nêutrons não está disponível no momento, pois a conversão não está correta. Use TOF ou d.", it: "L'asse dell'energia per i neutroni non è al momento disponibile, perché la conversione non è corretta. Usare TOF o d.", ru: "Ось энергии для нейтронов сейчас недоступна, так как пересчёт неверен. Используйте TOF или d.",
+        zhHans: "由于换算不正确，中子的能量轴目前不可用。请使用 TOF 或 d。", zhHant: "由於換算不正確，中子的能量軸目前無法使用。請使用 TOF 或 d。", ko: "환산이 올바르지 않아 중성자의 에너지 축은 현재 사용할 수 없습니다. TOF 또는 d를 사용하십시오.");
     internal void WarnNeutronEnergy() => MessageBox.Show(this, NeutronEnergyText, "PDIndexer", MessageBoxButtons.OK, MessageBoxIcon.Warning);
 
     /// <summary>261201Cl 追加: 2θ の補正のある測定があるときは、横軸の 2θ を度にする (補正の式は度のもの)</summary>
@@ -5214,7 +5290,10 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         horizontalAxisUserControl.TwoThetaUnit = AngleUnitEnum.Degree;
         WarnRead(Crystallography.Localization.Loc(
             en: "The axis was set to degrees, because a profile has a 2θ calibration (which is defined in degrees).",
-            ja: "2θ の補正 (度で決められています) のある測定があるので、横軸を度にしました。"));
+            ja: "2θ の補正 (度で決められています) のある測定があるので、横軸を度にしました。",
+            de: "Die Achse wurde auf Grad gestellt, weil ein Profil einen 2θ-Offset hat (in Grad definiert).", fr: "L'axe a été mis en degrés, car un profil possède un offset 2θ (défini en degrés).", es: "El eje se puso en grados, porque un perfil tiene un desfase de 2θ (definido en grados).",
+            pt: "O eixo foi colocado em graus, porque um perfil tem um offset de 2θ (definido em graus).", it: "L'asse è stato impostato in gradi, perché un profilo ha un offset 2θ (definito in gradi).", ru: "Ось переведена в градусы, так как у профиля есть 2θ-смещение (заданное в градусах).",
+            zhHans: "由于有谱图带有 2θ 偏移 (以度定义)，横轴已设为度。", zhHant: "由於有譜圖帶有 2θ 偏移 (以度定義)，水平軸已設為度。", ko: "2θ 오프셋(도 단위로 정의)이 있는 프로파일이 있어 가로축을 도로 바꾸었습니다."));
     }
 
     private static bool HasTwoThetaOffset(DiffractionProfile2 d) => d.DoesTwoThetaOffset && (d.TwoThetaOffsetCoeff0 != 0 || d.TwoThetaOffsetCoeff1 != 0 || d.TwoThetaOffsetCoeff2 != 0);
@@ -5237,7 +5316,10 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         else if (!repeated)
             MessageBox.Show(this, Crystallography.Localization.Loc(
                 en: $"The 2θ calibration of {offset.Name} is defined in degrees. Please keep the axis in degrees, or turn off the calibration.",
-                ja: $"{offset.Name} の 2θ の補正は、度で決められています。横軸を度のままにするか、補正をオフにしてください。"), "PDIndexer", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                ja: $"{offset.Name} の 2θ の補正は、度で決められています。横軸を度のままにするか、補正をオフにしてください。",
+                de: $"Der 2θ-Offset von {offset.Name} ist in Grad definiert. Bitte die Achse in Grad belassen oder den Offset ausschalten.", fr: $"L'offset 2θ de {offset.Name} est défini en degrés. Veuillez garder l'axe en degrés ou désactiver l'offset.", es: $"El desfase de 2θ de {offset.Name} está definido en grados. Mantenga el eje en grados o desactive el desfase.",
+                pt: $"O offset de 2θ de {offset.Name} é definido em graus. Mantenha o eixo em graus ou desative o offset.", it: $"L'offset 2θ di {offset.Name} è definito in gradi. Mantenere l'asse in gradi o disattivare l'offset.", ru: $"2θ-смещение профиля {offset.Name} задано в градусах. Оставьте ось в градусах или отключите смещение.",
+                zhHans: $"{offset.Name} 的 2θ 偏移以度定义。请将横轴保持为度，或关闭该偏移。", zhHant: $"{offset.Name} 的 2θ 偏移以度定義。請將水平軸保持為度，或關閉該偏移。", ko: $"{offset.Name}의 2θ 오프셋은 도 단위로 정의되어 있습니다. 가로축을 도로 두거나 오프셋을 끄십시오."), "PDIndexer", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         rejectedAt.Restart();
         skipAxisPropertyChangedEvent = true;
         try

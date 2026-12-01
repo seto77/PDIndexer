@@ -368,13 +368,19 @@ public partial class FormSequentialAnalysis : FormBase //260604Cl Form→FormBas
         {
             MessageBox.Show(Crystallography.Localization.Loc(
                 en: "On the logarithmic intensity axis, peaks are fitted to the logarithm of the intensity, so the widths and the intensities are not correct. Please switch to the linear axis and run again.",
-                ja: "縦軸が対数のときは、強度の対数にピークを当てはめているので、半値幅と強度が正しく求まりません。縦軸をリニアにして実行してください。"));
+                ja: "縦軸が対数のときは、強度の対数にピークを当てはめているので、半値幅と強度が正しく求まりません。縦軸をリニアにして実行してください。",
+                de: "Auf der logarithmischen Intensitätsachse werden die Reflexe an den Logarithmus der Intensität angepasst, sodass Breiten und Intensitäten nicht korrekt sind. Bitte auf die lineare Achse umschalten und erneut ausführen.", fr: "Sur l'axe d'intensité logarithmique, les pics sont ajustés au logarithme de l'intensité : les largeurs et les intensités ne sont pas correctes. Veuillez passer à l'axe linéaire et recommencer.", es: "En el eje de intensidad logarítmico, los picos se ajustan al logaritmo de la intensidad, por lo que las anchuras y las intensidades no son correctas. Cambie al eje lineal y ejecute de nuevo.",
+                pt: "No eixo de intensidade logarítmico, os picos são ajustados ao logaritmo da intensidade, portanto as larguras e as intensidades não são corretas. Mude para o eixo linear e execute novamente.", it: "Sull'asse di intensità logaritmico i picchi vengono fittati sul logaritmo dell'intensità, quindi larghezze e intensità non sono corrette. Passare all'asse lineare ed eseguire di nuovo.", ru: "На логарифмической оси интенсивности пики подгоняются к логарифму интенсивности, поэтому ширины и интенсивности неверны. Переключитесь на линейную ось и запустите снова.",
+                zhHans: "纵轴为对数时，峰是对强度的对数进行拟合的，因此半高宽和强度不正确。请切换为线性后重新执行。", zhHant: "縱軸為對數時，峰是對強度的對數進行擬合的，因此半高寬與強度不正確。請切換為線性後重新執行。", ko: "세로축이 로그일 때는 강도의 로그에 피크를 피팅하므로 폭과 강도가 올바르지 않습니다. 선형으로 바꾸고 다시 실행하십시오."));
             return;
         }
 
         if (!formMain.formFitting.IsTargetChecked) // 261201Cl 追加: チェックされていない結晶は当てはめないので、前の観測値が並んでしまう
         {
-            MessageBox.Show(Crystallography.Localization.Loc(en: "The selected crystal is not checked in the crystal list.", ja: "選択中の結晶が、結晶リストでチェックされていません。"));
+            MessageBox.Show(Crystallography.Localization.Loc(en: "The selected crystal is not checked in the crystal list.", ja: "選択中の結晶が、結晶リストでチェックされていません。",
+                de: "Der ausgewählte Kristall ist in der Kristallliste nicht aktiviert.", fr: "Le cristal sélectionné n'est pas coché dans la liste des cristaux.", es: "El cristal seleccionado no está marcado en la lista de cristales.",
+                pt: "O cristal selecionado não está marcado na lista de cristais.", it: "Il cristallo selezionato non è spuntato nell'elenco dei cristalli.", ru: "Выбранный кристалл не отмечен в списке кристаллов.",
+                zhHans: "所选晶体在晶体列表中未勾选。", zhHant: "所選結晶在結晶清單中未勾選。", ko: "선택한 결정이 결정 목록에서 체크되어 있지 않습니다."));
             return;
         }
 
@@ -425,7 +431,10 @@ public partial class FormSequentialAnalysis : FormBase //260604Cl Form→FormBas
                 {
                     MessageBox.Show(Crystallography.Localization.Loc(
                         en: $"The angle could not be read from the profile name: {profiles[i].Name}",
-                        ja: $"プロファイルの名前から角度を読めませんでした: {profiles[i].Name}"));
+                        ja: $"プロファイルの名前から角度を読めませんでした: {profiles[i].Name}",
+                        de: $"Der Winkel konnte nicht aus dem Profilnamen gelesen werden: {profiles[i].Name}", fr: $"L'angle n'a pas pu être lu dans le nom du profil : {profiles[i].Name}", es: $"No se pudo leer el ángulo del nombre del perfil: {profiles[i].Name}",
+                        pt: $"Não foi possível ler o ângulo no nome do perfil: {profiles[i].Name}", it: $"Impossibile leggere l'angolo dal nome del profilo: {profiles[i].Name}", ru: $"Не удалось прочитать угол из имени профиля: {profiles[i].Name}",
+                        zhHans: $"无法从谱图名称中读取角度: {profiles[i].Name}", zhHant: $"無法從譜圖名稱中讀取角度: {profiles[i].Name}", ko: $"프로파일 이름에서 각도를 읽을 수 없습니다: {profiles[i].Name}"));
                     return;
                 }
                 names[i] = angleText(profiles[i].Name);
@@ -517,7 +526,10 @@ public partial class FormSequentialAnalysis : FormBase //260604Cl Form→FormBas
                 formMain.SkipDrawing = true;//メイン画面の描画をキャンセル
                 if (formMain.dataSet.DataTableProfile.Rows.Count != total || !ReferenceEquals(formMain.dataSet.DataTableProfile.Rows[i][1], profiles[i])) // 261201Cl 追加: 開始時の測定でないものを、その名前で記録しない
                     throw new InvalidOperationException(Crystallography.Localization.Loc(
-                        en: "The sequential analysis was stopped, because the profile list was changed.", ja: "プロファイルの一覧が変わったので、逐次解析を中断しました。"));
+                        en: "The sequential analysis was stopped, because the profile list was changed.", ja: "プロファイルの一覧が変わったので、逐次解析を中断しました。",
+                        de: "Die serielle Analyse wurde abgebrochen, weil die Profilliste geändert wurde.", fr: "L'analyse séquentielle a été arrêtée, car la liste des profils a changé.", es: "El análisis secuencial se detuvo, porque cambió la lista de perfiles.",
+                        pt: "A análise sequencial foi interrompida, porque a lista de perfis mudou.", it: "L'analisi sequenziale è stata interrotta, perché l'elenco dei profili è cambiato.", ru: "Серийный анализ остановлен, так как список профилей изменился.",
+                        zhHans: "由于谱图列表发生变化，连续分析已中断。", zhHant: "由於譜圖清單發生變化，連續解析已中斷。", ko: "프로파일 목록이 바뀌어 연속 해석을 중단했습니다."));
                 formMain.bindingSourceProfile.Position = i;
                 formMain.dataSet.DataTableProfile.SetItemChecked(formMain.bindingSourceProfile.Position, true);
 
