@@ -2397,7 +2397,22 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         pictureBoxMain.Focus();
         var pt = ConvToRealCoord(e.X, e.Y);
 
-        if (formFindCrystals is { Picking: true } && formFindCrystals.GraphMouseDown(e, pt)) return; // 261201Cl 追加: 「結晶をさがす」でピークを拾っている間
+        if (formFindCrystals is { Picking: true }) // 261201Cl 追加: 「結晶をさがす」でピークを拾っている間。背景点・回折線・マスクの編集には渡さず、拡大と移動だけを許す
+        {
+            if (formFindCrystals.GraphMouseDown(e, pt)) return;
+            if (e.Button == MouseButtons.Right)
+            {
+                MouseRangingMode = true;
+                mouseRangeStart = mouseRangeEnd = e.Location;
+            }
+            else if (e.Button == MouseButtons.Middle)
+            {
+                MouseMovingMode = true;
+                mouseMovingStartPt = pt;
+                pictureBoxMain.Cursor = Cursors.SizeAll;
+            }
+            return;
+        }
 
         #region Bg点モード
         if (ShowBackgroundProfile && BackGroundPointSelectMode && formProfile.Visible)//Bg点モードのとき
@@ -3077,6 +3092,7 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
     internal string AxisCaption => labelX.Text.TrimEnd(' ', ':');
 
     /// <summary>261201Cl 追加: 複数のプロファイルをずらして描いているときの、そのプロファイルの縦のずれ</summary>
+    internal bool IsProfileShown(DiffractionProfile2 dp) => dataSet.DataTableProfile.CheckedItems.Contains(dp); // 261201Cl 追加
     internal double ProfileOffset(DiffractionProfile2 dp) => IntervalOfProfiles * Math.Max(0, dataSet.DataTableProfile.CheckedItems.IndexOf(dp));
 
     private void toolStripButtonAtomicPositonFinder_CheckedChanged(object sender, EventArgs e)
@@ -5323,8 +5339,11 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         if (e.Control && e.Shift && e.KeyCode == Keys.C)
             checkBoxCrystalParameter.Checked = !checkBoxCrystalParameter.Checked;
         else if (e.Control && e.Shift && e.KeyCode == Keys.K) // 261201Cl 追加
-            toolStripButtonFindCrystals.Checked = !toolStripButtonFindCrystals.Checked;
-        else if (e.KeyCode == Keys.Escape && formFindCrystals is { Picking: true }) // 261201Cl 追加
+        {
+            if (formFindCrystals.Visible) formFindCrystals.Activate();
+            else toolStripButtonFindCrystals.Checked = true;
+        }
+        else if (e.KeyCode == Keys.Escape && formFindCrystals is { Visible: true }) // 261201Cl 追加
             formFindCrystals.EscapePressed();
         else if (e.Control && e.Shift && e.KeyCode == Keys.E)
             toolStripButtonEquationOfState.Checked = !toolStripButtonEquationOfState.Checked;

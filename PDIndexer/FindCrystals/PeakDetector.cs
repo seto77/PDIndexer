@@ -54,11 +54,15 @@ internal static class PeakDetector
     }
 
     private static double Vertex(PointD[] pt, int i)
-    {
+    {// 3 点を通る放物線の頂点 (間隔が等しくなくてもよい)
         if (i < 1 || i >= pt.Length - 1) return pt[i].X;
-        double a = pt[i - 1].Y, b = pt[i].Y, c = pt[i + 1].Y, den = a - 2 * b + c;
-        if (b < a || b < c || Math.Abs(den) < 1e-300) return pt[i].X;
-        return pt[i].X + 0.5 * (a - c) / den * (pt[i + 1].X - pt[i - 1].X) / 2;
+        double u = pt[i - 1].X - pt[i].X, v = pt[i + 1].X - pt[i].X, p = pt[i - 1].Y - pt[i].Y, q = pt[i + 1].Y - pt[i].Y;
+        double det = u * v * (u - v);
+        if (p > 0 || q > 0 || det == 0) return pt[i].X;
+        double a = (p * v - q * u) / det, b = (q * u * u - p * v * v) / det;
+        if (!(a < 0)) return pt[i].X;
+        var x = -b / (2 * a);
+        return pt[i].X + Math.Clamp(x, Math.Min(u, v) / 2, Math.Max(u, v) / 2);
     }
 
     private static double[] Smooth(double[] y)

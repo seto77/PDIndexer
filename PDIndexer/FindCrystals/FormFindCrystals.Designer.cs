@@ -68,6 +68,7 @@ namespace PDIndexer
             ColumnName = new DataGridViewTextBoxColumn();
             ColumnMatched = new DataGridViewTextBoxColumn();
             ColumnDeviation = new DataGridViewTextBoxColumn();
+            ColumnStretch = new DataGridViewTextBoxColumn();
             tableLayoutPanelRetry = new TableLayoutPanel();
             buttonRetry = new Button();
             labelRetry = new Label();
@@ -192,11 +193,11 @@ namespace PDIndexer
             tableLayoutPanelPeaks.ColumnStyles.Add(new ColumnStyle());
             tableLayoutPanelPeaks.Controls.Add(radioButtonAuto, 0, 0);
             tableLayoutPanelPeaks.Controls.Add(labelAutoCount, 1, 0);
-            tableLayoutPanelPeaks.Controls.Add(buttonCopy, 0, 1);
-            tableLayoutPanelPeaks.Controls.Add(tableLayoutPanelReplace, 0, 2);
-            tableLayoutPanelPeaks.Controls.Add(radioButtonManual, 0, 3);
-            tableLayoutPanelPeaks.Controls.Add(labelManualCount, 1, 3);
-            tableLayoutPanelPeaks.Controls.Add(tableLayoutPanelPick, 0, 4);
+            tableLayoutPanelPeaks.Controls.Add(buttonCopy, 0, 3);
+            tableLayoutPanelPeaks.Controls.Add(tableLayoutPanelReplace, 0, 4);
+            tableLayoutPanelPeaks.Controls.Add(radioButtonManual, 0, 1);
+            tableLayoutPanelPeaks.Controls.Add(labelManualCount, 1, 1);
+            tableLayoutPanelPeaks.Controls.Add(tableLayoutPanelPick, 0, 2);
             tableLayoutPanelPeaks.Dock = DockStyle.Fill;
             tableLayoutPanelPeaks.Location = new Point(6, 18);
             tableLayoutPanelPeaks.Margin = new Padding(0);
@@ -245,8 +246,8 @@ namespace PDIndexer
             buttonCopy.Name = "buttonCopy";
             buttonCopy.Size = new Size(126, 25);
             buttonCopy.TabIndex = 2;
-            buttonCopy.Text = "自分で選ぶ組へコピー";
-            toolTip.SetToolTip(buttonCopy, "自動で見つけたピークを「自分で選ぶ」の組に写します。余分な 1 本を外すなど、直してから探せます。\r\n自動の組は元のまま残ります。");
+            buttonCopy.Text = "自動の 14 本をコピー";
+            toolTip.SetToolTip(buttonCopy, "自動で見つけたピークを、自分で選ぶ組に写します。余分な 1 本を外すなど、直してから探せます。\r\n自動の組は元のまま残ります。");
             buttonCopy.UseVisualStyleBackColor = true;
             buttonCopy.Click += buttonCopy_Click;
             //
@@ -320,6 +321,7 @@ namespace PDIndexer
             radioButtonManual.TabIndex = 4;
             radioButtonManual.Text = "自分で選ぶ";
             radioButtonManual.UseVisualStyleBackColor = true;
+            radioButtonManual.CheckedChanged += radioButtonSource_CheckedChanged;
             //
             // labelManualCount
             //
@@ -391,7 +393,7 @@ namespace PDIndexer
             buttonClearManual.Name = "buttonClearManual";
             buttonClearManual.Size = new Size(75, 25);
             buttonClearManual.TabIndex = 2;
-            buttonClearManual.Text = "全部消す";
+            buttonClearManual.Text = "手動の 3 本を消す";
             buttonClearManual.UseVisualStyleBackColor = true;
             buttonClearManual.Click += buttonClearManual_Click;
             //
@@ -651,7 +653,7 @@ namespace PDIndexer
             dataGridViewResult.BorderStyle = BorderStyle.Fixed3D;
             dataGridViewResult.CellBorderStyle = DataGridViewCellBorderStyle.None;
             dataGridViewResult.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            dataGridViewResult.Columns.AddRange(new DataGridViewColumn[] { ColumnName, ColumnMatched, ColumnDeviation });
+            dataGridViewResult.Columns.AddRange(new DataGridViewColumn[] { ColumnName, ColumnMatched, ColumnDeviation, ColumnStretch });
             dataGridViewResult.Dock = DockStyle.Fill;
             dataGridViewResult.Location = new Point(9, 437);
             dataGridViewResult.MinimumSize = new Size(0, 88);
@@ -676,7 +678,7 @@ namespace PDIndexer
             //
             // ColumnMatched
             //
-            ColumnMatched.HeaderText = "合った本数";
+            ColumnMatched.HeaderText = "一致 / 使用";
             ColumnMatched.MinimumWidth = 48;
             ColumnMatched.Name = "ColumnMatched";
             ColumnMatched.ReadOnly = true;
@@ -686,11 +688,20 @@ namespace PDIndexer
             // ColumnDeviation
             //
             ColumnDeviation.HeaderText = "ずれ";
-            ColumnDeviation.MinimumWidth = 58;
+            ColumnDeviation.MinimumWidth = 48;
             ColumnDeviation.Name = "ColumnDeviation";
             ColumnDeviation.ReadOnly = true;
             ColumnDeviation.SortMode = DataGridViewColumnSortMode.NotSortable;
-            ColumnDeviation.Width = 64;
+            ColumnDeviation.Width = 56;
+            //
+            // ColumnStretch
+            //
+            ColumnStretch.HeaderText = "伸縮";
+            ColumnStretch.MinimumWidth = 48;
+            ColumnStretch.Name = "ColumnStretch";
+            ColumnStretch.ReadOnly = true;
+            ColumnStretch.SortMode = DataGridViewColumnSortMode.NotSortable;
+            ColumnStretch.Width = 56;
             //
             // tableLayoutPanelRetry
             //
@@ -890,6 +901,7 @@ namespace PDIndexer
         private DataGridViewTextBoxColumn ColumnName;
         private DataGridViewTextBoxColumn ColumnMatched;
         private DataGridViewTextBoxColumn ColumnDeviation;
+        private DataGridViewTextBoxColumn ColumnStretch;
         private TableLayoutPanel tableLayoutPanelRetry;
         private Button buttonRetry;
         private Label labelRetry;
