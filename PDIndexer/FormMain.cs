@@ -76,6 +76,7 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
     public FormSequentialAnalysis formSequentialAnalysis;
     public FormMacro FormMacro;
     public FormTwoThetaCalibration formTwoThetaCalibration;
+    public FormFindCrystals formFindCrystals; // 261201Cl 追加 (試作)
 
 
     Crystallography.Controls.CommonDialog initialDialog;
@@ -931,6 +932,8 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         initialDialog.progressBar.Value = (int)(initialDialog.progressBar.Maximum * 0.87);
         formTwoThetaCalibration = new FormTwoThetaCalibration { formMain = this, Visible = false, Owner = this };
 
+        formFindCrystals = new FormFindCrystals { formMain = this, Visible = false, Owner = this }; // 261201Cl 追加 (試作)
+
 
         initialDialog.Text = "Now Loading... Initializing 'Data Converter' form.";
         formDataConverter = new FormDataConverter();
@@ -1513,6 +1516,7 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         if (SkipDrawing)
             return;
         if (pictureBoxMain.Width <= 0 || pictureBoxMain.Height <= 0) return;
+        formFindCrystals?.SyncTarget(); // 261201Cl 追加
         var previousBmpMain = BmpMain; // (260624Ch)
         pictureBoxMain.Image = null; // (260624Ch) 旧 Bitmap を破棄する前に PictureBox から外す
         //BmpMain = new Bitmap(pictureBoxMain.Width, pictureBoxMain.Height); // (260624Ch) 旧: 旧 Bitmap と Graphics を残したまま差し替えていた
@@ -1527,6 +1531,7 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                 this.DoubleBuffered = true;
 
                 DrawPictureBoxes();
+                formFindCrystals?.DrawOverlay(gMain, pictureBoxMain.Size, pictureBoxMain.Height - OriginPos.Y); // 261201Cl 追加: 画面だけ (印刷・メタファイルには出さない)
             }
             finally
             {
@@ -2332,7 +2337,8 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
     #endregion
 
     #region 座標変換関数
-    private PointF ConvToPicBoxCoord(double x, double y)
+    //private PointF ConvToPicBoxCoord(double x, double y) // 261201Cl 変更前
+    internal PointF ConvToPicBoxCoord(double x, double y)
     {//プロファイル座標をピクチャーボックスの座標系に変換
         return new PointF(
             (float)((pictureBoxMain.Width - OriginPos.X) / (UpperX - LowerX) * (x - LowerX)) + OriginPos.X,
@@ -2355,7 +2361,8 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
     }
 
 
-    private PointD ConvToRealCoord(int x, int y)
+    //private PointD ConvToRealCoord(int x, int y) // 261201Cl 変更前
+    internal PointD ConvToRealCoord(int x, int y)
     {//ピクチャーボックスの座標系をプロファイル座標に変換
         return new PointD(
             (double)(x - OriginPos.X) / (pictureBoxMain.Width - OriginPos.X) * (UpperX - LowerX) + LowerX,
@@ -2389,6 +2396,8 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
     {
         pictureBoxMain.Focus();
         var pt = ConvToRealCoord(e.X, e.Y);
+
+        if (formFindCrystals is { Picking: true } && formFindCrystals.GraphMouseDown(e, pt)) return; // 261201Cl 追加: 「結晶をさがす」でピークを拾っている間
 
         #region Bg点モード
         if (ShowBackgroundProfile && BackGroundPointSelectMode && formProfile.Visible)//Bg点モードのとき
@@ -2716,7 +2725,9 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
 
         #region マウスカーソルの設定
         double dev = pt.X - ConvToRealCoord(e.X - 3, e.Y).X;
-        if (ShowBackgroundProfile && BackGroundPointSelectMode)//bg点選択モードのときは
+        if (formFindCrystals is { Picking: true } && !MouseMovingMode) // 261201Cl 追加
+            pictureBoxMain.Cursor = Cursors.Cross;
+        else if (ShowBackgroundProfile && BackGroundPointSelectMode)//bg点選択モードのときは
             pictureBoxMain.Cursor = Cursors.Default;
 
         else if (MaskingMode && formProfile.Visible && formProfile.checkBoxShowMaskedRange.Checked && bindingSourceProfile.Position >= 0)//MaskRange選択時
@@ -3053,6 +3064,20 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         }
     }
 
+
+    // 261201Cl 追加 (試作)
+    private void toolStripButtonFindCrystals_CheckedChanged(object sender, EventArgs e)
+    {
+        formFindCrystals.Visible = toolStripButtonFindCrystals.Checked;
+        if (formFindCrystals.Visible)
+            formFindCrystals.BringToFront();
+    }
+
+    /// <summary>261201Cl 追加: 「結晶をさがす」の案内に使う、横軸の名前と単位</summary>
+    internal string AxisCaption => labelX.Text.TrimEnd(' ', ':');
+
+    /// <summary>261201Cl 追加: 複数のプロファイルをずらして描いているときの、そのプロファイルの縦のずれ</summary>
+    internal double ProfileOffset(DiffractionProfile2 dp) => IntervalOfProfiles * Math.Max(0, dataSet.DataTableProfile.CheckedItems.IndexOf(dp));
 
     private void toolStripButtonAtomicPositonFinder_CheckedChanged(object sender, EventArgs e)
     {
@@ -5297,6 +5322,10 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
 
         if (e.Control && e.Shift && e.KeyCode == Keys.C)
             checkBoxCrystalParameter.Checked = !checkBoxCrystalParameter.Checked;
+        else if (e.Control && e.Shift && e.KeyCode == Keys.K) // 261201Cl 追加
+            toolStripButtonFindCrystals.Checked = !toolStripButtonFindCrystals.Checked;
+        else if (e.KeyCode == Keys.Escape && formFindCrystals is { Picking: true }) // 261201Cl 追加
+            formFindCrystals.EscapePressed();
         else if (e.Control && e.Shift && e.KeyCode == Keys.E)
             toolStripButtonEquationOfState.Checked = !toolStripButtonEquationOfState.Checked;
         else if (e.Control && e.Shift && e.KeyCode == Keys.F)

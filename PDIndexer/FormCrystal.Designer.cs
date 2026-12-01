@@ -735,7 +735,7 @@ namespace PDIndexer
         private DataGridViewImageColumn dataGridViewImageColumn1;
         private DataGridViewImageColumn dataGridViewImageColumn2;
         private DataGridViewTextBoxColumn dataGridViewTextBoxColumn3;
-        private CrystalDatabaseControl crystalDatabaseControl;
+        internal CrystalDatabaseControl crystalDatabaseControl;
         private SearchCrystalControl searchCrystalControl;
         private GroupBox groupBox4;
         private Panel panel1;

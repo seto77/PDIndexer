@@ -1,0 +1,66 @@
+﻿using Crystallography;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace PDIndexer;
+
+/// <summary>261201Cl 追加 (試作): ピークの自動検出と、拾った位置の頂点への吸着 (画面に依存しない。強度はリニア)</summary>
+internal static class PeakDetector
+{
+    /// <summary>強い順に最大 max 本の位置 (横軸の値) を返す</summary>
+    public static double[] Detect(PointD[] pt, int max, double sigma)
+    {
+        if (pt.Length < 11) return [];
+        var y = Smooth([.. pt.Select(p => p.Y)]);
+        // 背景 (SNIP): 窓は全点数の 1/40 (最小 12 点)
+        var v = y.Select(a => Math.Log(Math.Log(Math.Sqrt(Math.Max(a, 0) + 1) + 1) + 1)).ToArray();
+        for (int m = Math.Max(12, y.Length / 40); m >= 1; m--)
+        {
+            var w = (double[])v.Clone();
+            for (int i = m; i < v.Length - m; i++)
+                w[i] = Math.Min(v[i], (v[i - m] + v[i + m]) / 2);
+            v = w;
+        }
+        var net = y.Select((a, i) => { var t = Math.Exp(Math.Exp(v[i]) - 1) - 1; return a - (t * t - 1); }).ToArray();
+        // 雑音: 隣との差の中央値から。低角側など背景の高い所は雑音も大きいので、区間ごとに求める
+        var diff = Enumerable.Range(1, y.Length - 1).Select(i => Math.Abs(pt[i].Y - pt[i - 1].Y)).ToArray();
+        int block = Math.Clamp(diff.Length / 20, 20, 200);
+        var noises = diff.Chunk(block).Select(c => { Array.Sort(c); return Math.Max(c[c.Length / 2] / 0.954, 1e-12); }).ToArray();
+
+        var peaks = new List<(int I, double H)>();
+        for (int i = 3; i < y.Length - 3; i++)
+            if (net[i] > sigma * noises[Math.Min(i / block, noises.Length - 1)] && net[i] > net[i + 1] && net[i] >= net[i - 1] && net[i] >= net[i - 2] && net[i] >= net[i + 2] && net[i] >= net[i - 3] && net[i] >= net[i + 3])
+                peaks.Add((i, net[i]));
+        if (peaks.Count == 0) return [];
+        var top = peaks.Max(p => p.H);
+        var kept = new List<(int I, double H)>();
+        foreach (var p in peaks.Where(p => p.H > top * 0.01).OrderByDescending(p => p.H))
+        {
+            // 強いピークとの間に、低い方の 85 % より深い谷が無ければ、肩・雑音とみなす
+            if (kept.All(k => Enumerable.Range(Math.Min(k.I, p.I), Math.Abs(k.I - p.I) + 1).Min(i => net[i]) < 0.85 * p.H)) kept.Add(p);
+            if (kept.Count == max) break;
+        }
+        return [.. kept.Select(p => Vertex(pt, p.I))];
+    }
+
+    /// <summary>x から ±range の中で一番高い点に吸着する (頂点は 3 点の放物線)</summary>
+    public static double Snap(PointD[] pt, double x, double range)
+    {
+        int best = -1;
+        for (int i = 0; i < pt.Length; i++)
+            if (Math.Abs(pt[i].X - x) <= range && (best < 0 || pt[i].Y > pt[best].Y)) best = i;
+        return best < 0 ? x : Vertex(pt, best);
+    }
+
+    private static double Vertex(PointD[] pt, int i)
+    {
+        if (i < 1 || i >= pt.Length - 1) return pt[i].X;
+        double a = pt[i - 1].Y, b = pt[i].Y, c = pt[i + 1].Y, den = a - 2 * b + c;
+        if (b < a || b < c || Math.Abs(den) < 1e-300) return pt[i].X;
+        return pt[i].X + 0.5 * (a - c) / den * (pt[i + 1].X - pt[i - 1].X) / 2;
+    }
+
+    private static double[] Smooth(double[] y)
+        => [.. y.Select((a, i) => i < 2 || i >= y.Length - 2 ? a : (-3 * y[i - 2] + 12 * y[i - 1] + 17 * a + 12 * y[i + 1] - 3 * y[i + 2]) / 35)];
+}

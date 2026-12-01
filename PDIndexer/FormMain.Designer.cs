@@ -211,6 +211,8 @@ namespace PDIndexer
             toolStripSeparator8 = new ToolStripSeparator();
             toolStripButtonFittingParameter = new ToolStripButton();
             toolStripSeparator5 = new ToolStripSeparator();
+            toolStripButtonFindCrystals = new ToolStripButton();
+            toolStripSeparatorFindCrystals = new ToolStripSeparator();
             toolStripButtonCellFinder = new ToolStripButton();
             toolStripSeparator11 = new ToolStripSeparator();
             toolStripButtonSequentialAnalysis = new ToolStripButton();
@@ -1317,7 +1319,7 @@ namespace PDIndexer
             // 
             resources.ApplyResources(toolStrip2, "toolStrip2");
             toolStrip2.ImageScalingSize = new Size(32, 32);
-            toolStrip2.Items.AddRange(new ToolStripItem[] { toolStripButtonCrystalParameter, toolStripSeparator4, toolStripButtonProfileParameter, toolStripSeparator6, toolStripButtonEquationOfState, toolStripSeparator8, toolStripButtonFittingParameter, toolStripSeparator5, toolStripButtonCellFinder, toolStripSeparator11, toolStripButtonSequentialAnalysis, toolStripSeparator10, toolStripButtonAtomicPositonFinder, toolStripSeparator12, toolStripButtonLPO });
+            toolStrip2.Items.AddRange(new ToolStripItem[] { toolStripButtonCrystalParameter, toolStripSeparator4, toolStripButtonProfileParameter, toolStripSeparator6, toolStripButtonEquationOfState, toolStripSeparator8, toolStripButtonFittingParameter, toolStripSeparator5, toolStripButtonFindCrystals, toolStripSeparatorFindCrystals, toolStripButtonCellFinder, toolStripSeparator11, toolStripButtonSequentialAnalysis, toolStripSeparator10, toolStripButtonAtomicPositonFinder, toolStripSeparator12, toolStripButtonLPO });
             toolStrip2.Name = "toolStrip2";
             // 
             // toolStripButtonCrystalParameter
@@ -1365,9 +1367,24 @@ namespace PDIndexer
             // 
             toolStripSeparator5.Name = "toolStripSeparator5";
             resources.ApplyResources(toolStripSeparator5, "toolStripSeparator5");
-            // 
+            //
+            // toolStripButtonFindCrystals
+            //
+            toolStripButtonFindCrystals.CheckOnClick = true;
+            toolStripButtonFindCrystals.DisplayStyle = ToolStripItemDisplayStyle.Text;
+            toolStripButtonFindCrystals.Name = "toolStripButtonFindCrystals";
+            toolStripButtonFindCrystals.Size = new Size(80, 38);
+            toolStripButtonFindCrystals.Text = "結晶をさがす";
+            toolStripButtonFindCrystals.ToolTipText = "プロファイルのピークの位置から、データベースの結晶を探します (Ctrl+Shift+K)。";
+            toolStripButtonFindCrystals.CheckedChanged += toolStripButtonFindCrystals_CheckedChanged;
+            //
+            // toolStripSeparatorFindCrystals
+            //
+            toolStripSeparatorFindCrystals.Name = "toolStripSeparatorFindCrystals";
+            toolStripSeparatorFindCrystals.Size = new Size(6, 41);
+            //
             // toolStripButtonCellFinder
-            // 
+            //
             toolStripButtonCellFinder.CheckOnClick = true;
             toolStripButtonCellFinder.DisplayStyle = ToolStripItemDisplayStyle.Text;
             resources.ApplyResources(toolStripButtonCellFinder, "toolStripButtonCellFinder");
@@ -3712,6 +3729,8 @@ namespace PDIndexer
         private ToolStripMenuItem toolStripMenuItemSaveMetafile;
         private ToolStripMenuItem hintToolStripMenuItem;
         private ToolStripMenuItem readAndAddToolStripMenuItem;
+        public ToolStripButton toolStripButtonFindCrystals;
+        private ToolStripSeparator toolStripSeparatorFindCrystals;
         public ToolStripButton toolStripButtonCellFinder;
         private Crystallography.Controls.HorizontalAxisUserControl horizontalAxisUserControl;
         private DataGridViewTextBoxColumn dataGridViewTextBoxColumn1;
