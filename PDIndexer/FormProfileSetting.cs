@@ -782,6 +782,9 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
             textBoxOutputFilename.Text = $"{textBoxOutputFilename.Text[..^2]}{seqNo + 1:00}";
     }
 
+    /// <summary>261201Cl 追加: 誤差を使えるか。誤差が強度と対になっていないもの、全部 0 のもの (誤差の無い測定から作られたもの) は、誤差が無いとみなす</summary>
+    private static bool HasErrors(Profile p) => p.Err.Count == p.Pt.Count && p.Err.Any(e => e.Y > 0);
+
     /// <summary>261201Cl 追加: buttonCalculate_Click から分けた演算の本体。演算に使うプロファイルは linear (リニアの強度の複製) から取る。演算できないときは false</summary>
     private bool calculateProfiles(Profile p, Dictionary<DiffractionProfile2, DiffractionProfile2> linear)
     {
@@ -839,8 +842,7 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
             for (int i = 0; i < dp.Length; i++)
             {
                 var (values, errors) = dp[i].Profile.GetValuesAndErrors(xs);
-                // 261201Cl 追加: 誤差が強度と対になっていないもの、全部 0 のもの (誤差の無い測定から作られたもの) は、誤差が無いとみなす
-                var hasErr = dp[i].Profile.Err.Count == dp[i].Profile.Pt.Count && dp[i].Profile.Err.Any(e => e.Y > 0);
+                var hasErr = HasErrors(dp[i].Profile); // 261201Cl 追加
                 for (int j = 0; j < xs.Length; j++)
                 {
                     sum[j] += values[j] / dp.Length;
@@ -869,11 +871,12 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
                 linear[(DiffractionProfile2)dataSetProfile.DataTableProfile.Rows[listBoxTwoProfiles1.SelectedIndex][1]],
                 linear[(DiffractionProfile2)dataSetProfile.DataTableProfile.Rows[listBoxTwoProfiles2.SelectedIndex][1]]];
 
+            bool hasErr0 = HasErrors(dp[0].Profile), hasErr = HasErrors(dp[1].Profile); // 261201Cl 追加
             for (int j = 0; j < dp[0].Profile.Pt.Count; j++)
             {
                 p.Pt.Add(new PointD(dp[0].Profile.Pt[j].X, dp[0].Profile.Pt[j].Y));//参照渡しを避けるため
                 //p.Err.Add(new PointD(dp[0].Profile.Pt[j].X, j < dp[0].Profile.Err.Count ? dp[0].Profile.Err[j].Y : 0)); // 261201Cl 変更前
-                p.Err.Add(new PointD(dp[0].Profile.Pt[j].X, j < dp[0].Profile.Err.Count ? dp[0].Profile.Err[j].Y : double.NaN)); // 261201Cl 変更: 誤差が無いときは欠測 (GSAS などで、誤差 0 の測定値として扱われないように)
+                p.Err.Add(new PointD(dp[0].Profile.Pt[j].X, hasErr0 ? dp[0].Profile.Err[j].Y : double.NaN)); // 261201Cl 変更: 誤差が無いときは欠測 (GSAS などで、誤差 0 の測定値として扱われないように)
             }
 
             #region 261111Cl 変更前
@@ -927,7 +930,6 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
             // (2) 割り算で RemoveAt した後に j-- が無く、次の点を飛ばしていた (3) ラジオボタンの状態をループの外で読む
             bool isAddition = radioButtonAddition.Checked, isSubtraction = radioButtonSubtraction.Checked,
                 isMultiplication = radioButtonMutiplication.Checked, isDivision = radioButtonDivision.Checked;
-            bool hasErr = dp[1].Profile.Err.Count == dp[1].Profile.Pt.Count && dp[1].Profile.Err.Count > 0; // 261201Cl 追加
             double getErr(double x) => hasErr && x >= dp[1].Profile.Pt[0].X && x <= dp[1].Profile.Pt[^1].X ? dp[1].Profile.GetErr(x) : double.NaN; // 261201Cl 追加 (測った範囲の外も、誤差なしとする)
             for (int j = 0; j < p.Pt.Count; j++)
                 if (isAddition)//足し算
@@ -970,11 +972,12 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
         else if (radioButtonProfileAndValue.Checked && listBoxTwoProfiles1.SelectedIndex >= 0)
         {
             var dp = linear[(DiffractionProfile2)dataSetProfile.DataTableProfile.Rows[listBoxTwoProfiles1.SelectedIndex][1]];
+            var hasErr = HasErrors(dp.Profile); // 261201Cl 追加
             for (int j = 0; j < dp.Profile.Pt.Count; j++)
             {
                 p.Pt.Add(new PointD(dp.Profile.Pt[j].X, dp.Profile.Pt[j].Y));//参照渡しを避けるため
                 //p.Err.Add(new PointD(dp.Profile.Pt[j].X, j < dp.Profile.Err.Count ? dp.Profile.Err[j].Y : 0)); // 261201Cl 変更前
-                p.Err.Add(new PointD(dp.Profile.Pt[j].X, j < dp.Profile.Err.Count ? dp.Profile.Err[j].Y : double.NaN)); // 261201Cl 変更
+                p.Err.Add(new PointD(dp.Profile.Pt[j].X, hasErr ? dp.Profile.Err[j].Y : double.NaN)); // 261201Cl 変更
             }
 
             //for (int j = 0; j < p.Pt.Count; j++)

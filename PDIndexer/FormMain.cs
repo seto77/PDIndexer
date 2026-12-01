@@ -3416,9 +3416,22 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         var showFormDataConverter = true;
         Array.Sort(fileNames, StringComparer.OrdinalIgnoreCase);
 
+        // 261201Cl 追加: 途中まで書かれたファイルなど、読めないものがあっても、知らせて次に進む
+        void read(string fileName, bool showFormDataConverter, bool isChecked = true, bool isDrawn = true, bool changePos = true)
+        {
+            try { readProfile(fileName, showFormDataConverter, isChecked, isDrawn, changePos); }
+            catch (Exception ex)
+            {
+                var reason = ex is IOException or UnauthorizedAccessException ? ex.Message : Crystallography.Localization.Loc(en: "it may be incomplete or in another format", ja: "途中で切れているか、形式が違う可能性があります");
+                var text = Crystallography.Localization.Loc(en: $"{Path.GetFileName(fileName)} could not be read ({reason}).", ja: $"{Path.GetFileName(fileName)} を読めませんでした ({reason})。");
+                WarnRead(text);
+                if (fileNames.Length == 1) MessageBox.Show(this, text, "PDIndexer", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
         for (int i = 0; i < fileNames.Length - 1; i++)
         {
-            readProfile(fileNames[i], true, true, true, true);
+            read(fileNames[i], true, true, true, true); // 261201Cl ← readProfile (以下同じ)
 
             if (i % 10 == 0 && fileNames.Length > 1 && !fileNames[i].EndsWith(".pdi"))
             {
@@ -3431,7 +3444,7 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                     {
                         for (i = i + 1; i < fileNames.Length - 1; i++)
                         {
-                            readProfile(fileNames[i], showFormDataConverter, true, false, false);
+                            read(fileNames[i], showFormDataConverter, true, false, false);
                             Application.DoEvents();
                         }
                     }
@@ -3441,7 +3454,7 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         }
         SkipDrawing = skipAxisPropertyChangedEvent = false;
 
-        readProfile(fileNames[^1], showFormDataConverter);
+        read(fileNames[^1], showFormDataConverter);
 
         if (fileNames.Length > 1)
             bindingSourceProfile.Position -= fileNames.Length - 1;
@@ -4176,8 +4189,9 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         InitializeCrystalPlane(); //描画する結晶面の設定
         Draw();                     //プロファイル描画
         SetFormEOS();           //EOS画面の描画
-        formFitting.ChangeCrystalFromMainForm();//formFittingの更新
+        //formFitting.ChangeCrystalFromMainForm();//formFittingの更新 // 261201Cl 変更前: この後の SetFormCrystal で面が作り直されるので、観測値が消えた
         SetFormCrystal(false);
+        formFitting.ChangeCrystalFromMainForm();//formFittingの更新 // 261201Cl 変更
     }
 
     /// <summary>
@@ -5272,8 +5286,8 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
 
         //formFittingにも知らせる
         formFitting.ChangeHorizontalAxis();
-        if (formFitting.Visible)
-            formFitting.Fitting();
+        //if (formFitting.Visible) // 261201Cl 変更前: ChangeHorizontalAxis の中で、変わっていれば当てはめ直す
+        //    formFitting.Fitting();
     }
     #endregion
 

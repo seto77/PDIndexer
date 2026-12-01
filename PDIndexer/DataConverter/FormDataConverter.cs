@@ -221,6 +221,7 @@ public partial class FormDataConverter : FormBase //260604Cl Form→FormBase (F1
         {
             var valid = channels.Length > 1 ? EDXControls[i].Valid : !detectors.TryGetValue(channels[i], out var old) || old.Valid;
             detectors[channels[i]] = new EdxDetectorSetting { Channel = channels[i], Valid = valid, EGC = EDXControls[i].EGC };
+            if (channels[i] >= EdxReader.Unnumbered) detectors.Remove(EdxReader.Unnumbered + i); // 261201Cl 追加: 旧い設定 (並びの順) の値は、最初に対応させた検出器だけに使う
         }
         settings.Detectors = [.. detectors.Values.OrderBy(d => d.Channel)];
         settings.CutoffEnabled = LowEnergyCutoff;

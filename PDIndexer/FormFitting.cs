@@ -128,7 +128,7 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
         if (TargetCrystal == null)
             return "";
         RefitIfChanged(); // 261201Cl 追加
-        var valid = IsFittedTarget; // 261201Cl 追加: いまの測定に当てはめた結果か (測定が無いときなどは、前の測定の観測値を書かない)
+        var valid = IsFittedTarget && IsTargetChecked; // 261201Cl 追加: いまの測定に当てはめた結果か (測定が無いときなどは、前の測定の観測値を書かない)
 
         var sb = new StringBuilder();
         //sb.Append("Checked\thkl\tCalculated X\tFunction\tObserved X\tObserved X err (1sigma)\tObserved FWHM\tObserved Intensity\tRwp (%)\r\n"); // 261124Cl 変更前
@@ -1351,7 +1351,12 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
     #endregion
 
     #region 最適格子定数をクリップボードコピー
-    private void buttonCopyClipboard_Click(object sender, EventArgs e) => CopyClipboard();
+    //private void buttonCopyClipboard_Click(object sender, EventArgs e) => CopyClipboard(); // 261201Cl 変更前
+    private void buttonCopyClipboard_Click(object sender, EventArgs e) // 261201Cl 変更: 前の測定の格子定数をコピーしない
+    {
+        RefitIfChanged();
+        if (IsFittedTarget && IsTargetChecked) CopyClipboard();
+    }
 
     public void CopyClipboard()
     {
@@ -1651,6 +1656,7 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
             for (int i = 0; i < dataGridViewCrystals.Rows.Count; i++)
                 dataGridViewCrystals.Rows[i].DefaultCellStyle = formMain.dataGridViewCrystals.Rows[i].DefaultCellStyle;
             SetPlanes(true);
+            RefitIfChanged(); // 261201Cl 追加: 隠している間に測定などが変わったとき
         }
     }
 
@@ -1698,6 +1704,7 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
             numericBoxInitialFWHM.DecimalPlaces = -1;
         }
         SetPlanes(false);
+        RefitIfChanged(); // 261201Cl 追加: 面が作り直されていれば (観測値が初期値に戻っている)、当てはめ直す
     }
     #endregion
 

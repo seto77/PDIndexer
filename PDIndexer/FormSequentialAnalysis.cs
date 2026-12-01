@@ -498,7 +498,13 @@ public partial class FormSequentialAnalysis : FormBase //260604Cl Form→FormBas
         }
 
         running = true;
-        RestoreCell = () => initCell.SetTo(crystal);
+        RestoreCell = () =>
+        {
+            initCell.SetTo(crystal);
+            if (flex)
+                foreach (var (p, x, d) in initPlanes)
+                    (p.XCalc, p.d) = (x, d);
+        };
         var seriesName = SeriesName(); // 261201Cl 追加: 自動保存の名前は、開始時の一覧から決める
         try
         {
@@ -679,11 +685,12 @@ public partial class FormSequentialAnalysis : FormBase //260604Cl Form→FormBas
         var minLength = names.Min(n => n.Length); //260712Cl ループ不変のためホイスト
         for (int i = 0; i < minLength; i++)
         {
-            name += names[0][i];
-            if (names.Any(n => !n.StartsWith(name, StringComparison.Ordinal))) //260712Cl IronPython拡張→BCL
+            //name += names[0][i]; // 261201Cl 変更前: 一番短い名前の終わりまで一致したとき (S1, S1-1, …) も、最後の 1 文字を削っていた (S1 の系列と S2 の系列が同じ名前になる)
+            var next = name + names[0][i]; // 261201Cl 変更
+            if (names.Any(n => !n.StartsWith(next, StringComparison.Ordinal))) //260712Cl IronPython拡張→BCL
                 break;
+            name = next;
         }
-        name = name == "" ? name : name[..^1]; // 261201Cl: 名前が空のものがあるときの例外を防ぐ
         if (name.EndsWith('-') || name.EndsWith('#')) //260712Cl IronPython拡張→BCL
             name = name[..^1];
         return name;
