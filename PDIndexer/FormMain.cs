@@ -808,6 +808,7 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                 catch (DirectoryNotFoundException) { break; }
                 catch { await Task.Delay(100); }
             }
+            while (formSequentialAnalysis is { Running: true }) await Task.Delay(200); // 261201Cl 追加: 逐次解析の間は一覧を変えない (終わってから読む)
             lock (watchQueue) watchPending.Remove(path);
             if (unlocked && watchReadANewProfileToolStripMenuItem.Checked)
             {
@@ -4834,7 +4835,7 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         {
             var dp = dataSet.DataTableProfile.CheckedItems;
             if (dp.Count is 0) return; // 261124Cl 追加: チェックされたプロファイルが無いと下の dp.Max が例外
-            if (IsLogIntensity && !displayed)
+            if (!displayed) // リニア表示のときも同じ検査を通す (参照の循環・一覧に無い参照)
             {
                 if (!LinearProfiles.TryCreate(dataSet.DataTableProfile.Items, dp, HorizontalAxisProperty, out var linear, out var reason))
                 {
@@ -4954,7 +4955,7 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                     ja: "GSAS 形式で書き出すには、横軸を 2θ か中性子 TOF にしてください。"));
                 return;
             }
-            if (IsLogIntensity) // 261201Cl 追加: 対数表示でも、リニアの強度を書き出す (以前は log10 の値を強度として書いていた)
+            // 261201Cl 追加: 対数表示でも、リニアの強度を書き出す (以前は log10 の値を強度として書いていた)
             {
                 if (!LinearProfiles.TryCreate(dataSet.DataTableProfile.Items, [dp], HorizontalAxisProperty, out var linear, out var reason))
                 {
@@ -4965,7 +4966,7 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                 if (dp.Profile.Pt.Count < 2) return;
             }
             // 261201Cl 追加: 測った誤差が無く、強度が負 (背景を引いた後など) の行は、誤差を √I で補えない。書き出す前に知らせる (以前は誤差の欄に NaN を書いていた)
-            bool measured(int i) => dp.Profile.Err != null && dp.Profile.Err.Count == dp.Profile.Pt.Count && double.IsFinite(dp.Profile.Err[i].Y);
+            bool measured(int i) => dp.Profile.Err != null && dp.Profile.Err.Count == dp.Profile.Pt.Count && double.IsFinite(dp.Profile.Err[i].Y) && dp.Profile.Err[i].Y >= 0;
             var negative = Enumerable.Range(0, dp.Profile.Pt.Count).Where(i => !measured(i) && !(dp.Profile.Pt[i].Y >= 0)).ToArray();
             if (negative.Length > 0)
             {
@@ -5036,7 +5037,8 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
             for (int i = 0; i < ptCount; i++)
             {
                 //var err = validErr ? dp.Profile.Err[i].Y : Math.Sqrt(dp.Profile.Pt[i].Y); // 261124Cl 変更前
-                var err = hasErr && double.IsFinite(dp.Profile.Err[i].Y) ? dp.Profile.Err[i].Y : Math.Sqrt(dp.Profile.Pt[i].Y); // 261124Cl 変更
+                //var err = hasErr && double.IsFinite(dp.Profile.Err[i].Y) ? dp.Profile.Err[i].Y : Math.Sqrt(dp.Profile.Pt[i].Y); // 261124Cl 変更 // 261201Cl 変更前
+                var err = hasErr && measured(i) ? dp.Profile.Err[i].Y : Math.Sqrt(dp.Profile.Pt[i].Y); // 261201Cl 変更: 負の誤差は、測った値とみなさない
                 writer.WriteLine($" {field(dp.Profile.Pt[i].X * div)} {field(dp.Profile.Pt[i].Y)} {field(err)}");
             }
             writer.Close();
@@ -5138,6 +5140,9 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
             numeriBoxIncreasingPixels.Value = float.MaxValue; //260712Cl バグ修正: 旧 =自分自身(no-op)。(float)キャスト(下)でInfinityになるのを防ぐ意図のクランプ
         radioButtonMultiProfileMode_CheckChanged(new object(), new EventArgs());
     }
+
+    /// <summary>261201Cl 追加: 状態欄に知らせを出す (子の画面から)</summary>
+    internal void ShowStatus(string text) => toolStripStatusLabel1.Text = text;
 
     /// <summary>261201Cl 追加: 縦軸を対数で表示しているかどうか</summary>
     public bool IsLogIntensity => radioButtonLogarithm.Checked;

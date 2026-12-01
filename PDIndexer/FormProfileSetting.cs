@@ -144,18 +144,14 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
         formMain.ShowBackgroundProfile = (checkBoxShowBackgroundProfile.Checked && checkBoxBackgroundSubtraction.Checked);
         formMain.BackGroundPointSelectMode = radioButtonBagkgroundBSpline.Checked;
 
-        // 261201Cl 追加: 一覧に無い参照 (pdi2 に保存されていた曲線) は、保存したときの横軸・縦軸の値がそのまま入っている。使う前に確かめる
-        if (!skipEvent && checkBoxBackgroundSubtraction.Checked && radioButtonBackgroundReferrence.Checked && formMain.CurrentProfile is { SubtractBackground: false, BackgroundReferrenceProfile: not null } current
-            && !dataSetProfile.DataTableProfile.Items.Any(d => ReferenceEquals(d.Profile, current.BackgroundReferrenceProfile))
-            && MessageBox.Show(this, Crystallography.Localization.Loc(
-                en: "The reference background of this profile is the curve stored in the file, in the horizontal and intensity axes that were used when it was saved.\nIt is correct only if the same axes are used now. Use it?\n(To use another profile as the reference, choose No and select it in the list.)",
-                ja: "このプロファイルの参照背景は、ファイルに保存されていた曲線で、保存したときの横軸・縦軸の値です。\nいまの横軸・縦軸が同じときだけ、正しく引けます。使いますか？\n(別のプロファイルを参照にするには、[いいえ] を選んでから、一覧で選び直してください。)"),
-                Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+        // 261201Cl 追加: 一覧に無い参照 (pdi2 に保存されていた曲線) は、どの横軸・縦軸の値か分からないので使わない
+        if (!skipEvent && checkBoxBackgroundSubtraction.Checked && radioButtonBackgroundReferrence.Checked && formMain.CurrentProfile is { BackgroundReferrenceProfile: not null } current
+            && !dataSetProfile.DataTableProfile.Items.Any(d => ReferenceEquals(d.Profile, current.BackgroundReferrenceProfile)) && comboBoxBackgroundReferrence.SelectedIndex < 0)
         {
-            skipEvent = true;
-            checkBoxBackgroundSubtraction.Checked = flowLayoutPanelBackgroundSubtraction.Visible = false;
-            formMain.ShowBackgroundProfile = false;
-            skipEvent = false;
+            formMain.ShowStatus(Crystallography.Localization.Loc(
+                en: "The reference background stored in the file is not used, because its axes are not known. Please select the reference profile in the list.",
+                ja: "ファイルに保存されていた参照背景は、どの軸の値か分からないので使いません。一覧で参照先を選んでください。"));
+            current.SubtractBackground = false;
             return;
         }
 
@@ -297,15 +293,17 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
     {
 
         //background関連
-        dp.SubtractBackground = checkBoxBackgroundSubtraction.Checked;
         dp.BgMode = radioButtonBagkgroundBSpline.Checked ? BackgroundMode.BSplineCurve : BackgroundMode.ReferrenceProfile;
         //if (comboBoxBackgroundReferrence.SelectedIndex >= 0 && comboBoxBackgroundReferrence.SelectedIndex != bindingSourceProfile.Position) // 261201Cl 変更前: どの設定を変えても、そのとき一覧に出ている参照先に書き換わった (pdi2 に保存された参照も失われた)
         //    dp.BackgroundReferrenceProfile = ((DiffractionProfile2)dataSetProfile.DataTableProfile.Rows[comboBoxBackgroundReferrence.SelectedIndex][1]).Profile;
         //else
         //    dp.BackgroundReferrenceProfile = null;
         // 261201Cl 変更: 参照先は、利用者が一覧から選んだとき (comboBoxBackgroundReferrence_SelectionChangeCommitted) と、参照の背景を使うのにまだ無いときだけ入れる
-        if (dp.SubtractBackground && dp.BgMode == BackgroundMode.ReferrenceProfile && dp.BackgroundReferrenceProfile == null)
+        if (checkBoxBackgroundSubtraction.Checked && dp.BgMode == BackgroundMode.ReferrenceProfile && dp.BackgroundReferrenceProfile == null)
             setBackgroundReferrence(dp);
+        dp.SubtractBackground = checkBoxBackgroundSubtraction.Checked
+            && (dp.BgMode != BackgroundMode.ReferrenceProfile || dp.BackgroundReferrenceProfile == null
+                || dataSetProfile.DataTableProfile.Items.Any(d => ReferenceEquals(d.Profile, dp.BackgroundReferrenceProfile))); // 261201Cl 条件を追加: 一覧に無い参照は引かない
         dp.BackgroundReferrenceScale = numericBoxBackgroundReferrenceScale.Value;
 
     }
@@ -849,7 +847,7 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
                 else if (isMultiplication)
                 {
                     p.Pt[j] = new PointD(p.Pt[j].X, p.Pt[j].Y * targetValue);
-                    p.Err[j] = new PointD(p.Err[j].X, p.Err[j].Y * targetValue);
+                    p.Err[j] = new PointD(p.Err[j].X, p.Err[j].Y * Math.Abs(targetValue)); // 261201Cl 絶対値に変更: 負の数を掛けると誤差が負になった
                 }
         }
         else

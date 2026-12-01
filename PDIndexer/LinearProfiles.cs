@@ -8,7 +8,7 @@ namespace PDIndexer;
 internal static class LinearProfiles
 {
     /// <summary>inputs を、いまの横軸・CPS の設定のまま、リニア強度に変換した複製を作る。背景に他のプロファイルを参照しているものは、参照先から順に変換する。
-    /// 参照が循環している・対数表示なのに参照先が一覧に無い (pdi2 に保存された参照など) ときは、作らずに理由を返す</summary>
+    /// 参照が循環している・参照先が一覧に無い (pdi2 に保存された曲線や、削除したプロファイル。どの軸の値か分からない)・変換できないときは、作らずに理由を返す</summary>
     internal static bool TryCreate(IReadOnlyList<DiffractionProfile2> all, IReadOnlyList<DiffractionProfile2> inputs, HorizontalAxisProperty axis,
         out Dictionary<DiffractionProfile2, DiffractionProfile2> result, out string reason)
     {
@@ -31,20 +31,22 @@ internal static class LinearProfiles
             copy.IsLogIntensity = false;
             if (UsesReference(d))
             {
-                if (owners.TryGetValue(d.BackgroundReferrenceProfile, out var owner))
-                {
-                    if (visit(owner) is not { } reference) return null;
-                    copy.BackgroundReferrenceProfile = reference.Profile;
-                }
-                else if (d.IsLogIntensity) // 一覧に無い参照は、保存したときの曲線がそのまま入っている。対数とリニアのどちらかは分からない
+                if (!owners.TryGetValue(d.BackgroundReferrenceProfile, out var owner))
                 {
                     error = Localization.Loc(
-                        en: $"The background reference of {d.Name} is not in the profile list. Please run this with the linear intensity axis.",
-                        ja: $"{d.Name} の背景の参照先がプロファイルの一覧にありません。縦軸をリニアにして実行してください。");
+                        en: $"The background reference of {d.Name} is not in the profile list. Please select the reference again, or turn off the background subtraction.",
+                        ja: $"{d.Name} の背景の参照先がプロファイルの一覧にありません。参照先を選び直すか、背景の差し引きをオフにしてください。");
                     return null;
                 }
+                if (visit(owner) is not { } reference) return null;
+                copy.BackgroundReferrenceProfile = reference.Profile;
             }
-            copy.SetConvertedProfile(axis);
+            try { copy.SetConvertedProfile(axis); }
+            catch (System.Exception ex)
+            {
+                error = Localization.Loc(en: $"{d.Name} could not be converted: {ex.Message}", ja: $"{d.Name} を変換できません: {ex.Message}");
+                return null;
+            }
             path.RemoveAt(path.Count - 1);
             return done[d] = copy;
         }

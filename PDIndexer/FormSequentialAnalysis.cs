@@ -334,6 +334,8 @@ public partial class FormSequentialAnalysis : FormBase //260604Cl Form→FormBas
     private bool running; // 261201Cl 追加
     /// <summary>261201Cl 追加: 直前の解析が最後まで終わったか (マクロが、実行できなかったことを知るため)</summary>
     internal bool Completed;
+    /// <summary>261201Cl 追加: 解析の途中か (途中では、監視フォルダーの読み込みを待たせる)</summary>
+    internal bool Running => running;
 
     private void buttonExecute_Click(object sender, EventArgs e)
     {
@@ -351,6 +353,12 @@ public partial class FormSequentialAnalysis : FormBase //260604Cl Form→FormBas
             MessageBox.Show(Crystallography.Localization.Loc(
                 en: "On the logarithmic intensity axis, peaks are fitted to the logarithm of the intensity, so the widths and the intensities are not correct. Please switch to the linear axis and run again.",
                 ja: "縦軸が対数のときは、強度の対数にピークを当てはめているので、半値幅と強度が正しく求まりません。縦軸をリニアにして実行してください。"));
+            return;
+        }
+
+        if (!formMain.formFitting.IsTargetChecked) // 261201Cl 追加: チェックされていない結晶は当てはめないので、前の観測値が並んでしまう
+        {
+            MessageBox.Show(Crystallography.Localization.Loc(en: "The selected crystal is not checked in the crystal list.", ja: "選択中の結晶が、結晶リストでチェックされていません。"));
             return;
         }
 
@@ -375,6 +383,8 @@ public partial class FormSequentialAnalysis : FormBase //260604Cl Form→FormBas
             targetList.AddRange(Enumerable.Range(0, numericBoxStartNumber.ValueInteger));
         if (stressMode)
             targetList.Remove(0);
+        targetList.RemoveAll(i => i < 0 || i >= total); // 261201Cl 追加: 開始番号がプロファイルの数を超えるとき
+        if (targetList.Count == 0) return; // 261201Cl 追加
 
         // 261201Cl 変更: 応力解析の角度は、画面の状態を変える前に全部読む (以前は途中で読めないと、主画面が使えないまま黙って終わった)
         var names = targetList.ToDictionary(i => i, i => ((DiffractionProfile2)formMain.dataSet.DataTableProfile.Rows[i][1]).Name);
@@ -382,9 +392,9 @@ public partial class FormSequentialAnalysis : FormBase //260604Cl Form→FormBas
         if (stressMode)
             foreach (var i in targetList)
             {
-                var k = names[i].LastIndexOf('-');
-                if (k > 0 && names[i][k - 1] == '-') k--; // 負の角度 ("sample--30.5")
-                names[i] = names[i][(k + 1)..];
+                // 最後の '-' の後の数値 (負の角度 "sample--30.5"、指数 "sample-1e-3" も)
+                var match = System.Text.RegularExpressions.Regex.Match(names[i], @"-\s*([+-]?\d+(?:[.,]\d+)?(?:[eE][+-]?\d+)?)\s*$");
+                names[i] = match.Success ? match.Groups[1].Value : names[i][(names[i].LastIndexOf('-') + 1)..];
                 // 261124Cl 不変カルチャ ("30.5") と現在のカルチャ ("30,5") の両方で試す
                 if (!double.TryParse(names[i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var angle) && !double.TryParse(names[i], out angle))
                 {
@@ -422,13 +432,14 @@ public partial class FormSequentialAnalysis : FormBase //260604Cl Form→FormBas
             var sources = eos();
             pressureCount = sources.Length;
             textBoxPressure.Text = (stressMode ? "Degree" : "Profile Name") + string.Concat(sources.Select(q => "\t" + q.Researcher)) + "\r\n";
-            formMain.toolStripButtonEquationOfState.Checked = true;
         }
 
         // 261201Cl 変更: 終わったとき・例外で中断したときに、必ず元に戻すもの
         var initV = crystal.Volume;//初期ボリューム
         var initCell = CellState.Of(crystal);
         var initPlanes = crystal.Plane.Select(p => (Plane: p, p.XCalc, p.d)).ToArray();
+        var initSettings = crystal.Plane.GroupBy(p => IndexKey(p.strHKL)).Where(g => g.Count() == 1).ToDictionary(g => g.Key, g => (g.First().IsFittingChecked, g.First().SerchOption, g.First().SerchRange, g.First().FWHM)); // チェックしていない面の条件も戻す
+        var (initEnabled, initSkipDrawing, initSkipFitting) = (formMain.Enabled, formMain.SkipDrawing, formMain.formFitting.SkipFitting);
         var initialPosition = formMain.bindingSourceProfile.Position;
         var checkStates = Enumerable.Range(0, total).Select(formMain.dataSet.DataTableProfile.GetItemChecked).ToArray();
         var completed = false;
@@ -461,10 +472,11 @@ public partial class FormSequentialAnalysis : FormBase //260604Cl Form→FormBas
         }
 
         running = true;
-        formMain.dataSet.DataTableProfile.AllUnchecked = true; //現在のプロファイルのチェックを全て外す
-        formMain.Enabled = false;
         try
         {
+            if (eos != null) formMain.toolStripButtonEquationOfState.Checked = true;
+            formMain.dataSet.DataTableProfile.AllUnchecked = true; //現在のプロファイルのチェックを全て外す
+            formMain.Enabled = false;
             //ここから、メインのループ
             foreach (var i in targetList)
             {
@@ -545,7 +557,7 @@ public partial class FormSequentialAnalysis : FormBase //260604Cl Form→FormBas
                         foreach (var (_, pressure) in eos()) //260712Cl Select→タプル分解
                             sbPressure.Append($"\t{pressure:f8}");
                     else
-                        sbPressure.Append($"\t{crystal.EOSCondition.GetPressure(crystal.Volume * 1000):f8}");
+                        sbPressure.Append($"\t{(crystal.EOSCondition.Z == 0 ? double.NaN : crystal.EOSCondition.GetPressure(crystal.Volume * 1000)):f8}"); // 状態方程式が設定されていない (Z = 0) ときは NaN (共有の計算は 0 を返す)
                 }
                 else
                 {
@@ -564,24 +576,33 @@ public partial class FormSequentialAnalysis : FormBase //260604Cl Form→FormBas
         }
         finally
         {
-            for (int i = 0; i < total && i < formMain.dataSet.DataTableProfile.Rows.Count; i++)
-                formMain.dataSet.DataTableProfile.SetItemChecked(i, checkStates[i]);
-            formMain.Enabled = true;
-            formMain.SkipDrawing = false;
-
-            formMain.formFitting.SkipFitting = true;
-            if (flex)
-                foreach (var (p, x, d) in initPlanes)
-                    (p.XCalc, p.d) = (x, d);
-            else
-                restore(initCell);
-            formMain.bindingSourceProfile.Position = initialPosition;
-            formMain.formFitting.SkipFitting = false;
-            running = false;
+            try
+            {
+                for (int i = 0; i < total && i < formMain.dataSet.DataTableProfile.Rows.Count; i++)
+                    formMain.dataSet.DataTableProfile.SetItemChecked(i, checkStates[i]);
+                formMain.formFitting.SkipFitting = true;
+                if (flex)
+                    foreach (var (p, x, d) in initPlanes)
+                        (p.XCalc, p.d) = (x, d);
+                else
+                {
+                    restore(initCell);
+                    foreach (var p in crystal.Plane)
+                        if (initSettings.TryGetValue(IndexKey(p.strHKL), out var q))
+                            (p.IsFittingChecked, p.SerchOption, p.SerchRange, p.FWHM) = q;
+                    formMain.formFitting.SyncPlaneTable();
+                }
+                formMain.bindingSourceProfile.Position = initialPosition;
+            }
+            finally // 戻す途中で例外になっても、画面は使えるようにする
+            {
+                (formMain.Enabled, formMain.SkipDrawing, formMain.formFitting.SkipFitting) = (initEnabled, initSkipDrawing, initSkipFitting);
+                running = false;
+                if (!completed)
+                    toolStripStatusLabel1.Text = "Aborted";
+            }
             formMain.formFitting.ChangeCrystalFromMainForm(); // 元の測定と格子で、当てはめ直す
             formMain.Draw();
-            if (!completed)
-                toolStripStatusLabel1.Text = "Aborted";
         }
 
         Clipboard.SetDataObject(
@@ -694,7 +715,7 @@ public partial class FormSequentialAnalysis : FormBase //260604Cl Form→FormBas
         //for (int i = 0; i < results.Count; i++)//マルカールの方法でPseudoVoigtをとく。高速になるはず
         {
             List<PointD> d = results[i];
-            if (d.Select(q => q.X).Distinct().Count() < 4) // 261201Cl 追加: 未知数 3 つに対して角度が足りない列は、求めない (以前は例外か、意味のない値)
+            if (d.Select(q => Math.Round(Math.IEEERemainder(q.X, Math.PI), 6)).Select(x => Math.Abs(Math.Abs(x) - Math.PI / 2) < 1E-5 ? Math.PI / 2 : x).Distinct().Count() < 4) // 261201Cl 追加: 未知数 3 つに対して角度が足りない列は、求めない (以前は例外か、意味のない値)。180° 違いは同じ方向
             {
                 text[i] = $"{indexStr[i]}\td0:\t{double.NaN}\tΨmax:\t{double.NaN}\t t/6Ghkl:\t{double.NaN}\r\n";
                 return;
