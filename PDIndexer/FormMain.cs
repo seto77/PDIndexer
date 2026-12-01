@@ -83,6 +83,9 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public FileProperty[] FileProperties { get; set; } = new FileProperty[Enum.GetValues<FileType>().Length];
 
+    /// <summary>261201Cl 追加: nxs の検出器ごとの係数・有効/無効・低エネルギー側の閾値・較正履歴</summary>
+    public EdxSettings EdxSettings { get; set; } = new();
+
     public bool BackGroundPointSelectMode { get; set; } = false;
     public int[] SelectedMaskingBoundaryIndex { set; get; } = [-1, -1];
 
@@ -1260,6 +1263,9 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
 
         #region ファイルタイプごとのパラメータ
         Reg.RW(key, mode, () => FileProperties);
+        Reg.RW(key, mode, () => EdxSettings); // 261201Cl 追加
+        EdxSettings ??= new(); // 261201Cl 追加
+        EdxSettings.Detectors = [.. (EdxSettings.Detectors ?? []).Where(d => d != null).DistinctBy(d => d.Channel)]; // 261201Cl 追加
 
         if (FileProperties == null)
         {
@@ -1299,7 +1305,8 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                 {
                     Valid = true,
                     HorizontalAxisProperty = new HorizontalAxisProperty(WaveSource.Xray, 4.95 / 180 * Math.PI, EnergyUnitEnum.KeV),
-                    EGC = [[0, 0, 66.6, 0.0]]
+                    //EGC = [[0, 0, 66.6, 0.0]] // 261201Cl 変更前: 4 要素なので EDXControl が受け取らず、係数の欄の初期値 (0, 1, 0) が使われていた
+                    EGC = [[0, 66.6, 0]] // 261201Cl 変更 (eV/channel)
                 };
 
             //CHI
@@ -3297,23 +3304,37 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
             else
             #region RAS, CSV, NXSのいずれか
             {
-                var detectorNum = 1;
+                //var detectorNum = 1; // 261201Cl 変更前: ファイルを 2 回開き、閉じていなかった
 
-                if (ext == "nxs")//NXSファイルの場合は事前にチャンネル数を確認
+                //if (ext == "nxs")//NXSファイルの場合は事前にチャンネル数を確認
+                //{
+                //    var nxs = new HDF(fileName);
+
+                //    detectorNum = nxs.Datasets.Count(e => e.Path.Contains("/histogram")); //260712Cl Where().Count() → Count(述語)
+                //    //   nxs.Move("/entry/instrument/xspress3");
+                //    //  detectorNum = nxs.GetGroups().Length;
+                //}
+
+                //formDataConverter.EDXDetectorNumber = detectorNum;
+                // 261201Cl 変更: 1 回だけ開き、検出器を番号 (channelNN) で区別する
+                using var nxs = ext == "nxs" ? new HDF(fileName) : null;
+                var histograms = nxs == null ? [] : EdxReader.FindHistograms(nxs);
+                if (nxs != null && histograms.Length == 0)
                 {
-                    var nxs = new HDF(fileName);
-
-                    detectorNum = nxs.Datasets.Count(e => e.Path.Contains("/histogram")); //260712Cl Where().Count() → Count(述語)
-                    //   nxs.Move("/entry/instrument/xspress3");
-                    //  detectorNum = nxs.GetGroups().Length;
+                    toolStripStatusLabel1.Text = $"No histogram was found in {Path.GetFileName(fileName)}.";
+                    return;
                 }
-
-                formDataConverter.EDXDetectorNumber = detectorNum;
+                int[] channels = [.. histograms.Select(h => h.Channel)];
+                formDataConverter.EDXDetectorNumber = Math.Max(1, histograms.Length);
                 formDataConverter.SetProperty(FileProperties[fileTypeNum]);
+                if (nxs != null)
+                    formDataConverter.SetEdxSettings(EdxSettings, channels, FileProperties[fileTypeNum].EGC); // 261201Cl 追加
 
                 if (!showFormDataConverter || formDataConverter.ShowDialog() == DialogResult.OK)
                 {
                     FileProperties[fileTypeNum] = formDataConverter.GetProperty();
+                    if (nxs != null)
+                        formDataConverter.GetEdxSettings(EdxSettings, channels); // 261201Cl 追加
 
                     if (ext == "ras")
                         dp.AddRange(XYFile.ReadRasFile(fileName));
@@ -3321,39 +3342,58 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                         dp.AddRange(XYFile.ReadCSVFile(fileName));
                     else if (ext == "nxs")
                     {
-                        var nxs = new HDF(fileName);
-                        int n = 0;
-                        foreach (var dataset in nxs.Datasets.Where(e => e.Path.Contains("/histogram")))
+                        // 261201Cl 変更: 係数は表示単位によらず eV 基準とし、最後に選んだ単位へ換算する (作者の決定。以前は keV を選ぶと eV の値を keV として登録していた)。
+                        //   フレームの和は long。名前は検出器の番号で区別する (以前は 2 台とも "… - System.Int32[,]" で、個別の CSV が上書きされた)
+                        var unit = formDataConverter.AxisMode == HorizontalAxis.EnergyXray ? formDataConverter.EnergyUnit : EnergyUnitEnum.eV;
+                        for (int n = 0; n < histograms.Length; n++)
                         {
-                            if (formDataConverter.EDXDetectorValid[n])
+                            if (!formDataConverter.EDXDetectorValid[n]) continue;
+                            var pts = EdxReader.MakePoints(EdxReader.SumFrames(histograms[n].Dataset.Read<int[,]>()), formDataConverter.EGC[n],
+                                formDataConverter.LowEnergyCutoff, formDataConverter.LowEnergyCutoffValue, unit);
+                            if (pts.Count == 0) continue;
+                            dp.Add(new DiffractionProfile2
                             {
-                                double a0 = formDataConverter.EGC[n][0], a1 = formDataConverter.EGC[n][1], a2 = formDataConverter.EGC[n][2];
-                                var data = dataset.Read<int[,]>();
-
-                                if (data.Length > 0)
-                                {
-                                    var diffProf = new DiffractionProfile2 { Name = $"{Path.GetFileNameWithoutExtension(fileName)} - {data}" };
-
-                                    var sumData = new int[data.GetLength(1)];
-                                    for(int j=0; j<data.GetLength(0); j++)
-                                        for (int i = 0; i < data.GetLength(1); i++)
-                                            sumData[i] += data[j,i];
-
-                                    var pts = sumData.Select((y, x) => new PointD(a0 + a1 * x + a2 * x * x, y)).Where(p => p.X > 0).ToList();
-
-                                    //if (formDataConverter.LowEnergyCutoff) // 261124Cl 変更前: 閾値「未満」を残していた (他の形式と逆)。全点が落ちると RemoveAt(-1) で例外
-                                    //    pts = pts.Where(p => p.X < formDataConverter.LowEnergyCutoffValue).ToList();
-                                    //pts.RemoveAt(pts.Count - 1);
-                                    if (formDataConverter.LowEnergyCutoff) // 261124Cl 変更: 他の形式と同じく、閾値 (eV) より上を残す
-                                        pts = pts.Where(p => p.X > formDataConverter.LowEnergyCutoffValue).ToList();
-
-                                    if (pts.Count > 0) pts.RemoveAt(pts.Count - 1); // 261124Cl 変更: 末尾の 1 チャンネルを捨てるのは従来どおり (点が無いときは何もしない)
-                                    diffProf.SourceProfile.Pt = pts;
-                                    dp.Add(diffProf);
-                                }
-                            }
-                            n++;
+                                Name = $"{Path.GetFileNameWithoutExtension(fileName)} - ch{histograms[n].Channel:00}",
+                                SourceProfile = new Profile { Pt = pts },
+                            });
                         }
+                        if (dp.Count == 0)
+                            toolStripStatusLabel1.Text = $"No data point remained in {Path.GetFileName(fileName)}.";
+                        #region 261201Cl 変更前
+                        //var nxs = new HDF(fileName);
+                        //int n = 0;
+                        //foreach (var dataset in nxs.Datasets.Where(e => e.Path.Contains("/histogram")))
+                        //{
+                        //    if (formDataConverter.EDXDetectorValid[n])
+                        //    {
+                        //        double a0 = formDataConverter.EGC[n][0], a1 = formDataConverter.EGC[n][1], a2 = formDataConverter.EGC[n][2];
+                        //        var data = dataset.Read<int[,]>();
+
+                        //        if (data.Length > 0)
+                        //        {
+                        //            var diffProf = new DiffractionProfile2 { Name = $"{Path.GetFileNameWithoutExtension(fileName)} - {data}" };
+
+                        //            var sumData = new int[data.GetLength(1)];
+                        //            for(int j=0; j<data.GetLength(0); j++)
+                        //                for (int i = 0; i < data.GetLength(1); i++)
+                        //                    sumData[i] += data[j,i];
+
+                        //            var pts = sumData.Select((y, x) => new PointD(a0 + a1 * x + a2 * x * x, y)).Where(p => p.X > 0).ToList();
+
+                        //            //if (formDataConverter.LowEnergyCutoff) // 261124Cl 変更前: 閾値「未満」を残していた (他の形式と逆)。全点が落ちると RemoveAt(-1) で例外
+                        //            //    pts = pts.Where(p => p.X < formDataConverter.LowEnergyCutoffValue).ToList();
+                        //            //pts.RemoveAt(pts.Count - 1);
+                        //            if (formDataConverter.LowEnergyCutoff) // 261124Cl 変更: 他の形式と同じく、閾値 (eV) より上を残す
+                        //                pts = pts.Where(p => p.X > formDataConverter.LowEnergyCutoffValue).ToList();
+
+                        //            if (pts.Count > 0) pts.RemoveAt(pts.Count - 1); // 261124Cl 変更: 末尾の 1 チャンネルを捨てるのは従来どおり (点が無いときは何もしない)
+                        //            diffProf.SourceProfile.Pt = pts;
+                        //            dp.Add(diffProf);
+                        //        }
+                        //    }
+                        //    n++;
+                        //}
+                        #endregion
                     }
 
                     if (dp.Count > 0)
@@ -3413,7 +3453,8 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                     strList.Add(reader.ReadLine());
 
 
-            if (strList.Count <= 3)
+            //if (strList.Count <= 3) // 261201Cl 変更前: バイナリの xbm は改行が少ないと、ここで終わっていた
+            if (strList.Count <= 3 && ext != "xbm") // 261201Cl 変更
                 return;
 
             DiffractionProfile2 diffProf = new DiffractionProfile2();
@@ -3496,7 +3537,9 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                 diffProf.Comment += $"\r\nReceiving slit conditions (mm) V: {getDouble(0x06B6)}, H: {getDouble(0x06BE)}, Collimator:NA";
                 diffProf.Comment += $"\r\nHeating conditions  V(V): {getDouble(0x05BA)}, C(A): {getDouble(0x06E6)}, P(W): {getDouble(0x066E)}, R(OHM): {getDouble(0x0676)}";
 
-                formDataConverter.TakeoffAngleText = getDouble(0x05B2).ToString();
+                //formDataConverter.TakeoffAngleText = getDouble(0x05B2).ToString(); // 261201Cl 変更前
+                formDataConverter.EDXDetectorNumber = 1; // 261201Cl 追加
+                formDataConverter.TakeoffAngle = getDouble(0x05B2) / 180 * Math.PI; // 261201Cl 変更: 数値で渡す
                 formDataConverter.ExposureTime = getDouble(0x05F4);
 
                 double[][] egc = [[0.0, 0.0, 0.0]];
@@ -3519,7 +3562,8 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                         double y = br.ReadUInt32();
                         //if (!formDataConverter.LowEnergyCutoff || x > formDataConverter.LowEnergyCutoffValue / 1000) // 261124Cl 変更前: x (eV) を閾値 (eV) の 1/1000 と比べていた (既定 10000 eV でも 10 eV で切っていた)
                         if (!formDataConverter.LowEnergyCutoff || x > formDataConverter.LowEnergyCutoffValue) // 261124Cl 変更: eV どうしで比べる
-                            diffProf.SourceProfile.Pt.Add(new PointD(x, y));
+                            //diffProf.SourceProfile.Pt.Add(new PointD(x, y)); // 261201Cl 変更前: keV を選んでも eV の数値のままだった
+                            diffProf.SourceProfile.Pt.Add(new PointD(x / EdxReader.UnitDivisor(formDataConverter.EnergyUnit), y)); // 261201Cl 変更
                     }
                 }
                 else
@@ -3533,7 +3577,8 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                 formDataConverter.SetProperty(FileProperties[(int)FileType.RPT]);
 
                 //TakeoffAngle
-                formDataConverter.TakeoffAngleText = strList[^4].Split(',', true)[0];
+                //formDataConverter.TakeoffAngleText = strList[^4].Split(',', true)[0]; // 261201Cl 変更前: 現在のカルチャで読むので、小数点が ',' の環境では 4.95 が 495 になった
+                formDataConverter.TakeoffAngle = strList[^4].Split(',', true)[0].ToDouble() / 180 * Math.PI; // 261201Cl 変更
                 //formDataConverter.ExposureTime = Convert.ToDouble(strList[^5].Split(' ', true)[1]);
                 formDataConverter.ExposureTime = strList[^5].Split(' ', true)[1].ToDouble();
 
@@ -3559,7 +3604,8 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                             //if (!formDataConverter.LowEnergyCutoff || x > formDataConverter.LowEnergyCutoffValue / 1000) // 261124Cl 変更前: x (eV) を閾値 (eV) の 1/1000 と比べていた (既定 10000 eV でも 10 eV で切っていた)
                             if (!formDataConverter.LowEnergyCutoff || x > formDataConverter.LowEnergyCutoffValue) // 261124Cl 変更: eV どうしで比べる
                                 //diffProf.SourceProfile.Pt.Add(new PointD(x, Convert.ToDouble(str[j])));
-                                diffProf.SourceProfile.Pt.Add(new PointD(x, str[j].ToDouble()));
+                                //diffProf.SourceProfile.Pt.Add(new PointD(x, str[j].ToDouble())); // 261201Cl 変更前
+                                diffProf.SourceProfile.Pt.Add(new PointD(x / EdxReader.UnitDivisor(formDataConverter.EnergyUnit), str[j].ToDouble())); // 261201Cl 変更: 選んだ単位の数値にする
                         }
                     }
                 }
@@ -3587,7 +3633,8 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                     if (strList[i].StartsWith("EGC2"))
                         egc[0][2] = strList[i].Split(',', true)[1].ToDouble();
                     if (strList[i].StartsWith("2Theta"))
-                        formDataConverter.TakeoffAngleText = strList[i].Split(',', true)[1];
+                        //formDataConverter.TakeoffAngleText = strList[i].Split(',', true)[1]; // 261201Cl 変更前
+                        formDataConverter.TakeoffAngle = strList[i].Split(',', true)[1].ToDouble() / 180 * Math.PI; // 261201Cl 変更
                     if (strList[i].StartsWith("Live time"))
                         formDataConverter.ExposureTime = strList[i].Split(',', true)[1].ToDouble();
                 }
@@ -3611,7 +3658,8 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                                 var y = strList[j].Split(',', true)[2].ToDouble();
                                 //if (!formDataConverter.LowEnergyCutoff || x > formDataConverter.LowEnergyCutoffValue / 1000) // 261124Cl 変更前: x (eV) を閾値 (eV) の 1/1000 と比べていた (既定 10000 eV でも 10 eV で切っていた)
                                 if (!formDataConverter.LowEnergyCutoff || x > formDataConverter.LowEnergyCutoffValue) // 261124Cl 変更: eV どうしで比べる
-                                    diffProf.SourceProfile.Pt.Add(new PointD(x, y));
+                                    //diffProf.SourceProfile.Pt.Add(new PointD(x, y)); // 261201Cl 変更前
+                                    diffProf.SourceProfile.Pt.Add(new PointD(x / EdxReader.UnitDivisor(formDataConverter.EnergyUnit), y)); // 261201Cl 変更: 選んだ単位の数値にする
                             }
                             break;
                         }
@@ -4583,12 +4631,17 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                 }
             else//個別のファイルに分ける場合
             {
+                var usedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase); // 261201Cl 追加: 同じ名前 (置き換えた後に同じになるものを含む) のプロファイルどうしで上書きしない
                 var invalidChars = Path.GetInvalidFileNameChars(); // 261125Cl 追加: ファイル名に使えない文字 (1 文字ごとに配列を作らないよう、ループの外で 1 回だけ取る)
                 dp.ForEach(d =>
                 {
                     //var filename = $"{dlg.FileName[0..^4]} + {d.Name}{(s == "," ? ".csv" : ".tsv")}"; // 261125Cl 変更前: 名前に改行やファイル名に使えない文字があると StreamWriter が例外
                     var safeName = string.Concat(d.Name.ReplaceLineEndings(" ").Select(c => Array.IndexOf(invalidChars, c) >= 0 ? '_' : c)); // 261125Cl 追加
-                    var filename = $"{dlg.FileName[0..^4]} + {safeName}{(s == "," ? ".csv" : ".tsv")}"; // 261125Cl 変更
+                    //var filename = $"{dlg.FileName[0..^4]} + {safeName}{(s == "," ? ".csv" : ".tsv")}"; // 261125Cl 変更 // 261201Cl 変更前
+                    var uniqueName = safeName; // 261201Cl 変更: 2 つ目からは " (2)" などを付ける
+                    for (int n = 2; !usedNames.Add(uniqueName); n++)
+                        uniqueName = $"{safeName} ({n})";
+                    var filename = $"{dlg.FileName[0..^4]} + {uniqueName}{(s == "," ? ".csv" : ".tsv")}"; // 261201Cl 変更
                     using var writer = new StreamWriter(filename);
                     writer.WriteLine($"X{s}Y");//一行目
                     for (int i = 0; i < d.Profile.Pt.Count; i++)
