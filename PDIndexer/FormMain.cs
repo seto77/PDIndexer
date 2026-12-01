@@ -990,7 +990,7 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         formTwoThetaCalibration = new FormTwoThetaCalibration { formMain = this, Visible = false, Owner = this };
 
         toolStripButtonPhaseFinder.Text = Crystallography.Localization.Loc(en: "Phase\n Finder (K)", ja: "結晶相\n検索 (K)"); // 261201Cl 追加
-        toolStripButtonPhaseFinder.ToolTipText = Crystallography.Localization.Loc(en: "Searches the database for crystals by the positions of the peaks in the profile (Ctrl+Shift+K).", ja: "プロファイルのピークの位置から、データベースの結晶を検索します (Ctrl+Shift+K)。");
+        toolStripButtonPhaseFinder.ToolTipText = Crystallography.Localization.Loc(en: "Toggle the Phase Finder window to search the\r\ndatabase for crystals by peak positions.", ja: "結晶相検索ウィンドウを開閉し、ピーク位置から\r\nデータベースの結晶を検索します。");
         formPhaseFinder = new FormPhaseFinder { formMain = this, Visible = false, Owner = this }; // 261201Cl 追加 (試作)
 
 

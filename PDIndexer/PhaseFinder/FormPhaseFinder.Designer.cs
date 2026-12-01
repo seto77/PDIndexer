@@ -247,7 +247,7 @@ namespace PDIndexer
             buttonCopy.Size = new Size(126, 25);
             buttonCopy.TabIndex = 2;
             buttonCopy.Text = "自動検出から取り込む";
-            toolTip.SetToolTip(buttonCopy, "自動検出で見つけたピークを、手動選択に取り込みます。余分なピークを外すなど、直してから検索できます。\r\n自動検出の結果は、元のまま残ります。");
+            toolTip.SetToolTip(buttonCopy, "自動検出されたピークを、手動選択に取り込みます。余分な\r\nピークを外すなど、編集してから検索できます。自動検出の\r\n結果は、元のまま残ります。");
             buttonCopy.UseVisualStyleBackColor = true;
             buttonCopy.Click += buttonCopy_Click;
             //
@@ -281,7 +281,7 @@ namespace PDIndexer
             labelReplace.Name = "labelReplace";
             labelReplace.Size = new Size(263, 15);
             labelReplace.TabIndex = 0;
-            labelReplace.Text = "いまの 3 本を、自動検出の 12 本に置き換えますか?";
+            labelReplace.Text = "現在の 3 本を、自動検出の 12 本に置き換えますか?";
             //
             // buttonReplace
             //
@@ -365,7 +365,7 @@ namespace PDIndexer
             buttonPick.Size = new Size(83, 25);
             buttonPick.TabIndex = 0;
             buttonPick.Text = "プロファイル上で選ぶ";
-            toolTip.SetToolTip(buttonPick, "プロファイルのピークを選びます。Ctrl+クリック (またはダブルクリック) で追加、クリックで選択、Ctrl+右クリックで削除。\r\n近くの頂点に吸着します (Alt を押している間は吸着しません)。Esc で終了します。");
+            toolTip.SetToolTip(buttonPick, "プロファイルのピークを選びます。Esc で終了します。\r\nCtrl+クリック（またはダブルクリック）: 追加\r\nクリック: 選択\r\nCtrl+右クリック: 削除\r\n近くの頂点に吸着します（Alt を押している間を除く）。");
             buttonPick.UseVisualStyleBackColor = true;
             buttonPick.Click += buttonPick_Click;
             //
@@ -393,7 +393,7 @@ namespace PDIndexer
             buttonClearManual.Name = "buttonClearManual";
             buttonClearManual.Size = new Size(75, 25);
             buttonClearManual.TabIndex = 2;
-            buttonClearManual.Text = "全消去";
+            buttonClearManual.Text = "全て削除";
             buttonClearManual.UseVisualStyleBackColor = true;
             buttonClearManual.Click += buttonClearManual_Click;
             //
@@ -426,7 +426,7 @@ namespace PDIndexer
             buttonElements.Size = new Size(90, 25);
             buttonElements.TabIndex = 0;
             buttonElements.Text = "元素の指定...";
-            toolTip.SetToolTip(buttonElements, "周期表で、必ず含む元素 (青) と含まない元素 (赤) を選びます。\r\n「Si と O だけ」にするには、全部を赤にしてから Si と O を黄に戻します。");
+            toolTip.SetToolTip(buttonElements, "周期表を開き、検索結果に含める元素（青）と除外する\r\n元素（赤）を選択します。Si と O のみにするには、すべて\r\n赤にしてから、Si と O を黄に戻します。");
             buttonElements.UseVisualStyleBackColor = true;
             buttonElements.Click += buttonElements_Click;
             //
@@ -529,7 +529,7 @@ namespace PDIndexer
             labelDetails.Name = "labelDetails";
             labelDetails.Size = new Size(230, 15);
             labelDetails.TabIndex = 1;
-            labelDetails.Text = "標準";
+            labelDetails.Text = "既定";
             //
             // tableLayoutPanelDetailItems
             //
@@ -563,19 +563,19 @@ namespace PDIndexer
             labelTolerance.Name = "labelTolerance";
             labelTolerance.Size = new Size(79, 15);
             labelTolerance.TabIndex = 0;
-            labelTolerance.Text = "d 値の許容誤差";
+            labelTolerance.Text = "d値の許容誤差";
             //
             // comboBoxTolerance
             //
             comboBoxTolerance.Anchor = AnchorStyles.Left;
             comboBoxTolerance.DropDownStyle = ComboBoxStyle.DropDownList;
-            comboBoxTolerance.Items.AddRange(new object[] { "0.2 %", "0.5 % (標準)", "1 %", "2 %" });
+            comboBoxTolerance.Items.AddRange(new object[] { "0.2 %", "0.5 % (既定)", "1 %", "2 %" });
             comboBoxTolerance.Location = new Point(106, 2);
             comboBoxTolerance.Margin = new Padding(3, 2, 3, 2);
             comboBoxTolerance.Name = "comboBoxTolerance";
             comboBoxTolerance.Size = new Size(121, 23);
             comboBoxTolerance.TabIndex = 1;
-            toolTip.SetToolTip(comboBoxTolerance, "観測した d 値と登録の d 値の差が、この割合より小さいときに「一致」とみなします。");
+            toolTip.SetToolTip(comboBoxTolerance, "観測された d 値とデータベースの d 値の差が、この割合\r\n以内のときに「一致」とみなします。");
             comboBoxTolerance.SelectedIndexChanged += comboBox_SelectedIndexChanged;
             //
             // labelStretch
@@ -592,13 +592,13 @@ namespace PDIndexer
             //
             comboBoxStretch.Anchor = AnchorStyles.Left;
             comboBoxStretch.DropDownStyle = ComboBoxStyle.DropDownList;
-            comboBoxStretch.Items.AddRange(new object[] { "0 % (標準)", "±2 %", "±5 %", "±10 %" });
+            comboBoxStretch.Items.AddRange(new object[] { "0 % (既定)", "±2 %", "±5 %", "±10 %" });
             comboBoxStretch.Location = new Point(106, 29);
             comboBoxStretch.Margin = new Padding(3, 2, 3, 2);
             comboBoxStretch.Name = "comboBoxStretch";
             comboBoxStretch.Size = new Size(121, 23);
             comboBoxStretch.TabIndex = 3;
-            toolTip.SetToolTip(comboBoxStretch, "高圧・高温などで格子が縮んだ (伸びた) 試料のとき、候補のすべての d 値を同じ割合で伸縮して比べます。\r\n大きくすると、偶然合う候補も増えます。");
+            toolTip.SetToolTip(comboBoxStretch, "高圧・高温などで格子が縮んだ（伸びた）試料のために、\r\n候補のすべての d 値を同じ割合で伸縮して比べます。\r\n大きくすると、偶然一致する候補も増えます。");
             comboBoxStretch.SelectedIndexChanged += comboBox_SelectedIndexChanged;
             //
             // labelSensitivity
@@ -615,13 +615,13 @@ namespace PDIndexer
             //
             comboBoxSensitivity.Anchor = AnchorStyles.Left;
             comboBoxSensitivity.DropDownStyle = ComboBoxStyle.DropDownList;
-            comboBoxSensitivity.Items.AddRange(new object[] { "低", "標準", "高" });
+            comboBoxSensitivity.Items.AddRange(new object[] { "低", "中 (既定)", "高" });
             comboBoxSensitivity.Location = new Point(106, 56);
             comboBoxSensitivity.Margin = new Padding(3, 2, 3, 2);
             comboBoxSensitivity.Name = "comboBoxSensitivity";
             comboBoxSensitivity.Size = new Size(121, 23);
             comboBoxSensitivity.TabIndex = 5;
-            toolTip.SetToolTip(comboBoxSensitivity, "高くすると、弱いピークまで検出します (本数も増えます)。");
+            toolTip.SetToolTip(comboBoxSensitivity, "高くすると、弱いピークまで検出します（本数も増えます）。");
             comboBoxSensitivity.SelectedIndexChanged += comboBox_SelectedIndexChanged;
             //
             // labelResult
@@ -688,8 +688,8 @@ namespace PDIndexer
             //
             // ColumnDeviation
             //
-            ColumnDeviation.HeaderText = "d 値のずれ";
-            ColumnDeviation.ToolTipText = "一致したピークの、d 値の差 (割合) の二乗平均平方根";
+            ColumnDeviation.HeaderText = "d値のずれ";
+            ColumnDeviation.ToolTipText = "一致したピークの、d 値の差（割合）の二乗平均平方根";
             ColumnDeviation.MinimumWidth = 48;
             ColumnDeviation.Name = "ColumnDeviation";
             ColumnDeviation.ReadOnly = true;
@@ -747,7 +747,7 @@ namespace PDIndexer
             labelRetry.Name = "labelRetry";
             labelRetry.Size = new Size(326, 15);
             labelRetry.TabIndex = 1;
-            labelRetry.Text = "すべての d 値を同じ割合で伸縮します。偶然合う候補も増えます。";
+            labelRetry.Text = "すべての d 値を同じ割合で伸縮します。偶然一致する候補も増えます。";
             //
             // tableLayoutPanelAdd
             //
@@ -788,7 +788,7 @@ namespace PDIndexer
             buttonAdd.Size = new Size(122, 25);
             buttonAdd.TabIndex = 1;
             buttonAdd.Text = "結晶リストに追加(&A)";
-            toolTip.SetToolTip(buttonAdd, "選択中の候補を、メイン画面の結晶リストに加えます。押すまで、リストは変わりません。");
+            toolTip.SetToolTip(buttonAdd, "選択中の候補を、結晶リストに追加します。\r\n押すまで、結晶リストは変わりません。");
             buttonAdd.UseVisualStyleBackColor = true;
             buttonAdd.Click += buttonAdd_Click;
             //
@@ -806,7 +806,7 @@ namespace PDIndexer
             labelGuide.Padding = new Padding(2);
             labelGuide.Size = new Size(326, 36);
             labelGuide.TabIndex = 11;
-            labelGuide.Text = "[検索] を押すと、ピークを検出し、その位置から候補を検索します。";
+            labelGuide.Text = "「検索」を押すと、ピークを検出し、その位置から候補を検索します。";
             labelGuide.TextAlign = ContentAlignment.MiddleLeft;
             //
             // toolTip

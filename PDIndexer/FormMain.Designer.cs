@@ -1375,7 +1375,7 @@ namespace PDIndexer
             toolStripButtonPhaseFinder.Name = "toolStripButtonPhaseFinder";
             toolStripButtonPhaseFinder.Size = new Size(80, 38);
             toolStripButtonPhaseFinder.Text = "結晶相\n検索 (K)";
-            toolStripButtonPhaseFinder.ToolTipText = "プロファイルのピークの位置から、データベースの結晶を検索します (Ctrl+Shift+K)。";
+            toolStripButtonPhaseFinder.ToolTipText = "結晶相検索ウィンドウを開閉し、ピーク位置から\r\nデータベースの結晶を検索します。";
             toolStripButtonPhaseFinder.CheckedChanged += toolStripButtonPhaseFinder_CheckedChanged;
             //
             // toolStripSeparatorPhaseFinder
