@@ -1,12 +1,14 @@
 # Traffic Data: PDIndexer
 
-Last updated: 2026-11-29
+Last updated: 2026-12-01
 
 ## Views
 
 ### Daily (最大14日保持)
 | Date | Total Views | Unique Visitors |
 | ---- | ---- | ---- |
+| 2026-11-30 | 6 | 3 |
+| 2026-11-29 | 1 | 1 |
 | 2026-11-28 | 12 | 4 |
 | 2026-11-27 | 11 | 5 |
 | 2026-11-26 | 8 | 6 |
@@ -18,13 +20,12 @@ Last updated: 2026-11-29
 | 2026-11-20 | 16 | 11 |
 | 2026-11-19 | 13 | 8 |
 | 2026-11-18 | 19 | 10 |
-| 2026-11-17 | 7 | 5 |
-| 2026-11-16 | 13 | 11 |
 
 ### Weekly (最大14週保持)
 | Period | Total Views | Unique Visitors |
 | ---- | ---- | ---- |
-| 2026-W48 | 78 | 34 |
+| 2026-W49 | 6 | 3 |
+| 2026-W48 | 79 | 35 |
 | 2026-W47 | 84 | 53 |
 | 2026-W46 | 45 | 26 |
 | 2026-W45 | 56 | 33 |
@@ -37,12 +38,11 @@ Last updated: 2026-11-29
 | 2026-W38 | 43 | 27 |
 | 2026-W37 | 64 | 23 |
 | 2026-W36 | 41 | 25 |
-| 2026-W35 | 45 | 30 |
 
 ### Monthly (最大12か月保持)
 | Period | Total Views | Unique Visitors |
 | ---- | ---- | ---- |
-| 2026-11 | 270 | 152 |
+| 2026-11 | 277 | 156 |
 | 2026-10 | 295 | 180 |
 | 2026-09 | 206 | 107 |
 | 2026-08 | 294 | 133 |
@@ -54,13 +54,15 @@ Last updated: 2026-11-29
 ### Yearly (無制限)
 | Period | Total Views | Unique Visitors |
 | ---- | ---- | ---- |
-| 2026 | 2491 | 1219 |
+| 2026 | 2498 | 1223 |
 
 ## Clones
 
 ### Daily (最大14日保持)
 | Date | Total Clones | Unique Cloners |
 | ---- | ---- | ---- |
+| 2026-11-30 | 2 | 2 |
+| 2026-11-29 | 7 | 5 |
 | 2026-11-28 | 50 | 20 |
 | 2026-11-27 | 38 | 23 |
 | 2026-11-26 | 57 | 29 |
@@ -72,13 +74,12 @@ Last updated: 2026-11-29
 | 2026-11-20 | 7 | 6 |
 | 2026-11-19 | 5 | 4 |
 | 2026-11-18 | 16 | 11 |
-| 2026-11-17 | 13 | 8 |
-| 2026-11-16 | 6 | 5 |
 
 ### Weekly (最大14週保持)
 | Period | Total Clones | Unique Cloners |
 | ---- | ---- | ---- |
-| 2026-W48 | 299 | 140 |
+| 2026-W49 | 2 | 2 |
+| 2026-W48 | 306 | 145 |
 | 2026-W47 | 76 | 53 |
 | 2026-W46 | 68 | 46 |
 | 2026-W45 | 138 | 62 |
@@ -91,12 +92,11 @@ Last updated: 2026-11-29
 | 2026-W38 | 56 | 39 |
 | 2026-W37 | 151 | 135 |
 | 2026-W36 | 86 | 74 |
-| 2026-W35 | 58 | 41 |
 
 ### Monthly (最大12か月保持)
 | Period | Total Clones | Unique Cloners |
 | ---- | ---- | ---- |
-| 2026-11 | 590 | 308 |
+| 2026-11 | 599 | 315 |
 | 2026-10 | 605 | 300 |
 | 2026-09 | 392 | 328 |
 | 2026-08 | 286 | 164 |
@@ -108,13 +108,20 @@ Last updated: 2026-11-29
 ### Yearly (無制限)
 | Period | Total Clones | Unique Cloners |
 | ---- | ---- | ---- |
-| 2026 | 3885 | 1992 |
+| 2026 | 3894 | 1999 |
 
 ## Referrers
 
 ### Weekly (最大2週保持)
 | Period | Referrer | Total Count | Unique |
 | ---- | ---- | ---- | ---- |
+| 2026-W49 | yseto.net | 54 | 35 |
+| 2026-W49 | Google | 14 | 12 |
+| 2026-W49 | seto77.github.io | 12 | 9 |
+| 2026-W49 | github.com | 3 | 3 |
+| 2026-W49 | Bing | 2 | 2 |
+| 2026-W49 | yandex.ru | 2 | 1 |
+| 2026-W49 | runtime-app.powerplatform.com | 1 | 1 |
 | 2026-W48 | yseto.net | 344 | 226 |
 | 2026-W48 | seto77.github.io | 71 | 58 |
 | 2026-W48 | Google | 66 | 63 |
@@ -122,18 +129,17 @@ Last updated: 2026-11-29
 | 2026-W48 | Bing | 12 | 12 |
 | 2026-W48 | yandex.ru | 12 | 6 |
 | 2026-W48 | runtime-app.powerplatform.com | 6 | 6 |
-| 2026-W47 | yseto.net | 263 | 175 |
-| 2026-W47 | seto77.github.io | 55 | 48 |
-| 2026-W47 | github.com | 54 | 36 |
-| 2026-W47 | Google | 47 | 41 |
-| 2026-W47 | aocr.org | 12 | 12 |
-| 2026-W47 | yandex.ru | 6 | 3 |
-| 2026-W47 | Bing | 5 | 5 |
-| 2026-W47 | runtime-app.powerplatform.com | 4 | 4 |
 
 ### Monthly (最大3か月保持)
 | Period | Referrer | Total Count | Unique |
 | ---- | ---- | ---- | ---- |
+| 2026-12 | yseto.net | 54 | 35 |
+| 2026-12 | Google | 14 | 12 |
+| 2026-12 | seto77.github.io | 12 | 9 |
+| 2026-12 | github.com | 3 | 3 |
+| 2026-12 | Bing | 2 | 2 |
+| 2026-12 | yandex.ru | 2 | 1 |
+| 2026-12 | runtime-app.powerplatform.com | 1 | 1 |
 | 2026-11 | yseto.net | 1208 | 834 |
 | 2026-11 | Google | 270 | 233 |
 | 2026-11 | seto77.github.io | 239 | 207 |
@@ -151,35 +157,25 @@ Last updated: 2026-11-29
 | 2026-10 | pubs.acs.org | 14 | 14 |
 | 2026-10 | DuckDuckGo | 14 | 14 |
 | 2026-10 | researchmap.jp | 12 | 12 |
-| 2026-09 | yseto.net | 1360 | 734 |
-| 2026-09 | Google | 451 | 213 |
-| 2026-09 | github.com | 240 | 132 |
-| 2026-09 | Bing | 117 | 72 |
-| 2026-09 | seto77.github.io | 76 | 74 |
-| 2026-09 | kyoiku-kenkyudb.omu.ac.jp | 19 | 19 |
-| 2026-09 | Yahoo | 12 | 3 |
-| 2026-09 | DuckDuckGo | 7 | 7 |
-| 2026-09 | teams.public.onecdn.static.microsoft | 2 | 2 |
-| 2026-09 | researchmap.jp | 2 | 2 |
 
 ### Yearly (無制限)
 | Period | Referrer | Total Count | Unique |
 | ---- | ---- | ---- | ---- |
-| 2026 | yseto.net | 10884 | 6229 |
-| 2026 | Google | 3293 | 1962 |
-| 2026 | Bing | 1592 | 811 |
-| 2026 | github.com | 1560 | 841 |
-| 2026 | seto77.github.io | 985 | 695 |
+| 2026 | yseto.net | 10938 | 6264 |
+| 2026 | Google | 3307 | 1974 |
+| 2026 | Bing | 1594 | 813 |
+| 2026 | github.com | 1563 | 844 |
+| 2026 | seto77.github.io | 997 | 704 |
 | 2026 | aocr.org | 256 | 256 |
 | 2026 | kyoiku-kenkyudb.omu.ac.jp | 162 | 85 |
 | 2026 | researchmap.jp | 56 | 28 |
 | 2026 | Yahoo | 52 | 13 |
-| 2026 | yandex.ru | 45 | 36 |
+| 2026 | yandex.ru | 47 | 37 |
 | 2026 | DuckDuckGo | 28 | 28 |
 | 2026 | chatgpt.com | 14 | 14 |
 | 2026 | pubs.acs.org | 14 | 14 |
 | 2026 | teams.public.onecdn.static.microsoft | 13 | 13 |
-| 2026 | runtime-app.powerplatform.com | 11 | 11 |
+| 2026 | runtime-app.powerplatform.com | 12 | 12 |
 | 2026 | copilot.microsoft.com | 2 | 1 |
 
 ## Popular Paths
@@ -187,6 +183,16 @@ Last updated: 2026-11-29
 ### Weekly (最大2週保持)
 | Period | Path | Title | Total Count | Unique |
 | ---- | ---- | ---- | ---- | ---- |
+| 2026-W49 | /seto77/PDIndexer/releases/tag/v.4.465 | /releases/tag/v.4.465 | 99 | 59 |
+| 2026-W49 | /seto77/PDIndexer | Overview | 33 | 26 |
+| 2026-W49 | /seto77/PDIndexer/issues | /issues | 7 | 7 |
+| 2026-W49 | /seto77/PDindexer/releases | /releases | 3 | 1 |
+| 2026-W49 | /seto77/PDIndexer/blob/master/README.md | /blob/master/README.md | 2 | 2 |
+| 2026-W49 | /seto77/PDIndexer/tree/master/PDIndexer | /tree/master/PDIndexer | 2 | 2 |
+| 2026-W49 | /seto77/PDIndexer/tree/master/PDIndexerSetup.Wix | /tree/master/PDIndexerSetup.Wix | 2 | 2 |
+| 2026-W49 | /seto77/PDIndexer/pulls | /pulls | 2 | 1 |
+| 2026-W49 | /seto77/PDIndexer/blob/master/PDIndexerSetup.Wix/PDIndexerSetup.wixproj | /blob/master/PDIndexerSetup.Wix/PDIndexerSetup.wixproj | 1 | 1 |
+| 2026-W49 | /seto77/PDIndexer/blob/refs/heads/master/LICENSE.md | /blob/refs/heads/master/LICENSE.md | 1 | 1 |
 | 2026-W48 | /seto77/PDIndexer/releases/tag/v.4.465 | /releases/tag/v.4.465 | 542 | 343 |
 | 2026-W48 | /seto77/PDIndexer | Overview | 195 | 165 |
 | 2026-W48 | /seto77/PDIndexer/issues | /issues | 27 | 27 |
@@ -202,22 +208,20 @@ Last updated: 2026-11-29
 | 2026-W48 | /seto77/PDIndexer/blob/master/LICENSE.md | /blob/master/LICENSE.md | 1 | 1 |
 | 2026-W48 | /seto77/PDIndexer/blob/v.4.450/README.md | /blob/v.4.450/README.md | 1 | 1 |
 | 2026-W48 | /seto77/PDIndexer/issues/4 | /issues/4 | 1 | 1 |
-| 2026-W47 | /seto77/PDIndexer/releases/tag/v.4.465 | /releases/tag/v.4.465 | 357 | 232 |
-| 2026-W47 | /seto77/PDIndexer | Overview | 178 | 131 |
-| 2026-W47 | /seto77/PDIndexer/releases | /releases | 31 | 26 |
-| 2026-W47 | /seto77/PDIndexer/blob/master/LICENSE.md | /blob/master/LICENSE.md | 17 | 17 |
-| 2026-W47 | /seto77/PDIndexer/issues | /issues | 13 | 13 |
-| 2026-W47 | /seto77/PDIndexer/pulls | /pulls | 12 | 3 |
-| 2026-W47 | /seto77/PDIndexer/blob/master/REQUIREMENT.rtf | /blob/master/REQUIREMENT.rtf | 7 | 7 |
-| 2026-W47 | /seto77/PDIndexer/blob/v.4.450/README.md | /blob/v.4.450/README.md | 6 | 6 |
-| 2026-W47 | /seto77/PDIndexer/blob/master/README.md | /blob/master/README.md | 5 | 5 |
-| 2026-W47 | /seto77/PDIndexer/blob/refs/heads/master/REQUIREMENT.rtf | /blob/refs/heads/master/REQUIREMENT.rtf | 5 | 5 |
-| 2026-W47 | /seto77/PDIndexer/branches | /branches | 4 | 4 |
-| 2026-W47 | /seto77/PDIndexer/commit/1425427554734d00ef89dc6aa8b6a49b5e2d7949 | /commit/1425427554734d00ef89dc6aa8b6a49b5e2d7949 | 1 | 1 |
 
 ### Monthly (最大3か月保持)
 | Period | Path | Title | Total Count | Unique |
 | ---- | ---- | ---- | ---- | ---- |
+| 2026-12 | /seto77/PDIndexer/releases/tag/v.4.465 | /releases/tag/v.4.465 | 99 | 59 |
+| 2026-12 | /seto77/PDIndexer | Overview | 33 | 26 |
+| 2026-12 | /seto77/PDIndexer/issues | /issues | 7 | 7 |
+| 2026-12 | /seto77/PDindexer/releases | /releases | 3 | 1 |
+| 2026-12 | /seto77/PDIndexer/blob/master/README.md | /blob/master/README.md | 2 | 2 |
+| 2026-12 | /seto77/PDIndexer/tree/master/PDIndexer | /tree/master/PDIndexer | 2 | 2 |
+| 2026-12 | /seto77/PDIndexer/tree/master/PDIndexerSetup.Wix | /tree/master/PDIndexerSetup.Wix | 2 | 2 |
+| 2026-12 | /seto77/PDIndexer/pulls | /pulls | 2 | 1 |
+| 2026-12 | /seto77/PDIndexer/blob/master/PDIndexerSetup.Wix/PDIndexerSetup.wixproj | /blob/master/PDIndexerSetup.Wix/PDIndexerSetup.wixproj | 1 | 1 |
+| 2026-12 | /seto77/PDIndexer/blob/refs/heads/master/LICENSE.md | /blob/refs/heads/master/LICENSE.md | 1 | 1 |
 | 2026-11 | /seto77/PDIndexer/releases/tag/v.4.465 | /releases/tag/v.4.465 | 1553 | 1088 |
 | 2026-11 | /seto77/PDIndexer | Overview | 790 | 603 |
 | 2026-11 | /seto77/PDIndexer/releases/tag/v.4.464 | /releases/tag/v.4.464 | 214 | 132 |
@@ -269,51 +273,31 @@ Last updated: 2026-11-29
 | 2026-10 | /seto77/PDIndexer/tree/master/PDIndexer/image | /tree/master/PDIndexer/image | 5 | 5 |
 | 2026-10 | /seto77/PDIndexer/tree/master | /tree/master | 5 | 5 |
 | 2026-10 | /seto77/PDIndexer/tree/v.4.464 | /tree/v.4.464 | 2 | 2 |
-| 2026-09 | /seto77/PDIndexer/releases/tag/v.4.464 | /releases/tag/v.4.464 | 1713 | 1030 |
-| 2026-09 | /seto77/PDIndexer | Overview | 784 | 571 |
-| 2026-09 | /seto77/PDIndexer/tree/master/PDIndexer | /tree/master/PDIndexer | 96 | 96 |
-| 2026-09 | /seto77/PDIndexer/issues | /issues | 68 | 68 |
-| 2026-09 | /seto77/PDIndexer/releases | /releases | 44 | 40 |
-| 2026-09 | /seto77/PDindexer/releases | /releases | 43 | 43 |
-| 2026-09 | /seto77/PDIndexer/tree/master | /tree/master | 33 | 33 |
-| 2026-09 | /seto77/PDIndexer/wiki | /wiki | 24 | 24 |
-| 2026-09 | /seto77/PDIndexer/blob/master/LICENSE.md | /blob/master/LICENSE.md | 22 | 22 |
-| 2026-09 | /seto77/PDIndexer/blob/master/README.md | /blob/master/README.md | 20 | 20 |
-| 2026-09 | /seto77/PDIndexer/tree/v.4.464 | /tree/v.4.464 | 18 | 18 |
-| 2026-09 | /seto77/PDIndexer/pulls | /pulls | 17 | 17 |
-| 2026-09 | /seto77/PDIndexer/tree/master/PDIndexerSetup.Wix | /tree/master/PDIndexerSetup.Wix | 17 | 17 |
-| 2026-09 | /seto77/PDIndexer/projects | /projects | 13 | 13 |
-| 2026-09 | /seto77/PDIndexer/stargazers | /stargazers | 8 | 8 |
-| 2026-09 | /seto77/PDIndexer/releases/tag/v.4.452 | /releases/tag/v.4.452 | 7 | 7 |
-| 2026-09 | /seto77/PDIndexer/releases/tag/v.4.445 | /releases/tag/v.4.445 | 4 | 4 |
-| 2026-09 | /seto77/PDIndexer/tree/master/PDIndexer/image | /tree/master/PDIndexer/image | 3 | 3 |
-| 2026-09 | /seto77/PDIndexer/tags | /tags | 2 | 2 |
-| 2026-09 | /seto77/PDIndexer/tree/master/PDIndexer/Properties | /tree/master/PDIndexer/Properties | 2 | 2 |
 
 ### Yearly (無制限)
 | Period | Path | Title | Total Count | Unique |
 | ---- | ---- | ---- | ---- | ---- |
 | 2026 | /seto77/PDIndexer/releases/tag/v.4.464 | /releases/tag/v.4.464 | 7292 | 4485 |
-| 2026 | /seto77/PDIndexer | Overview | 6571 | 4575 |
+| 2026 | /seto77/PDIndexer | Overview | 6604 | 4601 |
 | 2026 | /seto77/PDIndexer/releases/tag/v.4.461 | /releases/tag/v.4.461 | 3366 | 1791 |
-| 2026 | /seto77/PDIndexer/releases/tag/v.4.465 | /releases/tag/v.4.465 | 1619 | 1145 |
+| 2026 | /seto77/PDIndexer/releases/tag/v.4.465 | /releases/tag/v.4.465 | 1718 | 1204 |
 | 2026 | /seto77/PDIndexer/releases/tag/v.4.462 | /releases/tag/v.4.462 | 1548 | 935 |
-| 2026 | /seto77/PDIndexer/issues | /issues | 810 | 524 |
+| 2026 | /seto77/PDIndexer/issues | /issues | 817 | 531 |
 | 2026 | /seto77/PDIndexer/releases | /releases | 675 | 489 |
-| 2026 | /seto77/PDIndexer/tree/master/PDIndexer | /tree/master/PDIndexer | 536 | 384 |
-| 2026 | /seto77/PDindexer/releases | /releases | 393 | 200 |
+| 2026 | /seto77/PDIndexer/tree/master/PDIndexer | /tree/master/PDIndexer | 538 | 386 |
+| 2026 | /seto77/PDindexer/releases | /releases | 396 | 201 |
 | 2026 | /seto77/PDIndexer/releases/tag/v.4.460 | /releases/tag/v.4.460 | 281 | 151 |
-| 2026 | /seto77/PDIndexer/pulls | /pulls | 190 | 86 |
+| 2026 | /seto77/PDIndexer/pulls | /pulls | 192 | 87 |
 | 2026 | /seto77/PDIndexer/blob/master/LICENSE.md | /blob/master/LICENSE.md | 149 | 143 |
+| 2026 | /seto77/PDIndexer/blob/master/README.md | /blob/master/README.md | 129 | 112 |
 | 2026 | /seto77/PDIndexer/tree/master/PDindexerSetup | /tree/master/PDindexerSetup | 128 | 97 |
-| 2026 | /seto77/PDIndexer/blob/master/README.md | /blob/master/README.md | 127 | 110 |
 | 2026 | /seto77/PDIndexer/tree/master | /tree/master | 111 | 97 |
 | 2026 | /seto77/PDIndexer/projects | /projects | 107 | 56 |
 | 2026 | /seto77/PDIndexer/actions | /actions | 96 | 56 |
 | 2026 | /seto77/PDIndexer/tree/v.4.464 | /tree/v.4.464 | 83 | 70 |
 | 2026 | /seto77/PDIndexer/commits/i18n-11lang | /commits/i18n-11lang | 70 | 14 |
+| 2026 | /seto77/PDIndexer/tree/master/PDIndexerSetup.Wix | /tree/master/PDIndexerSetup.Wix | 70 | 43 |
 | 2026 | /seto77/PDIndexer/releases/tag/v.4.458 | /releases/tag/v.4.458 | 69 | 28 |
-| 2026 | /seto77/PDIndexer/tree/master/PDIndexerSetup.Wix | /tree/master/PDIndexerSetup.Wix | 68 | 41 |
 | 2026 | /seto77/PDIndexer/releases/tag/v.4.463 | /releases/tag/v.4.463 | 57 | 41 |
 | 2026 | /seto77/PDIndexer/blob/ff5b813c/PDIndexer/PDIndexer.csproj | /blob/ff5b813c/PDIndexer/PDIndexer.csproj | 56 | 56 |
 | 2026 | /seto77/PDIndexer/blob/master/LICENSE.rtf | /blob/master/LICENSE.rtf | 56 | 56 |
@@ -363,21 +347,22 @@ Last updated: 2026-11-29
 | 2026 | /seto77/PDIndexer/releases/tag/v.4.455 | /releases/tag/v.4.455 | 5 | 5 |
 | 2026 | /seto77/PDIndexer/releases/tag/v.4.427 | /releases/tag/v.4.427 | 5 | 5 |
 | 2026 | /seto77/PDIndexer/commit/136d702a2d19e1274475ad6ea1938a540435df86 | /commit/136d702a2d19e1274475ad6ea1938a540435df86 | 4 | 4 |
+| 2026 | /seto77/PDIndexer/blob/master/PDIndexerSetup.Wix/PDIndexerSetup.wixproj | /blob/master/PDIndexerSetup.Wix/PDIndexerSetup.wixproj | 4 | 4 |
 | 2026 | /seto77/PDIndexer/deployments/github-pages | /deployments/github-pages | 3 | 3 |
 | 2026 | /seto77/PDIndexer/blob/master/PDIndexer/FormSequentialAnalysis.cs | /blob/master/PDIndexer/FormSequentialAnalysis.cs | 3 | 3 |
 | 2026 | /seto77/PDIndexer/blob/master/PDIndexer/FormSequentialAnalysis.resx | /blob/master/PDIndexer/FormSequentialAnalysis.resx | 3 | 3 |
 | 2026 | /seto77/PDIndexer/blob/v.4.462/PDIndexer/FormSequentialAnalysis.cs | /blob/v.4.462/PDIndexer/FormSequentialAnalysis.cs | 3 | 3 |
-| 2026 | /seto77/PDIndexer/blob/master/PDIndexerSetup.Wix/PDIndexerSetup.wixproj | /blob/master/PDIndexerSetup.Wix/PDIndexerSetup.wixproj | 3 | 3 |
 | 2026 | /seto77/PDIndexer/commit/c1afb630847352f3fa78804970b450532eee6af4 | /commit/c1afb630847352f3fa78804970b450532eee6af4 | 2 | 2 |
 | 2026 | /seto77/PDIndexer/commit/1425427554734d00ef89dc6aa8b6a49b5e2d7949 | /commit/1425427554734d00ef89dc6aa8b6a49b5e2d7949 | 2 | 2 |
 | 2026 | /seto77/PDIndexer/commits/master | /commits/master | 1 | 1 |
+| 2026 | /seto77/PDIndexer/blob/refs/heads/master/LICENSE.md | /blob/refs/heads/master/LICENSE.md | 1 | 1 |
 
 ## Downloads
 
 | Release Tag | Release Date | Asset Name | Download Count |
 | ---- | ---- | ---- | ---- |
-| v.4.465 | 2026-10-26 | PDIndexer-setup.msi | 337 |
-| v.4.465 | 2026-10-26 | PDIndexer-setup_arm64.msi | 32 |
+| v.4.465 | 2026-10-26 | PDIndexer-setup.msi | 348 |
+| v.4.465 | 2026-10-26 | PDIndexer-setup_arm64.msi | 34 |
 | v.4.465 | 2026-10-26 | PDIndexer-v.4.465.zip | 58 |
 | v.4.465 | 2026-10-26 | PDIndexer-v.4.465_arm64.zip | 16 |
 | v.4.465 | 2026-10-26 | PDIndexerSetup.msi | 14 |
@@ -419,13 +404,14 @@ Last updated: 2026-11-29
 | v.4.435 | 2023-03-07 | PDindexerSetup.msi | 103 |
 | v.4.434 | 2023-02-13 | PDindexerSetup.msi | 108 |
 
-**TOTAL: 9393**
+**TOTAL: 9406**
 
 ## Stats
 
 ### Daily (最大14日保持)
 | Date | Stars | Forks | Open Issues | Watchers |
 | ---- | ---- | ---- | ---- | ---- |
+| 2026-12-01 | 15 | 3 | 1 | 2 |
 | 2026-11-29 | 15 | 3 | 1 | 2 |
 | 2026-11-28 | 15 | 3 | 1 | 2 |
 | 2026-11-27 | 15 | 3 | 1 | 2 |
@@ -437,11 +423,11 @@ Last updated: 2026-11-29
 | 2026-11-20 | 15 | 3 | 1 | 2 |
 | 2026-11-19 | 15 | 3 | 1 | 2 |
 | 2026-11-18 | 15 | 3 | 1 | 2 |
-| 2026-11-17 | 15 | 3 | 1 | 2 |
 
 ### Weekly (最大14週保持)
 | Period | Stars | Forks | Open Issues | Watchers |
 | ---- | ---- | ---- | ---- | ---- |
+| 2026-W49 | 15 | 3 | 1 | 2 |
 | 2026-W48 | 15 | 3 | 1 | 2 |
 | 2026-W47 | 15 | 3 | 1 | 2 |
 | 2026-W46 | 15 | 3 | 1 | 2 |
@@ -455,11 +441,11 @@ Last updated: 2026-11-29
 | 2026-W38 | 15 | 3 | 1 | 2 |
 | 2026-W37 | 15 | 3 | 1 | 2 |
 | 2026-W36 | 15 | 3 | 1 | 2 |
-| 2026-W35 | 15 | 3 | 1 | 2 |
 
 ### Monthly (最大12か月保持)
 | Period | Stars | Forks | Open Issues | Watchers |
 | ---- | ---- | ---- | ---- | ---- |
+| 2026-12 | 15 | 3 | 1 | 2 |
 | 2026-11 | 15 | 3 | 1 | 2 |
 | 2026-10 | 15 | 3 | 1 | 2 |
 | 2026-09 | 15 | 3 | 1 | 2 |
@@ -474,4 +460,4 @@ Last updated: 2026-11-29
 | ---- | ---- | ---- | ---- | ---- |
 | 2026 | 15 | 3 | 1 | 2 |
 
-<!-- meta: last_collected_paths=2026-11-29 last_collected_referrers=2026-11-29 -->
+<!-- meta: last_collected_paths=2026-12-01 last_collected_referrers=2026-12-01 -->
