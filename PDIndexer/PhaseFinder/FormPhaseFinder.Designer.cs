@@ -66,6 +66,7 @@ namespace PDIndexer
             progressBar = new ProgressBar();
             dataGridViewResult = new Crystallography.Controls.DpiAwareDataGridView();
             ColumnName = new DataGridViewTextBoxColumn();
+            ColumnSpaceGroup = new DataGridViewTextBoxColumn();
             ColumnMatched = new DataGridViewTextBoxColumn();
             ColumnDeviation = new DataGridViewTextBoxColumn();
             ColumnStretch = new DataGridViewTextBoxColumn();
@@ -653,7 +654,7 @@ namespace PDIndexer
             dataGridViewResult.BorderStyle = BorderStyle.Fixed3D;
             dataGridViewResult.CellBorderStyle = DataGridViewCellBorderStyle.None;
             dataGridViewResult.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            dataGridViewResult.Columns.AddRange(new DataGridViewColumn[] { ColumnName, ColumnMatched, ColumnDeviation, ColumnStretch });
+            dataGridViewResult.Columns.AddRange(new DataGridViewColumn[] { ColumnName, ColumnSpaceGroup, ColumnMatched, ColumnDeviation, ColumnStretch });
             dataGridViewResult.Dock = DockStyle.Fill;
             dataGridViewResult.Location = new Point(9, 437);
             dataGridViewResult.MinimumSize = new Size(0, 88);
@@ -665,7 +666,10 @@ namespace PDIndexer
             dataGridViewResult.Size = new Size(326, 88);
             dataGridViewResult.StandardTab = true;
             dataGridViewResult.TabIndex = 8;
+            dataGridViewResult.CellMouseClick += dataGridViewResult_CellMouseClick;
+            dataGridViewResult.CellMouseDoubleClick += dataGridViewResult_CellMouseDoubleClick;
             dataGridViewResult.SelectionChanged += dataGridViewResult_SelectionChanged;
+            dataGridViewResult.KeyDown += dataGridViewResult_KeyDown;
             //
             // ColumnName
             //
@@ -675,6 +679,15 @@ namespace PDIndexer
             ColumnName.Name = "ColumnName";
             ColumnName.ReadOnly = true;
             ColumnName.SortMode = DataGridViewColumnSortMode.NotSortable;
+            //
+            // ColumnSpaceGroup
+            //
+            ColumnSpaceGroup.HeaderText = "空間群";
+            ColumnSpaceGroup.MinimumWidth = 48;
+            ColumnSpaceGroup.Name = "ColumnSpaceGroup";
+            ColumnSpaceGroup.ReadOnly = true;
+            ColumnSpaceGroup.SortMode = DataGridViewColumnSortMode.NotSortable;
+            ColumnSpaceGroup.Width = 86;
             //
             // ColumnMatched
             //
@@ -820,7 +833,7 @@ namespace PDIndexer
             //
             AutoScaleDimensions = new SizeF(96F, 96F);
             AutoScaleMode = AutoScaleMode.Dpi;
-            ClientSize = new Size(344, 621);
+            ClientSize = new Size(460, 660);
             Controls.Add(tableLayoutPanelRoot);
             Font = new Font("Segoe UI", 9F);
             KeyPreview = true;
@@ -902,6 +915,7 @@ namespace PDIndexer
         private ProgressBar progressBar;
         private Crystallography.Controls.DpiAwareDataGridView dataGridViewResult;
         private DataGridViewTextBoxColumn ColumnName;
+        private DataGridViewTextBoxColumn ColumnSpaceGroup;
         private DataGridViewTextBoxColumn ColumnMatched;
         private DataGridViewTextBoxColumn ColumnDeviation;
         private DataGridViewTextBoxColumn ColumnStretch;

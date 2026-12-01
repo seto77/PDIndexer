@@ -10,22 +10,30 @@ namespace PDIndexer;
 /// <summary>261201Cl 追加 (試作): 「結晶相検索」の検索の条件。観測した d (nm)、許容差と伸縮は比率</summary>
 internal record FindRequest(double[] D, double Tolerance, double Stretch, byte[] Required, byte[] Excluded);
 
-/// <summary>261201Cl 追加 (試作): 候補 1 件。似た登録は 1 行にまとめる (Members が登録の数)</summary>
+/// <summary>261201Cl 追加 (試作): 候補の 1 つの相。名前と空間群 (番号) が同じ登録をまとめたもの。Members は順位の順 (先頭が、この相を代表する登録)</summary>
+internal class FindPhase
+{
+    public string Name;
+    public List<FindCandidate> Members = [];
+}
+
+/// <summary>261201Cl 追加 (試作): 登録 1 件の照合の結果</summary>
 internal class FindCandidate
 {
     public int Index;
     public string Name;
+    /// <summary>空間群 (SymmetryStatic.Symmetries の番号)</summary>
+    public short Sym;
     /// <summary>位置の合った本数 / 使った本数</summary>
     public int Matched, Used;
     /// <summary>ずれの二乗平均平方根 (比率) と、共通の倍率 (観測 d = 倍率 × 登録の d)</summary>
     public double Deviation, Scale = 1;
-    public int Members = 1;
 }
 
 /// <summary>261201Cl 追加 (試作): 位置の照合による検索 (画面に依存しない)。登録の d は各結晶の強い線 最大 16 本</summary>
 internal class PhaseSearcher
 {
-    private record Entry(float[] D, byte[] Elements, string Name, string Key, (double A, double B, double C, double Alpha, double Beta, double Gamma) Cell);
+    private record Entry(float[] D, byte[] Elements, string Name, short Sym, string Key);
     private readonly Entry[] entries;
     /// <summary>登録の中身 (直列化したもの)。作った時点の参照を持つので、後で一覧の行が消えたり替わったりしても、別の結晶を指さない</summary>
     private readonly byte[][] data;
@@ -39,17 +47,24 @@ internal class PhaseSearcher
             var c = Get(i);
             if (c?.d == null || c.d.Length == 0) return;
             var el = (c.atoms ?? []).Select(a => a.AtomNo == 255 ? (byte)1 : a.AtomNo).Distinct().OrderBy(z => z).ToArray(); // 255 は重水素
-            entries[i] = new Entry([.. c.d.OrderByDescending(d => d)], el, c.name ?? "", $"{c.name}|{c.sym}|{string.Join(",", el)}", c.CellOnlyValue);
+            entries[i] = new Entry([.. c.d.OrderByDescending(d => d)], el, c.name ?? "", c.sym, $"{NameKey(c.name ?? "")}|{SymmetryStatic.Symmetries[c.sym].SpaceGroupNumber}");
         });
+    }
+
+    /// <summary>同じ名前とみなすための形。空白の有無は区別しない (FeNaO2 と Fe Na O2)。鉱物名は大文字と小文字も区別しない (化学式では区別する: Co と CO)</summary>
+    private static string NameKey(string name)
+    {
+        name = string.Concat(name.Where(c => !char.IsWhiteSpace(c)));
+        return System.Text.RegularExpressions.Regex.IsMatch(name, "[a-z]{3}") ? name.ToLowerInvariant() : name;
     }
 
     public Crystal2 Get(int index) => Crystal2.Deserialize(data[index]);
 
-    /// <summary>順位は、合った本数の多い順・ずれの小さい順。Passed は元素の条件を通った登録の数</summary>
-    public (List<FindCandidate> Candidates, int Passed) Find(FindRequest q, int max, IProgress<double> progress, CancellationToken token)
+    /// <summary>順位は、合った本数の多い順・ずれの小さい順。相の順位は、その中で一番上の登録の順位。max は相の数の上限、Total は (上限で切る前の) 登録の数、Passed は元素の条件を通った登録の数</summary>
+    public (List<FindPhase> Phases, int Passed, int Total) Find(FindRequest q, int max, IProgress<double> progress, CancellationToken token)
     {
         var obs = q.D.Where(d => double.IsFinite(d) && d > 0).OrderByDescending(d => d).ToArray();
-        if (obs.Length == 0 || !(q.Tolerance > 0)) return ([], 0);
+        if (obs.Length == 0 || !(q.Tolerance > 0)) return ([], 0, 0);
         int need = Math.Min(2, obs.Length), done = 0, passed = 0;
         var hits = new FindCandidate[entries.Length];
         Parallel.For(0, entries.Length, new ParallelOptions { CancellationToken = token }, i =>
@@ -84,28 +99,27 @@ internal class PhaseSearcher
                     }
             }
             if (best.K >= need)
-                hits[i] = new FindCandidate { Index = i, Name = e.Name, Matched = best.K, Used = obs.Length, Deviation = Math.Sqrt(best.Q / best.K), Scale = scale };
+                hits[i] = new FindCandidate { Index = i, Name = e.Name, Sym = e.Sym, Matched = best.K, Used = obs.Length, Deviation = Math.Sqrt(best.Q / best.K), Scale = scale };
         });
         token.ThrowIfCancellationRequested();
 
-        // 似た登録 (名前・空間群・元素が同じで、格子が 3 % 以内) は、順位の一番上の 1 行にまとめる
-        var list = new List<FindCandidate>();
-        var groups = new Dictionary<string, List<FindCandidate>>();
+        // 261201Cl 変更 (作者): 名前と空間群が同じ登録を、1 つの相にまとめる (以前は、元素と格子の近さまで同じものだけをまとめていたので、組成や温度の違う登録が何行も並んだ)
+        var list = new List<FindPhase>();
+        var phases = new Dictionary<string, FindPhase>();
+        int total = 0;
         foreach (var h in hits.Where(h => h != null).OrderByDescending(h => h.Matched).ThenBy(h => h.Deviation).ThenBy(h => Math.Abs(h.Scale - 1)))
         {
-            var e = entries[h.Index];
-            if (!groups.TryGetValue(e.Key, out var g)) groups[e.Key] = g = [];
-            var same = g.Find(x => Near(entries[x.Index].Cell, e.Cell));
-            if (same != null) { same.Members++; continue; }
-            g.Add(h);
-            if (list.Count < max) list.Add(h);
+            total++;
+            var key = entries[h.Index].Key;
+            if (!phases.TryGetValue(key, out var phase))
+            {
+                phases[key] = phase = new FindPhase { Name = h.Name };
+                if (list.Count < max) list.Add(phase);
+            }
+            phase.Members.Add(h);
         }
-        return (list, passed);
+        return (list, passed, total);
     }
-
-    private static bool Near((double A, double B, double C, double Alpha, double Beta, double Gamma) a, (double A, double B, double C, double Alpha, double Beta, double Gamma) b)
-        => Math.Abs(Math.Log(a.A / b.A)) < 0.03 && Math.Abs(Math.Log(a.B / b.B)) < 0.03 && Math.Abs(Math.Log(a.C / b.C)) < 0.03
-        && Math.Abs(a.Alpha - b.Alpha) < 2 && Math.Abs(a.Beta - b.Beta) < 2 && Math.Abs(a.Gamma - b.Gamma) < 2;
 
     private static bool Better((int K, double Q) a, (int K, double Q) b) => a.K > b.K || a.K == b.K && a.Q < b.Q - 1e-12;
 

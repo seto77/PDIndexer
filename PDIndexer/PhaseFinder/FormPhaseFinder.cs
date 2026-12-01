@@ -30,8 +30,10 @@ public partial class FormPhaseFinder : FormBase
     {
         public string Signature;
         public FindRequest Request;
-        public List<FindCandidate> Rows;
-        public int Passed;
+        public List<FindPhase> Phases;
+        public int Passed, Total;
+        /// <summary>展開している相</summary>
+        public readonly HashSet<FindPhase> Expanded = [];
     }
 
     private class ProfileState
@@ -111,6 +113,7 @@ public partial class FormPhaseFinder : FormBase
         comboBoxTolerance.Items[1] = "0.5 % (default)";
         comboBoxStretch.Items[0] = "0 % (default)";
         (comboBoxSensitivity.Items[0], comboBoxSensitivity.Items[1], comboBoxSensitivity.Items[2]) = ("Low", "Medium (default)", "High");
+        ColumnSpaceGroup.HeaderText = "Space group";
         (ColumnName.HeaderText, ColumnMatched.HeaderText, ColumnDeviation.HeaderText, ColumnStretch.HeaderText) = ("Crystal", "Matched", "Deviation", "Scaling");
         ColumnMatched.ToolTipText = "Number of matched peaks / number of peaks used in the search";
         ColumnDeviation.ToolTipText = "RMS of the relative d-spacing differences of the matched peaks";
@@ -309,7 +312,7 @@ public partial class FormPhaseFinder : FormBase
                 g.FillPolygon(Brushes.White, diamond);
                 g.DrawPolygon(pen, diamond);
             }
-            g.DrawString(L.Loc(en: $"Candidate: {selected.Name}", ja: $"候補: {selected.Name}"), font, Brushes.DarkOrange, 48, bottom - 104);
+            g.DrawString(L.Loc(en: $"Candidate: {selectedText}", ja: $"候補: {selectedText}"), font, Brushes.DarkOrange, 48, bottom - 104);
         }
 
         // 検索に用いるピーク: 曲線の少し上に、塗りつぶした円 (手動選択で選んでいるものは、外側に輪を付ける)
@@ -541,9 +544,9 @@ public partial class FormPhaseFinder : FormBase
                 UpdateView();
             }
             var progress = new Progress<double>(v => { if (searching == cts) { progressBar.Style = ProgressBarStyle.Continuous; progressBar.Value = Math.Clamp((int)(v * 100), 0, 100); } });
-            var (rows, passed) = await Task.Run(() => finder.Find(request, 200, progress, cts.Token));
+            var (phases, passed, total) = await Task.Run(() => finder.Find(request, 200, progress, cts.Token));
             if (cts.IsCancellationRequested) return;
-            var result = new FindResult { Signature = signature, Request = request, Rows = rows, Passed = passed };
+            var result = new FindResult { Signature = signature, Request = request, Phases = phases, Passed = passed, Total = total };
             if (manual) s.HandResult = result; else s.AutoResult = result;
         }
         catch (OperationCanceledException) { }
@@ -584,17 +587,133 @@ public partial class FormPhaseFinder : FormBase
     #endregion
 
     #region 候補・仮表示・追加
+    /// <summary>結果の表の行。相の行 (Child = false) は、代表の登録 (先頭) を指す</summary>
+    private record ResultRow(FindPhase Phase, FindCandidate Candidate, bool Child);
+
     private void dataGridViewResult_SelectionChanged(object sender, EventArgs e)
     {
         if (skipEvent) return;
         added = "";
-        Select(dataGridViewResult.SelectedRows.Count == 1 ? dataGridViewResult.SelectedRows[0].Tag as FindCandidate : null);
+        Select((dataGridViewResult.SelectedRows.Count == 1 ? dataGridViewResult.SelectedRows[0].Tag as ResultRow : null)?.Candidate);
         UpdateView(false);
     }
+
+    private void dataGridViewResult_CellMouseClick(object sender, DataGridViewCellMouseEventArgs e)
+    {
+        if (e.RowIndex >= 0 && e.ColumnIndex == ColumnName.Index && e.Button == MouseButtons.Left && e.X < LogicalToDeviceUnits(18)) Toggle(e.RowIndex, null);
+    }
+
+    private void dataGridViewResult_CellMouseDoubleClick(object sender, DataGridViewCellMouseEventArgs e)
+    {
+        if (e.RowIndex >= 0 && e.Button == MouseButtons.Left && !(e.ColumnIndex == ColumnName.Index && e.X < LogicalToDeviceUnits(18))) Toggle(e.RowIndex, null);
+    }
+
+    private void dataGridViewResult_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.KeyCode is not (Keys.Right or Keys.Left) || dataGridViewResult.SelectedRows.Count != 1) return;
+        e.Handled = true;
+        var row = dataGridViewResult.SelectedRows[0];
+        if (row.Tag is ResultRow { Child: true } c)
+        {
+            if (e.KeyCode == Keys.Left) // 登録の行では、相の行に戻る
+                foreach (DataGridViewRow r in dataGridViewResult.Rows)
+                    if (r.Tag is ResultRow { Child: false } p && p.Phase == c.Phase)
+                    {
+                        dataGridViewResult.CurrentCell = r.Cells[0];
+                        r.Selected = true;
+                    }
+        }
+        else
+            Toggle(row.Index, e.KeyCode == Keys.Right);
+    }
+
+    /// <summary>相の行を開く (中の登録を 1 件ずつ並べる) ・閉じる。open が null のときは切り替える</summary>
+    private void Toggle(int index, bool? open)
+    {
+        if (Result is not { } r || dataGridViewResult.Rows[index].Tag is not ResultRow { Child: false } row || row.Phase.Members.Count < 2) return;
+        var expanded = r.Expanded.Contains(row.Phase);
+        if (open == expanded) return;
+        skipEvent = true;
+        if (expanded)
+        {
+            r.Expanded.Remove(row.Phase);
+            while (index + 1 < dataGridViewResult.Rows.Count && dataGridViewResult.Rows[index + 1].Tag is ResultRow { Child: true })
+                dataGridViewResult.Rows.RemoveAt(index + 1);
+        }
+        else
+        {
+            r.Expanded.Add(row.Phase);
+            dataGridViewResult.Rows.InsertRange(index + 1, [.. row.Phase.Members.Select(m => MakeRow(new ResultRow(row.Phase, m, true)))]);
+        }
+        dataGridViewResult.Rows[index].Cells[0].Value = PhaseText(row.Phase, !expanded);
+        dataGridViewResult.CurrentCell = dataGridViewResult.Rows[index].Cells[0];
+        dataGridViewResult.Rows[index].Selected = true;
+        skipEvent = false;
+        if (selected != row.Candidate) dataGridViewResult_SelectionChanged(this, EventArgs.Empty);
+    }
+
+    private static string PhaseText(FindPhase p, bool expanded) => p.Members.Count > 1 ? $"{(expanded ? "▾" : "▸")} {p.Name} ({p.Members.Count})" : p.Name;
+
+    /// <summary>空間群の記号。"P2sub1/m=P2sub1/m11"・"Fd-3m(1)"・"R-3cHex" などの補足を除く</summary>
+    private static string SpaceGroupText(short sym, bool setting)
+    {
+        var hm = SymmetryStatic.Symmetries[sym].SpaceGroupHMStr.Split('=');
+        return SeitzNotation.PrettyHM(System.Text.RegularExpressions.Regex.Replace(setting ? hm[^1] : hm[0], @"\(\d\)$|Hex$|Rho$", ""));
+    }
+
+    private DataGridViewRow MakeRow(ResultRow r)
+    {
+        var c = r.Candidate;
+        var row = new DataGridViewRow { Tag = r };
+        row.CreateCells(dataGridViewResult);
+        var c2 = r.Child ? finder.Get(c.Index) : null;
+        row.Cells[ColumnName.Index].Value = r.Child ? EntryText(c2) : PhaseText(r.Phase, Result?.Expanded.Contains(r.Phase) == true);
+        row.Cells[ColumnName.Index].Style.Padding = new Padding(LogicalToDeviceUnits(r.Child ? 24 : r.Phase.Members.Count > 1 ? 0 : 12), 0, 0, 0);
+        row.Cells[ColumnSpaceGroup.Index].Value = r.Child && c.Sym == r.Phase.Members[0].Sym ? "" : SpaceGroupText(c.Sym, r.Child); // 登録の行には、代表と軸の取り方が違うときだけ出す
+        row.Cells[ColumnMatched.Index].Value = $"{c.Matched} / {c.Used}";
+        row.Cells[ColumnDeviation.Index].Value = $"{c.Deviation * 100:f2} %";
+        row.Cells[ColumnStretch.Index].Value = $"{(c.Scale - 1) * 100:+0.0;-0.0;0.0} %";
+        row.Cells[ColumnSpaceGroup.Index].ToolTipText = $"No. {SymmetryStatic.Symmetries[c.Sym].SpaceGroupNumber}";
+        if (r.Child)
+        {
+            row.Cells[ColumnName.Index].ToolTipText = EntryDetails(c2);
+            row.DefaultCellStyle.BackColor = Color.FromArgb(246, 246, 246);
+        }
+        return row;
+    }
+
+    /// <summary>登録 1 件の出どころ: 著者 (年)</summary>
+    private static string EntrySource(Crystal2 c)
+    {
+        var authors = (c.auth ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var author = authors.Length == 0 ? "" : System.Text.RegularExpressions.Regex.Replace(authors[0], @"(\s+[A-Z]{1,2}\.?)+$", "");
+        var year = System.Text.RegularExpressions.Regex.Match(c.jour ?? "", @"\((\d{4})\)");
+        return $"{author}{(authors.Length > 1 ? L.Loc(en: " et al.", ja: " ほか") : "")}{(year.Success ? $" ({year.Groups[1].Value})" : "")}";
+    }
+
+    /// <summary>登録 1 件の見出し: 著者 (年) と、測定の温度・圧力。無ければ化学式</summary>
+    private static string EntryText(Crystal2 c)
+    {
+        var conditions = string.Join(", ", System.Text.RegularExpressions.Regex.Matches(c.sect ?? "", @"\b[TP]\s*=\s*[-+~<>]?\s*\d+(\.\d+)?(\s*(deg\.? ?C|C|K|GPa|MPa|kbars?|kb|bars?|atm)\b)?")
+            .Select(m => System.Text.RegularExpressions.Regex.Replace(m.Value.Trim(), @"\s*(deg\.? ?)?C$", " °C")).Distinct());
+        return $"{EntrySource(c)}: {(conditions != "" ? conditions : c.formula)}";
+    }
+
+    /// <summary>登録 1 件の説明 (カーソルを合わせたとき): 化学式・格子定数・題名など・雑誌</summary>
+    private static string EntryDetails(Crystal2 c)
+    {
+        var v = c.CellOnlyValue;
+        var angles = v.Alpha == 90 && v.Beta == 90 && v.Gamma == 90 ? "" : $"  α {v.Alpha:g6}  β {v.Beta:g6}  γ {v.Gamma:g6}°";
+        return $"{c.name}   {c.formula}\na {v.A:f4}  b {v.B:f4}  c {v.C:f4} Å{angles}\n{(c.sect ?? "").Trim()}\n{c.auth}\n{c.jour}";
+    }
+
+    /// <summary>選択中の登録の名前と出どころ</summary>
+    private string selectedText = "";
 
     private async void Select(FindCandidate c, bool draw = true)
     {
         selected = c;
+        selectedText = c == null ? "" : finder.Get(c.Index) is var entry && EntrySource(entry) is { Length: > 0 } source ? $"{c.Name}, {source}" : c.Name;
         previewLines = [];
         var version = ++previewVersion;
         if (c == null)
@@ -606,14 +725,14 @@ public partial class FormPhaseFinder : FormBase
         previewLines = [.. c2.d.Select(d => ((double)d, 0.2))]; // 先に登録の 16 本を出し、計算できたら強度つきの線に替える
         if (draw) formMain.Draw();
         double dMin = Peaks.DefaultIfEmpty(0.1).Min() * 0.9 / c.Scale, wave = formMain.WaveLength;
-        var (source, color) = (formMain.WaveSource, formMain.WaveColor);
+        var (waveSource, color) = (formMain.WaveSource, formMain.WaveColor);
         try
         {
             var lines = await Task.Run(() =>
             {
                 var cry = Crystal2.GetCrystal(c2);
                 cry.SetPlanes(1000, dMin, true, true, false, true, HorizontalAxis.d, 1e-4, wave);
-                cry.SetPeakIntensity(source, color, wave, null);
+                cry.SetPeakIntensity(waveSource, color, wave, null);
                 return cry.Plane.Where(p => p.Intensity > 0.005).Select(p => (p.d, p.Intensity)).ToArray();
             });
             if (version != previewVersion || lines.Length == 0) return;
@@ -647,7 +766,7 @@ public partial class FormPhaseFinder : FormBase
     #region 表示の更新
     /// <summary>いまの対象・条件で有効な表の行で、まだ (同じ伸縮で) 結晶リストに入れていないか</summary>
     private bool CanAdd(FindCandidate c)
-        => c != null && Result is { } r && r.Signature == Signature() && r.Rows.Contains(c) && searching == null && periodicTable is not { Visible: true }
+        => c != null && Result is { } r && r.Signature == Signature() && r.Phases.Any(p => p.Members.Contains(c)) && searching == null && periodicTable is not { Visible: true }
         && !(addedCrystals.TryGetValue((c.Index, c.Scale), out var cry) && formMain.dataSet.DataTableCrystal.Items.Any(x => ReferenceEquals(x, cry)));
 
     private void SetNext(Button b, bool next)
@@ -663,8 +782,8 @@ public partial class FormPhaseFinder : FormBase
         var (s, r, peaks, busy) = (State, Result, Peaks, searching != null);
         bool has = s != null, stale = r != null && r.Signature != Signature(), editing = periodicTable is { Visible: true };
         bool valid = r != null && !stale && !busy && !editing;
-        bool zero = valid && r.Rows.Count == 0;
-        if (selected != null && (!valid || !r.Rows.Contains(selected)))
+        bool zero = valid && r.Phases.Count == 0;
+        if (selected != null && (!valid || !r.Phases.Any(p => p.Members.Contains(selected))))
         {// 表から消えた候補は、仮表示も追加もできない
             Select(null, false);
             if (!syncing) formMain.Draw();
@@ -709,26 +828,21 @@ public partial class FormPhaseFinder : FormBase
         if (comboBoxSensitivity.SelectedIndex != 1) differ.Add(L.Loc(en: $"sensitivity {comboBoxSensitivity.Text}", ja: $"感度 {comboBoxSensitivity.Text}"));
         labelDetails.Text = differ.Count == 0 ? L.Loc(en: "default", ja: "既定") : string.Join(L.Loc(en: ", ", ja: "、"), differ);
 
-        int n = r?.Rows.Count ?? 0, m = r?.Request.D.Length ?? 0;
+        int n = r?.Phases.Count ?? 0, m = r?.Request.D.Length ?? 0;
         labelResult.Text = !has ? "" : busy ? (finder == null ? L.Loc(en: "Preparing the database", ja: "データベースを準備中") : L.Loc(en: "Searching", ja: "検索中")) : r == null ? ""
             : stale ? L.Loc(en: "The conditions have changed", ja: "条件が変わりました")
             : n == 0 ? L.Loc(en: $"No candidates, {count(m)}", ja: $"候補なし、ピーク {m} 本")
-            : n >= 200 ? L.Loc(en: $"Top {n} candidates, {count(m)}", ja: $"候補 {n} 件 (上位のみ)、ピーク {m} 本")
-            : L.Loc(en: n == 1 ? $"1 candidate, {count(m)}" : $"{n} candidates, {count(m)}", ja: $"候補 {n} 件、ピーク {m} 本");
+            : n >= 200 ? L.Loc(en: $"Top {n} phases, {count(m)}", ja: $"候補 {n} 相 (上位のみ)、ピーク {m} 本")
+            : L.Loc(en: $"{n} phase{(n == 1 ? "" : "s")} ({r.Total} {(r.Total == 1 ? "entry" : "entries")}), {count(m)}", ja: $"候補 {n} 相 ({r.Total} 件)、ピーク {m} 本");
         progressBar.Visible = busy;
         if (rows)
         {
             dataGridViewResult.Rows.Clear();
             if (valid)
-                foreach (var c in r.Rows)
-                {
-                    var row = dataGridViewResult.Rows[dataGridViewResult.Rows.Add(c.Name, $"{c.Matched} / {c.Used}", $"{c.Deviation * 100:f2} %", $"{(c.Scale - 1) * 100:+0.0;-0.0;0.0} %")];
-                    row.Cells[0].ToolTipText = c.Members > 1 ? $"{c.Name}\n" + L.Loc(en: $"{c.Members} similar entries are grouped", ja: $"似た登録 {c.Members} 件を 1 行にまとめています") : c.Name;
-                    row.Tag = c;
-                }
+                dataGridViewResult.Rows.AddRange([.. r.Phases.SelectMany(p => r.Expanded.Contains(p) ? p.Members.Select(m => new ResultRow(p, m, true)).Prepend(new ResultRow(p, p.Members[0], false)) : [new ResultRow(p, p.Members[0], false)]).Select(MakeRow)]);
             dataGridViewResult.ClearSelection();
-            foreach (DataGridViewRow row in dataGridViewResult.Rows) // 作り直しても、選んでいた行は選んだままにする
-                if (selected != null && row.Tag == selected) row.Selected = true;
+            var same = dataGridViewResult.Rows.Cast<DataGridViewRow>().Where(row => selected != null && (row.Tag as ResultRow)?.Candidate == selected).ToArray(); // 作り直しても、選んでいた行は選んだままにする
+            if (same.Length > 0) same[0].Selected = true;
         }
         ColumnStretch.Visible = r != null && r.Request.Stretch > 0;
 
@@ -737,7 +851,7 @@ public partial class FormPhaseFinder : FormBase
         buttonRetry.Text = back ? L.Loc(en: "Search without scaling", ja: "伸縮なしで再検索") : L.Loc(en: "Search with ±5 % scaling", ja: "格子の伸縮 ±5 % で再検索");
         labelRetry.Text = back ? L.Loc(en: "All the d-spacings are scaled by the same ratio. Accidental matches have also increased.", ja: "すべての d 値を同じ割合で伸縮しています。偶然一致する候補も増えています。")
             : L.Loc(en: "All the d-spacings are scaled by the same ratio. Accidental matches also increase.", ja: "すべての d 値を同じ割合で伸縮します。偶然一致する候補も増えます。");
-        labelPreview.Text = added != "" ? L.Loc(en: $"Added: {added}", ja: $"追加済み: {added}") : selected != null ? L.Loc(en: $"Selected: {selected.Name}", ja: $"選択中: {selected.Name}") : L.Loc(en: "None selected", ja: "未選択");
+        labelPreview.Text = added != "" ? L.Loc(en: $"Added: {added}", ja: $"追加済み: {added}") : selected != null ? L.Loc(en: $"Selected: {selectedText}", ja: $"選択中: {selectedText}") : L.Loc(en: "None selected", ja: "未選択");
         buttonAdd.Enabled = CanAdd(selected);
 
         SetNext(buttonPick, has && s.Manual && s.Hand.Count == 0 && !busy);
@@ -760,7 +874,7 @@ public partial class FormPhaseFinder : FormBase
             : selected != null ? L.Loc(en: $"The diffraction lines of {selected.Name}{(scaled == "" ? "" : $" (lattice scaled by {scaled})")} are shown. Press 'Add to crystal list' to keep it.", ja: $"{selected.Name} の回折線を{(scaled == "" ? "" : $"、格子を {scaled} 伸縮して")}表示しています。残すには「結晶リストに追加」を押してください。")
             : zero ? (r.Passed == 0 ? L.Loc(en: "No crystal satisfies the specified elements. Please review them.", ja: "元素の指定に合う結晶がありません。指定を見直してください。")
                 : m > 1 ? L.Loc(en: "No candidate matches two or more peaks.", ja: "2 本以上のピークが一致する候補はありません。") : L.Loc(en: "No candidate matches the peak.", ja: "ピークが一致する候補はありません。"))
-            : r != null ? L.Loc(en: "Select a candidate to show its diffraction lines on the profile.", ja: "候補を選ぶと、プロファイルに回折線を表示します。")
+            : r != null ? L.Loc(en: "Select a candidate to show its diffraction lines on the profile. ▸ opens the entries of the phase.", ja: "候補を選ぶと、プロファイルに回折線を表示します。▸ を押すと、その相の登録を開きます。")
             : s.Manual ? L.Loc(en: "Press 'Search' to find candidates by the positions of the selected peaks.", ja: "「検索」を押すと、選んだピークの位置から候補を検索します。")
             : L.Loc(en: "Press 'Search' to detect the peaks and find candidates by their positions.", ja: "「検索」を押すと、ピークを検出し、その位置から候補を検索します。");
         skipEvent = false;
