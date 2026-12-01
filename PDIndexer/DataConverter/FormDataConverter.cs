@@ -95,7 +95,7 @@ public partial class FormDataConverter : FormBase //260604Cl Form→FormBase (F1
         get => EDXControls.Select(c => c.EGC).ToArray();
         set
         {
-            for (int i = 0; i < EDXControls.Count && i < value.Length; i++)
+            for (int i = 0; value != null && i < EDXControls.Count && i < value.Length; i++) // 261201Cl null の条件を追加
                 EDXControls[i].EGC = value[i];
         }
     }
@@ -171,14 +171,14 @@ public partial class FormDataConverter : FormBase //260604Cl Form→FormBase (F1
         VisibleEDXSetting = WaveSource == WaveSource.Xray && WaveColor == WaveColor.FlatWhite;
     }
 
-    /// <summary>261201Cl 追加: nxs の設定を欄に入れる。channels は、ファイルにある検出器の番号。保存された値が無い検出器には、旧い設定 (legacy、並びの順) か既定値を使う</summary>
-    internal void SetEdxSettings(EdxSettings settings, int[] channels, double[][] legacy)
+    /// <summary>261201Cl 追加: nxs の設定を欄に入れる。channels は、ファイルにある検出器の番号。保存された値が無い検出器には既定値を使う</summary>
+    internal void SetEdxSettings(EdxSettings settings, int[] channels)
     {
         for (int i = 0; i < EDXControls.Count && i < channels.Length; i++)
         {
             var saved = settings.Detectors.FirstOrDefault(d => d.Channel == channels[i]);
             EDXControls[i].DetectorName = $"#{channels[i]}";
-            EDXControls[i].EGC = EdxReader.RepairEGC(saved?.EGC ?? (legacy != null && i < legacy.Length ? legacy[i] : null));
+            EDXControls[i].EGC = EdxReader.RepairEGC(saved?.EGC);
             EDXControls[i].Valid = channels.Length == 1 || (saved?.Valid ?? true);
         }
         LowEnergyCutoff = settings.CutoffEnabled;

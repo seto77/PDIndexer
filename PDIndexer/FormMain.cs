@@ -1307,6 +1307,9 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         Reg.RW(key, mode, () => EdxSettings); // 261201Cl 追加
         EdxSettings ??= new(); // 261201Cl 追加
         EdxSettings.Detectors = [.. (EdxSettings.Detectors ?? []).Where(d => d != null).DistinctBy(d => d.Channel)]; // 261201Cl 追加
+        // 261201Cl 追加: 旧い設定は、並びの順 = 検出器の番号として、全部を最初に 1 回だけ移す (開いたファイルの行の順で補うと、別の検出器の係数が入る)
+        if (mode == Reg.Mode.Read && EdxSettings.Detectors.Length == 0 && FileProperties?.ElementAtOrDefault((int)FileType.NXS) is { Valid: true, EGC: { Length: > 0 } legacyEgc })
+            EdxSettings.Detectors = [.. legacyEgc.Select((egc, i) => new EdxDetectorSetting { Channel = i, EGC = EdxReader.RepairEGC(egc) })];
 
         if (FileProperties == null)
         {
@@ -3369,7 +3372,13 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                 //formDataConverter.EDXDetectorNumber = detectorNum;
                 // 261201Cl 変更: 1 回だけ開き、検出器を番号 (channelNN) で区別する
                 using var nxs = ext == "nxs" ? new HDF(fileName) : null;
-                var histograms = nxs == null ? [] : EdxReader.FindHistograms(nxs);
+                (int Channel, HDF.H5DatasetAdv Dataset)[] histograms = [];
+                try { if (nxs != null) histograms = EdxReader.FindHistograms(nxs); }
+                catch (InvalidDataException ex) // 検出器の番号が重複する・読めない形のもの
+                {
+                    MessageBox.Show(this, $"{Path.GetFileName(fileName)}\n{ex.Message}", "PDIndexer", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
                 if (nxs != null && histograms.Length == 0)
                 {
                     toolStripStatusLabel1.Text = $"No histogram was found in {Path.GetFileName(fileName)}.";
@@ -3378,14 +3387,20 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                 int[] channels = [.. histograms.Select(h => h.Channel)];
                 formDataConverter.EDXDetectorNumber = Math.Max(1, histograms.Length);
                 formDataConverter.SetProperty(FileProperties[fileTypeNum]);
+                var otherCutoff = (formDataConverter.LowEnergyCutoff, formDataConverter.LowEnergyCutoffValue); // 261201Cl 追加: nxs 以外の形式で使う閾値
                 if (nxs != null)
-                    formDataConverter.SetEdxSettings(EdxSettings, channels, FileProperties[fileTypeNum].EGC); // 261201Cl 追加
+                    formDataConverter.SetEdxSettings(EdxSettings, channels); // 261201Cl 追加
 
-                if (!showFormDataConverter || formDataConverter.ShowDialog() == DialogResult.OK)
+                //if (!showFormDataConverter || formDataConverter.ShowDialog() == DialogResult.OK) // 261201Cl 変更前
+                var accepted = !showFormDataConverter || formDataConverter.ShowDialog() == DialogResult.OK; // 261201Cl 変更
+                if (nxs != null)
+                {
+                    if (accepted) formDataConverter.GetEdxSettings(EdxSettings, channels);
+                    (formDataConverter.LowEnergyCutoff, formDataConverter.LowEnergyCutoffValue) = otherCutoff; // nxs の閾値を、次に読む別の形式に使わない
+                }
+                if (accepted)
                 {
                     FileProperties[fileTypeNum] = formDataConverter.GetProperty();
-                    if (nxs != null)
-                        formDataConverter.GetEdxSettings(EdxSettings, channels); // 261201Cl 追加
 
                     if (ext == "ras")
                         dp.AddRange(XYFile.ReadRasFile(fileName));
@@ -3400,7 +3415,7 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                         {
                             if (!formDataConverter.EDXDetectorValid[n]) continue;
                             var pts = EdxReader.MakePoints(EdxReader.SumFrames(histograms[n].Dataset.Read<int[,]>()), formDataConverter.EGC[n],
-                                formDataConverter.LowEnergyCutoff, formDataConverter.LowEnergyCutoffValue, unit);
+                                EdxSettings.CutoffEnabled, EdxSettings.Cutoff, unit);
                             if (pts.Count == 0) continue;
                             dp.Add(new DiffractionProfile2
                             {

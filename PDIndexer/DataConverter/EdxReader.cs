@@ -64,14 +64,24 @@ internal static class EdxReader
         return pts;
     }
 
-    /// <summary>検出器のヒストグラムを、検出器の番号 (パスの channelNN) の順に返す。番号が読めない・重複するファイルでは、並びの順に 0 から振る</summary>
+    /// <summary>検出器のヒストグラムを、検出器の番号 (パスの channelNN) の順に返す。番号の付いたものがあれば、それだけを使う (ほかの装置の histogram は使わない)。
+    /// 番号の付いたものが 1 つも無いファイルでは、並びの順に 0 から振る。番号が重複する・読めない形のものがあるときは、黙って別の検出器に割り当てずに例外にする</summary>
     internal static (int Channel, HDF.H5DatasetAdv Dataset)[] FindHistograms(HDF nxs)
     {
-        var datasets = nxs.Datasets.Where(e => e.Path.EndsWith("/histogram") && e.DataType == typeof(int) && e.Space.Dimensions.Length == 2).ToArray();
-        var channels = datasets.Select(e => Regex.Match(e.Path, @"/channel(\d+)/histogram$") is { Success: true } m && int.TryParse(m.Groups[1].Value, out var c) ? c : -1).ToArray();
-        if (channels.Contains(-1) || channels.Distinct().Count() != channels.Length)
-            channels = [.. Enumerable.Range(0, datasets.Length)];
-        return [.. datasets.Select((e, i) => (channels[i], e)).OrderBy(e => e.Item1)];
+        static bool readable(HDF.H5DatasetAdv d) => d.DataType == typeof(int) && d.Space.Dimensions.Length == 2 && d.Space.Dimensions.All(n => n > 0);
+        var datasets = nxs.Datasets.Where(e => e.Path.EndsWith("/histogram")).ToArray();
+        var numbered = datasets.Select(e => (Match: Regex.Match(e.Path, @"/channel(\d+)/histogram$"), Dataset: e)).Where(t => t.Match.Success && t.Match.Groups[1].Length < 9)
+            .Select(t => (Channel: int.Parse(t.Match.Groups[1].Value), t.Dataset)).OrderBy(t => t.Channel).ToArray();
+        if (numbered.Length == 0)
+            return [.. datasets.Where(readable).Select((e, i) => (i, e))];
+        foreach (var (channel, d) in numbered)
+        {
+            if (!readable(d))
+                throw new System.IO.InvalidDataException($"{d.Path}: {d.DataType?.Name} [{string.Join(", ", d.Space.Dimensions)}] is not supported.");
+            if (numbered.Count(t => t.Channel == channel) > 1)
+                throw new System.IO.InvalidDataException($"Detector number {channel} appears more than once: {string.Join(", ", numbered.Where(t => t.Channel == channel).Select(t => t.Dataset.Path))}");
+        }
+        return numbered;
     }
 
     /// <summary>既知の壊れた既定値 [0, 0, 66.6, 0] (4 要素) を [0, 66.6, 0] に直す。ほかの値は変えない</summary>
