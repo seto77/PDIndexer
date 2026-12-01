@@ -10,12 +10,12 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using L = Crystallography.Localization;
+using T = PDIndexer.PhaseFinderText;
 
 namespace PDIndexer;
 
 /// <summary>261201Cl 追加 (試作): 「結晶相検索」。自動検出した (または手動で選んだ) ピークの位置から、データベースの結晶を検索する。
-/// 文言は日本語と英語だけ (画面が決まってから 11 言語にする)。変わらない文は Designer に日本語で書き、英語は SetEnglishTexts で替える</summary>
+/// 文言は PhaseFinderText (11 言語)。Designer の文は、デザイナーで見るための日本語で、起動時に SetTexts で入れ直す</summary>
 public partial class FormPhaseFinder : FormBase
 {
     [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
@@ -111,7 +111,7 @@ public partial class FormPhaseFinder : FormBase
     public FormPhaseFinder()
     {
         InitializeComponent();
-        if (System.Threading.Thread.CurrentThread.CurrentUICulture.TwoLetterISOLanguageName != "ja") SetEnglishTexts();
+        SetTexts();
         skipEvent = true;
         comboBoxTolerance.SelectedIndex = 1;
         comboBoxStretch.SelectedIndex = 0;
@@ -119,52 +119,47 @@ public partial class FormPhaseFinder : FormBase
         skipEvent = false;
     }
 
-    /// <summary>変わらない文の英語 (日本語は Designer にある)</summary>
-    private void SetEnglishTexts()
+    /// <summary>変わらない文を入れる</summary>
+    private void SetTexts()
     {
-        Text = "Phase Finder";
-        groupBoxPeaks.Text = "Peaks to search with";
-        radioButtonAuto.Text = "Automatic";
-        radioButtonManual.Text = "Manual";
-        buttonPick.Text = "Pick on profile";
-        buttonFinishPick.Text = "Done";
-        buttonClearManual.Text = "Delete all";
-        buttonCopy.Text = "Copy automatic peaks";
-        buttonReplace.Text = "Replace";
-        buttonReplaceCancel.Text = "Cancel";
-        buttonElements.Text = "Elements...";
-        buttonFind.Text = "Search";
-        buttonStop.Text = "Stop";
-        labelTolerance.Text = "d-spacing tolerance";
-        labelStretch.Text = "Lattice scaling";
-        labelSensitivity.Text = "Sensitivity";
-        comboBoxTolerance.Items[1] = "0.5 % (default)";
-        comboBoxStretch.Items[0] = "0 % (default)";
-        (comboBoxSensitivity.Items[0], comboBoxSensitivity.Items[1], comboBoxSensitivity.Items[2]) = ("Low", "Medium (default)", "High");
-        ColumnSpaceGroup.HeaderText = "Space group";
-        (ColumnName.HeaderText, ColumnMatched.HeaderText, ColumnDeviation.HeaderText, ColumnStretch.HeaderText) = ("Crystal", "Matched", "Deviation", "Scaling");
-        ColumnMatched.ToolTipText = "Number of matched peaks / number of peaks used in the search";
-        ColumnDeviation.ToolTipText = "RMS of the relative d-spacing differences of the matched peaks";
-        ColumnStretch.ToolTipText = "Scaling of the candidate lattice to fit the observation";
-        ColumnAgreement.HeaderText = "Agreement";
-        ColumnAgreement.ToolTipText = "0 to 100. How much of the heights of the peaks used in the search the phase covers,\nminus the expected lines that are missing in the profile.\nLines hidden by other peaks are not penalized.\nIt is neither a probability nor a phase fraction, and cannot be compared between profiles.";
-        checkBoxLive.Text = "Search again whenever something changes";
-        toolTip.SetToolTip(checkBoxLive, "After the first search, search again automatically whenever\r\nthe peaks, elements, etc. are changed. When a search takes\r\nmore than 1 s, it is not repeated automatically (press 'Search').");
-        checkBoxCod.Text = "Search COD, too";
-        toolTip.SetToolTip(checkBoxCod, "Search COD (about 500,000 entries) in addition to AMCSD\r\n(minerals etc.). The first use takes time to download and\r\nload it. It is shared with the 'Crystal parameter' window.");
-        toolTip.SetToolTip(checkBoxKnown, "Do not use the peaks explained by the crystals checked in\r\nthe crystal list (phases already added, pressure standards,\r\netc.), and look for the next phase with the other peaks.\r\nThe marks of the excluded peaks become hollow.");
-        checkBoxVerify.Text = "Compare the lines of candidates with the profile";
-        toolTip.SetToolTip(checkBoxVerify, "Calculate the diffraction lines and intensities of the\r\ncandidates, and rank them by whether the expected lines\r\nare in the profile (only for profiles measured in 2θ\r\nwith monochromatic X-rays). Turn it off when the intensities are\r\nnot reliable, e.g. strong preferred orientation.");
-        linkLabelMore.Text = "More";
-        toolTip.SetToolTip(linkLabelMinor, "Phases much less likely than the others are normally not\r\nlisted. Show them to look for a minor phase in a mixture.");
-        buttonAdd.Text = "&Add to crystal list";
-        toolTip.SetToolTip(buttonPick, "Pick peaks on the profile. Press Esc to finish.\r\nCtrl+click (or double-click): add\r\nClick: select\r\nCtrl+right-click: delete\r\nThe position snaps to the nearby top (except while\r\nAlt is pressed).");
-        toolTip.SetToolTip(buttonCopy, "Copy the automatically detected peaks to the manual\r\nselection, so that you can edit them before searching.\r\nThe automatic peaks are kept as they are.");
-        toolTip.SetToolTip(buttonElements, "Open the periodic table to choose which elements must\r\nbe included (blue) or excluded (red). For only Si and O,\r\nexclude all the elements and set Si and O back to yellow.");
-        toolTip.SetToolTip(comboBoxTolerance, "An observed d-spacing matches one in the database when\r\ntheir relative difference is within this tolerance.");
-        toolTip.SetToolTip(comboBoxStretch, "For samples with a contracted or expanded lattice (high\r\npressure, high temperature, etc.), all the d-spacings of\r\na candidate are scaled by the same ratio. A larger range\r\nalso increases accidental matches.");
-        toolTip.SetToolTip(comboBoxSensitivity, "A higher sensitivity detects weaker peaks\r\n(and more of them).");
-        toolTip.SetToolTip(buttonAdd, "Add the selected candidate to the crystal list.\r\nThe list is not changed until you press this.");
+        Text = T.Title;
+        groupBoxPeaks.Text = T.Peaks;
+        radioButtonAuto.Text = T.Automatic;
+        radioButtonManual.Text = T.Manual;
+        buttonPick.Text = T.Pick;
+        buttonFinishPick.Text = T.Done;
+        buttonClearManual.Text = T.DeleteAll;
+        buttonCopy.Text = T.CopyAuto;
+        buttonReplace.Text = T.Replace;
+        buttonReplaceCancel.Text = T.Cancel;
+        buttonElements.Text = T.Elements;
+        buttonFind.Text = T.Search;
+        buttonStop.Text = T.Stop;
+        labelTolerance.Text = T.Tolerance;
+        labelStretch.Text = T.Scaling;
+        labelSensitivity.Text = T.Sensitivity;
+        comboBoxTolerance.Items[1] = T.TolerancePoint5;
+        comboBoxStretch.Items[0] = T.Scaling0;
+        (comboBoxSensitivity.Items[0], comboBoxSensitivity.Items[1], comboBoxSensitivity.Items[2]) = (T.Low, T.Medium, T.High);
+        checkBoxVerify.Text = T.Verify;
+        checkBoxLive.Text = T.Live;
+        checkBoxCod.Text = T.Cod;
+        linkLabelMore.Text = T.More;
+        buttonAdd.Text = T.Add;
+        (ColumnName.HeaderText, ColumnSpaceGroup.HeaderText, ColumnMatched.HeaderText, ColumnAgreement.HeaderText, ColumnDeviation.HeaderText, ColumnStretch.HeaderText) = (T.ColumnName, T.ColumnSpaceGroup, T.ColumnMatched, T.ColumnAgreement, T.ColumnDeviation, T.ColumnStretch);
+        (ColumnMatched.ToolTipText, ColumnAgreement.ToolTipText, ColumnDeviation.ToolTipText, ColumnStretch.ToolTipText) = (T.MatchedTip, T.AgreementTip, T.DeviationTip, T.StretchTip);
+        toolTip.SetToolTip(checkBoxKnown, T.KnownTip);
+        toolTip.SetToolTip(buttonPick, T.PickTip);
+        toolTip.SetToolTip(buttonCopy, T.CopyTip);
+        toolTip.SetToolTip(buttonElements, T.ElementsTip);
+        toolTip.SetToolTip(comboBoxTolerance, T.ToleranceTip);
+        toolTip.SetToolTip(comboBoxStretch, T.ScalingTip);
+        toolTip.SetToolTip(comboBoxSensitivity, T.SensitivityTip);
+        toolTip.SetToolTip(checkBoxVerify, T.VerifyTip);
+        toolTip.SetToolTip(checkBoxLive, T.LiveTip);
+        toolTip.SetToolTip(checkBoxCod, T.CodTip);
+        toolTip.SetToolTip(linkLabelMinor, T.MinorTip);
+        toolTip.SetToolTip(buttonAdd, T.AddTip);
     }
 
     #region 開く・閉じる
@@ -366,7 +361,7 @@ public partial class FormPhaseFinder : FormBase
                 g.FillPolygon(Brushes.White, diamond);
                 g.DrawPolygon(pen, diamond);
             }
-            var caption = L.Loc(en: $"Candidate: {selectedText}", ja: $"候補: {selectedText}");
+            var caption = T.Candidate(selectedText);
             using var back = new SolidBrush(Color.FromArgb(200, Color.White)); // 曲線に重なっても読めるように
             void write(string text, Brush brush, float cx)
             {
@@ -377,7 +372,7 @@ public partial class FormPhaseFinder : FormBase
             if (previewClassified)
             {
                 float cx = 48 + g.MeasureString(caption, font).Width + 8;
-                foreach (var (text, brush) in new[] { (L.Loc(en: "◇ peak found", ja: "◇ 対応するピークあり"), Brushes.DarkOrange), (L.Loc(en: "◇ undecided (overlap, weak)", ja: "◇ 判定保留（重なり・微弱）"), Brushes.Gray), (L.Loc(en: "× too low or missing", ja: "× 予想より低い、またはピークなし"), Brushes.Red) })
+                foreach (var (text, brush) in new[] { (T.Found, Brushes.DarkOrange), (T.Undecided, Brushes.Gray), (T.Missing, Brushes.Red) })
                 {
                     write(text, brush, cx);
                     cx += g.MeasureString(text, font).Width + 8;
@@ -418,7 +413,7 @@ public partial class FormPhaseFinder : FormBase
         {
             using var brush = new SolidBrush(Color.FromArgb(235, SystemColors.Info));
             g.FillRectangle(brush, 0, 0, size.Width, BannerHeight);
-            g.DrawString(L.Loc(en: $"{target.Name}: Ctrl+click or double-click to add, click to select, Ctrl+right-click to delete. Esc to finish.", ja: $"{target.Name}: Ctrl+クリック または ダブルクリックで追加、クリックで選択、Ctrl+右クリックで削除。Esc で終了。"), font, SystemBrushes.InfoText, 6, 3);
+            g.DrawString(T.Banner(target.Name), font, SystemBrushes.InfoText, 6, 3);
         }
     }
     #endregion
@@ -528,20 +523,19 @@ public partial class FormPhaseFinder : FormBase
     private string ElementSummary()
     {
         byte[] inc = Required, exc = Excluded;
-        var sep = L.Loc(en: ", ", ja: "・");
-        string join(IEnumerable<byte> z) => string.Join(sep, z.Select(n => AtomStatic.AtomicName(n)));
-        if (inc.Length == 0 && exc.Length == 0) return L.Loc(en: "Any", ja: "指定なし");
+        string join(IEnumerable<byte> z) => T.Join(z.Select(n => AtomStatic.AtomicName(n)));
+        if (inc.Length == 0 && exc.Length == 0) return T.AnyElement;
         if (exc.Length > 55)
         {
             var allowed = Enumerable.Range(1, 111).Select(z => (byte)z).Where(z => !exc.Contains(z)).ToArray();
-            if (allowed.Length == 0) return L.Loc(en: "No element is allowed", ja: "含められる元素がありません");
-            var only = allowed.Length <= 6 ? L.Loc(en: $"Only {join(allowed)}", ja: $"{join(allowed)} のみ") : L.Loc(en: $"Only {allowed.Length} elements", ja: $"{allowed.Length} 元素のみ");
-            return inc.Length == 0 ? only : only + L.Loc(en: $" (include {join(inc)})", ja: $" ({join(inc)} を含む)");
+            if (allowed.Length == 0) return T.NoElement;
+            var only = allowed.Length <= 6 ? T.Only(join(allowed)) : T.OnlyCount(allowed.Length);
+            return inc.Length == 0 ? only : only + T.Including(join(inc));
         }
         var t = new List<string>();
-        if (inc.Length > 0) t.Add(L.Loc(en: $"Include {join(inc)}", ja: $"{join(inc)} を含む"));
-        if (exc.Length > 0) t.Add(exc.Length <= 6 ? L.Loc(en: $"Exclude {join(exc)}", ja: $"{join(exc)} を除外") : L.Loc(en: $"Exclude {join(exc.Take(3))}, … ({exc.Length} elements)", ja: $"{join(exc.Take(3))} など {exc.Length} 元素を除外"));
-        return string.Join(L.Loc(en: "; ", ja: "、"), t);
+        if (inc.Length > 0) t.Add(T.Include(join(inc)));
+        if (exc.Length > 0) t.Add(exc.Length <= 6 ? T.Exclude(join(exc)) : T.ExcludeMany(join(exc.Take(3)), exc.Length));
+        return string.Join(T.Semicolon, t);
     }
 
     private void buttonDetails_Click(object sender, EventArgs e)
@@ -677,7 +671,7 @@ public partial class FormPhaseFinder : FormBase
             if (!manual) s.Searched = true;
             if (Peaks.Length == 0)
             {
-                message = L.Loc(en: "No peak was found. Raise the sensitivity, or use 'Manual'.", ja: "ピークが見つかりません。「検出感度」を上げるか、「手動選択」で選んでください。");
+                message = T.NoPeak;
                 return;
             }
             if (finder == null || checkBoxCod.Checked && !finder.HasCod)
@@ -819,11 +813,11 @@ public partial class FormPhaseFinder : FormBase
             try
             {
                 if (!db.AMCSD_Checked) db.AMCSD_Checked = true; // 読み込みが始まる
-                else if (db.Enabled) throw new InvalidOperationException(L.Loc(en: "AMCSD could not be loaded.", ja: "AMCSD を読み込めませんでした。"));
+                else if (db.Enabled) throw new InvalidOperationException(T.CannotLoad("AMCSD"));
                 await loaded.Task.WaitAsync(TimeSpan.FromMinutes(2), token);
             }
             finally { db.ProgressChanged -= changed; }
-            if (!hasAmcsd()) throw new InvalidOperationException(L.Loc(en: "AMCSD could not be loaded.", ja: "AMCSD を読み込めませんでした。"));
+            if (!hasAmcsd()) throw new InvalidOperationException(T.CannotLoad("AMCSD"));
         }
         byte[][] rows(Crystal2.DataType type) => [.. Enumerable.Range(0, db.Table.Count).Where(i => db.Table.GetDataType(i) == (byte)type).Select(i => (byte[])db.Table.Rows[i][0])];
         byte[][] cod = [];
@@ -842,7 +836,7 @@ public partial class FormPhaseFinder : FormBase
                 skipEvent = true;
                 checkBoxCod.Checked = false;
                 skipEvent = false;
-                throw new InvalidOperationException(L.Loc(en: "COD could not be loaded.", ja: "COD を読み込めませんでした。"));
+                throw new InvalidOperationException(T.CannotLoad("COD"));
             }
         }
         var amcsd = rows(Crystal2.DataType.AMCSD);
@@ -954,7 +948,7 @@ public partial class FormPhaseFinder : FormBase
         var authors = (c.auth ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         var author = authors.Length == 0 ? "" : System.Text.RegularExpressions.Regex.Replace(authors[0], @"(\s+[A-Z]{1,2}\.?)+$", "");
         var year = System.Text.RegularExpressions.Regex.Match(c.jour ?? "", @"\((\d{4})\)");
-        return $"{author}{(authors.Length > 1 ? L.Loc(en: " et al.", ja: " ほか") : "")}{(year.Success ? $" ({year.Groups[1].Value})" : "")}";
+        return $"{author}{(authors.Length > 1 ? T.EtAl : "")}{(year.Success ? $" ({year.Groups[1].Value})" : "")}";
     }
 
     /// <summary>登録 1 件の見出し: 著者 (年) と、測定の温度・圧力。無ければ化学式</summary>
@@ -1101,18 +1095,17 @@ public partial class FormPhaseFinder : FormBase
         SuspendLayout();
         tableLayoutPanelRoot.SuspendLayout();
         skipEvent = true;
-        labelTarget.Text = has ? target.Name : L.Loc(en: "No profile", ja: "プロファイルなし");
+        labelTarget.Text = has ? target.Name : T.NoProfile;
         labelAxis.Text = AxisText;
         groupBoxPeaks.Enabled = has;
         radioButtonAuto.Checked = !has || !s.Manual;
         radioButtonManual.Checked = has && s.Manual;
-        string count(int n) => L.Loc(en: n == 1 ? "1 peak" : $"{n} peaks", ja: $"{n} 本");
-        labelAutoCount.Text = s?.Auto == null ? "" : count(s.Auto.Length);
-        labelManualCount.Text = s == null || s.Hand.Count == 0 && !s.Manual ? "" : count(s.Hand.Count);
+        labelAutoCount.Text = s?.Auto == null ? "" : T.Count(s.Auto.Length);
+        labelManualCount.Text = s == null || s.Hand.Count == 0 && !s.Manual ? "" : T.Count(s.Hand.Count);
         buttonCopy.Visible = has && s.Manual && s.Auto is { Length: > 0 } && !replacing && !Picking;
         buttonCopy.Enabled = !busy;
         tableLayoutPanelReplace.Visible = replacing;
-        labelReplace.Text = replacing ? L.Loc(en: $"Replace your {count(s.Hand.Count)} with the {s.Auto.Length} automatic ones?", ja: $"現在の {s.Hand.Count} 本を、自動検出の {s.Auto.Length} 本に置き換えますか?") : "";
+        labelReplace.Text = replacing ? T.AskReplace(s.Hand.Count, s.Auto.Length) : "";
         tableLayoutPanelPick.Visible = has && s.Manual;
         buttonPick.Visible = !Picking;
         buttonFinishPick.Visible = Picking;
@@ -1122,37 +1115,37 @@ public partial class FormPhaseFinder : FormBase
         int known = has ? CheckedCrystals.Length : 0;
         checkBoxKnown.Visible = known > 0;
         checkBoxKnown.Enabled = !busy;
-        checkBoxKnown.Text = L.Loc(en: $"Exclude peaks of the checked crystals ({known})", ja: $"チェックした結晶 ({known}) のピークを除く");
+        checkBoxKnown.Text = T.Known(known);
 
         buttonElements.Enabled = has && !busy && !Picking;
         labelElements.Text = ElementSummary();
         buttonFind.Enabled = has && !busy && !editing && (!s.Manual || s.Hand.Count > 0);
         buttonStop.Visible = busy;
         buttonDetails.Enabled = has && !busy && !Picking;
-        buttonDetails.Text = (detailsOpen ? "▾ " : "▸ ") + L.Loc(en: "Options", ja: "詳細設定");
+        buttonDetails.Text = (detailsOpen ? "▾ " : "▸ ") + T.Options;
         tableLayoutPanelDetailItems.Visible = detailsOpen;
         tableLayoutPanelDetailItems.Enabled = buttonDetails.Enabled;
         labelSensitivity.Visible = comboBoxSensitivity.Visible = !has || !s.Manual;
         var differ = new List<string>();
-        if (comboBoxTolerance.SelectedIndex != 1) differ.Add(L.Loc(en: $"tolerance {comboBoxTolerance.Text}", ja: $"許容誤差 {comboBoxTolerance.Text}"));
-        if (comboBoxStretch.SelectedIndex != 0) differ.Add(L.Loc(en: $"scaling {comboBoxStretch.Text}", ja: $"伸縮 {comboBoxStretch.Text}"));
-        if (comboBoxSensitivity.SelectedIndex != 1) differ.Add(L.Loc(en: $"sensitivity {comboBoxSensitivity.Text}", ja: $"感度 {comboBoxSensitivity.Text}"));
-        if (!checkBoxVerify.Checked) differ.Add(L.Loc(en: "no comparison with the profile", ja: "照合なし"));
-        if (!checkBoxLive.Checked) differ.Add(L.Loc(en: "no automatic search", ja: "自動の検索なし"));
-        if (checkBoxCod.Checked) differ.Add(L.Loc(en: "with COD", ja: "COD も検索"));
-        labelDetails.Text = differ.Count == 0 ? L.Loc(en: "default", ja: "既定") : string.Join(L.Loc(en: ", ", ja: "、"), differ);
+        if (comboBoxTolerance.SelectedIndex != 1) differ.Add(T.ToleranceIs(comboBoxTolerance.Text));
+        if (comboBoxStretch.SelectedIndex != 0) differ.Add(T.ScalingIs(comboBoxStretch.Text));
+        if (comboBoxSensitivity.SelectedIndex != 1) differ.Add(T.SensitivityIs(comboBoxSensitivity.Text));
+        if (!checkBoxVerify.Checked) differ.Add(T.NoVerify);
+        if (!checkBoxLive.Checked) differ.Add(T.NoLive);
+        if (checkBoxCod.Checked) differ.Add(T.WithCod);
+        labelDetails.Text = differ.Count == 0 ? T.Default : string.Join(T.Comma, differ);
 
         int n = r?.Phases.Count ?? 0, m = r?.Request.D.Length ?? 0;
         var list = r?.Shown ?? [];
-        labelResult.Text = !has ? "" : busy ? (finder == null || checkBoxCod.Checked && !finder.HasCod ? L.Loc(en: "Preparing the database", ja: "データベースを準備中") : L.Loc(en: "Searching", ja: "検索中")) : r == null ? ""
-            : waiting ? L.Loc(en: "Updating", ja: "更新中")
-            : stale ? L.Loc(en: "The conditions have changed", ja: "条件が変わりました")
-            : n == 0 ? L.Loc(en: $"No candidates, {count(m)}", ja: $"候補なし、ピーク {m} 本")
-            : list.Count > r.Limit ? L.Loc(en: $"Top {r.Limit} of {list.Count} phases, {count(m)}", ja: $"候補 {list.Count} 相のうち上位 {r.Limit} 相、ピーク {m} 本")
-            : L.Loc(en: $"{list.Count} phase{(list.Count == 1 ? "" : "s")}, {count(m)}", ja: $"候補 {list.Count} 相、ピーク {m} 本");
+        labelResult.Text = !has ? "" : busy ? (finder == null || checkBoxCod.Checked && !finder.HasCod ? T.Preparing : T.Searching) : r == null ? ""
+            : waiting ? T.Updating
+            : stale ? T.Changed
+            : n == 0 ? T.NoCandidates(m)
+            : list.Count > r.Limit ? T.Top(r.Limit, list.Count, m)
+            : T.Phases(list.Count, m);
         int minor = valid ? n - r.Phases.Count(p => !p.Minor) : 0;
         linkLabelMinor.Visible = minor > 0;
-        linkLabelMinor.Text = minor == 0 ? "" : r.ShowMinor ? L.Loc(en: "Hide less likely ones", ja: "見込みの小さい相を隠す") : L.Loc(en: $"Show {minor} less likely", ja: $"ほかの {minor} 相も表示");
+        linkLabelMinor.Text = minor == 0 ? "" : r.ShowMinor ? T.HideMinor : T.ShowMinor(minor);
         linkLabelMore.Visible = valid && list.Count > r.Limit;
         progressBar.Visible = busy;
         if (rows && (r != tableResult || valid != tableValid || r?.Limit != tableLimit || r?.ShowMinor != tableMinor))
@@ -1176,10 +1169,10 @@ public partial class FormPhaseFinder : FormBase
 
         bool canRetry = zero && r.Passed > 0 && r.Request.D.Length >= 3 && Stretch == 0, back = valid && Stretch > 0;
         tableLayoutPanelRetry.Visible = canRetry || back;
-        buttonRetry.Text = back ? L.Loc(en: "Search without scaling", ja: "伸縮なしで再検索") : L.Loc(en: "Search with ±5 % scaling", ja: "格子の伸縮 ±5 % で再検索");
-        labelRetry.Text = back ? L.Loc(en: "All the d-spacings are scaled by the same ratio. Accidental matches have also increased.", ja: "すべての d 値を同じ割合で伸縮しています。偶然一致する候補も増えています。")
-            : L.Loc(en: "All the d-spacings are scaled by the same ratio. Accidental matches also increase.", ja: "すべての d 値を同じ割合で伸縮します。偶然一致する候補も増えます。");
-        labelPreview.Text = added != "" ? L.Loc(en: $"Added: {added}", ja: $"追加済み: {added}") : selected != null ? L.Loc(en: $"Selected: {selectedText}", ja: $"選択中: {selectedText}") : L.Loc(en: "None selected", ja: "未選択");
+        buttonRetry.Text = back ? T.RetryBack : T.Retry;
+        labelRetry.Text = back ? T.RetryBackNote
+            : T.RetryNote;
+        labelPreview.Text = added != "" ? T.Added(added) : selected != null ? T.Selected(selectedText) : T.NoneSelected;
         buttonAdd.Enabled = CanAdd(selected);
 
         SetNext(buttonPick, has && s.Manual && s.Hand.Count == 0 && !busy);
@@ -1188,24 +1181,24 @@ public partial class FormPhaseFinder : FormBase
         SetNext(buttonAdd, buttonAdd.Enabled);
 
         var scaled = selected == null || selected.Scale == 1 ? "" : $"{(selected.Scale - 1) * 100:+0.0;-0.0} %";
-        labelGuide.Text = !has ? L.Loc(en: "Read a profile in the main window.", ja: "メイン画面でプロファイルを読み込んでください。")
-            : busy ? L.Loc(en: $"Searching for candidates for {target.Name}.", ja: $"{target.Name} の候補を検索しています。")
-            : editing ? L.Loc(en: "Specify the elements in the periodic table and press OK.", ja: "周期表で元素を指定して、OK を押してください。")
+        labelGuide.Text = !has ? T.GuideRead
+            : busy ? T.GuideSearching(target.Name)
+            : editing ? T.GuideElements
             : message != "" ? message
-            : Picking ? L.Loc(en: "Ctrl+click (or double-click) peaks of the profile to add them. Press Esc to finish.", ja: "プロファイルのピークを Ctrl+クリック (またはダブルクリック) で追加します。Esc で終了します。")
-            : replacing ? L.Loc(en: "Your manual selection will be replaced with the automatic peaks.", ja: "現在の手動選択を、自動検出の結果に置き換えます。")
-            : added != "" ? (valid && r.Explained.Length > 0 ? L.Loc(en: $"{added} was added to the crystal list. The candidates are for the peaks other than those with hollow marks.", ja: $"{added} を結晶リストに追加しました。候補は、白抜きの印のピークを除いて検索したものです。") : L.Loc(en: $"{added} was added to the crystal list.", ja: $"{added} を結晶リストに追加しました。"))
-            : !shown ? L.Loc(en: "This profile is not shown. Check it in the profile list.", ja: "このプロファイルは表示されていません。プロファイルリストでチェックしてください。")
-            : s.Manual && s.Hand.Count == 0 ? L.Loc(en: "Press 'Pick on profile', or select 'Automatic'.", ja: "「プロファイル上で選ぶ」を押すか、「自動検出」を選んでください。")
-            : stale && !waiting ? L.Loc(en: "The conditions have changed. Press 'Search' again.", ja: "条件が変わりました。もう一度「検索」を押してください。")
-            : selected != null && !buttonAdd.Enabled ? L.Loc(en: $"{selected.Name} is already in the crystal list.", ja: $"{selected.Name} は、結晶リストに追加済みです。")
-            : selected != null ? L.Loc(en: $"The diffraction lines of {selected.Name}{(scaled == "" ? "" : $" (lattice scaled by {scaled})")} are shown. Press 'Add to crystal list' to keep it.", ja: $"{selected.Name} の回折線を{(scaled == "" ? "" : $"、格子を {scaled} 伸縮して")}表示しています。残すには「結晶リストに追加」を押してください。")
-            : zero ? (m == 0 ? L.Loc(en: "All the peaks are explained by the crystals checked in the crystal list.", ja: "すべてのピークが、結晶リストでチェックした結晶で説明できます。")
-                : r.Passed == 0 ? L.Loc(en: "No crystal satisfies the specified elements. Please review them.", ja: "元素の指定に合う結晶がありません。指定を見直してください。")
-                : m > 1 ? L.Loc(en: "No candidate matches two or more peaks.", ja: "2 本以上のピークが一致する候補はありません。") : L.Loc(en: "No candidate matches the peak.", ja: "ピークが一致する候補はありません。"))
-            : r != null ? L.Loc(en: "Select a candidate to show its diffraction lines on the profile. ▸ opens the entries of the phase.", ja: "候補を選ぶと、プロファイルに回折線を表示します。▸ を押すと、その相の登録を開きます。")
-            : s.Manual ? L.Loc(en: "Press 'Search' to find candidates by the positions of the selected peaks.", ja: "「検索」を押すと、選んだピークの位置から候補を検索します。")
-            : L.Loc(en: "Press 'Search' to detect the peaks and find candidates by their positions.", ja: "「検索」を押すと、ピークを検出し、その位置から候補を検索します。");
+            : Picking ? T.GuidePicking
+            : replacing ? T.GuideReplace
+            : added != "" ? (valid && r.Explained.Length > 0 ? T.GuideAddedNext(added) : T.GuideAdded(added))
+            : !shown ? T.GuideHidden
+            : s.Manual && s.Hand.Count == 0 ? T.GuideManual0
+            : stale && !waiting ? T.GuideStale
+            : selected != null && !buttonAdd.Enabled ? T.GuideInList(selected.Name)
+            : selected != null ? T.GuideSelected(selected.Name, scaled)
+            : zero ? (m == 0 ? T.GuideExplained
+                : r.Passed == 0 ? T.GuideNoElements
+                : m > 1 ? T.GuideNoMatch(false) : T.GuideNoMatch(true))
+            : r != null ? T.GuideSelect
+            : s.Manual ? T.GuideManual
+            : T.GuideAuto;
         skipEvent = false;
         tableLayoutPanelRoot.ResumeLayout();
         ResumeLayout();
