@@ -3277,6 +3277,17 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         toolStripStatusLabel1.Text = $"Time taken to read profiles: {stopwatch.ElapsedMilliseconds / 1000.0:f1} sec.";
     }
 
+    /// <summary>261201Cl 追加: XML のルートの要素の名前。XML として読めないときは null</summary>
+    private static string RootElementName(string fileName)
+    {
+        try
+        {
+            using var reader = System.Xml.XmlReader.Create(fileName, new System.Xml.XmlReaderSettings { DtdProcessing = System.Xml.DtdProcessing.Ignore, CheckCharacters = false });
+            return reader.MoveToContent() == System.Xml.XmlNodeType.Element ? reader.LocalName : null;
+        }
+        catch { return null; }
+    }
+
     public void readProfile(string fileName, bool showFormDataConverter = true, bool isChecked = true, bool isDrawn = true, bool changePos = true)
     {
         if (InvokeRequired)//別スレッド(ファイル更新監視スレッド)から呼び出されたとき Invokeして呼びなおす
@@ -3315,7 +3326,7 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                 if (dp.Count is 0) //260317Cl == 0 → is 0
                     return;
                 // 261201Cl 追加: 拡張子が pdi2 でも、中身が現行の形 (ArrayOfDiffractionProfile2) でないものは、旧い形式として読まれている
-                bool legacyPdi = ext == "pdi" || !File.ReadLines(fileName).Take(5).Any(l => l.Contains("ArrayOfDiffractionProfile2"));
+                bool legacyPdi = ext == "pdi" || RootElementName(fileName) != "ArrayOfDiffractionProfile2";
                 //for (int i = 0; i < dp.Count; i++) // 261201Cl 変更前: 現行の pdi2 でも、波長の換算・背景の差し引きの解除・両端の強度 0 の点の削除をしていた (保存し直すと測定点と設定が失われた)
                 for (int i = 0; legacyPdi && i < dp.Count; i++) // 261201Cl 変更: 旧い形式 (pdi) だけにする。pdi2 は保存した内容のまま読み、両端の 0 は最初の表示範囲からだけ外す (この下)
                 {
@@ -3352,6 +3363,20 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                     foreach (var d in dp)
                         if (d.BgMode == BackgroundMode.ReferrenceProfile)
                             d.SubtractBackground = false;
+
+                // 261201Cl 追加: 一覧に加える前に (単一モードでは、加えるときに今の測定が消える)、背景を計算できるかを確かめる。できないものは、背景をオフにして読む (制御点は残る)
+                var failedBackgrounds = new List<string>();
+                foreach (var d in dp.Where(d => d.SubtractBackground))
+                    try { d.SetConvertedProfile(d.SrcProperty); }
+                    catch
+                    {
+                        d.SubtractBackground = false;
+                        failedBackgrounds.Add(d.Name);
+                    }
+                if (failedBackgrounds.Count > 0)
+                    toolStripStatusLabel1.Text = Crystallography.Localization.Loc(
+                        en: $"The background could not be calculated, so the subtraction was turned off: {string.Join(", ", failedBackgrounds.Take(5))}",
+                        ja: $"背景を計算できないので、背景の差し引きをオフにしました: {string.Join(", ", failedBackgrounds.Take(5))}");
             }
             #endregion
 
@@ -3477,13 +3502,14 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
             if (dp.Count > 0)
             {
                 //処理時間短縮のために、最後から一つ手前のDiffractionProfileまでを一気に入力
+                var skipped = skipAxisPropertyChangedEvent; // 261201Cl 追加
                 skipAxisPropertyChangedEvent = true;
                 try // 261201Cl 追加
                 {
                     for (int i = 0; i < dp.Count - 1; i++)
                         AddProfileToCheckedListBox(dp[i], checkBoxAll.Checked, false, false);
                 }
-                finally { skipAxisPropertyChangedEvent = false; }
+                finally { skipAxisPropertyChangedEvent = skipped; } // 261201Cl 変更: 複数のファイルをまとめて読んでいる間は、止めたままにする
                 AddProfileToCheckedListBox(dp[^1], checkBoxAll.Checked, true, false);
 
                 // 261201Cl 追加: pdi2 の両端に強度 0 の点が続くとき (積分の範囲に画素が無い所など)、点は残し、最初の表示範囲だけをその内側にする
@@ -3503,8 +3529,13 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                         }
                         if (last < 0) continue;
                         foreach (var x in HorizontalAxisConverter.Convert([pt[first].X, pt[last].X], d.SrcProperty, HorizontalAxisProperty))
-                            if (double.IsFinite(x))
-                                (x0, x1) = (Math.Min(x0, x), Math.Max(x1, x));
+                        {
+                            var shown = x + (d.IsShiftX ? d.ShiftX : 0);
+                            if (d.DoesTwoThetaOffset && AxisMode == HorizontalAxis.Angle && Math.Tan(shown / 360 * Math.PI) is var tan) // 共有の SetConvertedProfile と同じ式
+                                shown += d.TwoThetaOffsetCoeff0 + d.TwoThetaOffsetCoeff1 * tan + d.TwoThetaOffsetCoeff2 * tan * tan;
+                            if (double.IsFinite(shown))
+                                (x0, x1) = (Math.Min(x0, shown), Math.Max(x1, shown));
+                        }
                     }
                     if (hasZeroEnds && x0 < x1)
                     {
