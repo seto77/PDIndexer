@@ -154,7 +154,7 @@ Some equations of state (EOS) have no temperature term in the original paper (is
 
 ### After updating, some values or operations differ from before.
 
-The version for .NET 11 (December 2026 and later) corrects many errors in the calculations and in the handling of files, so some values and operations have changed. The main changes are as follows.
+The version for .NET 11 (December 2026 and later) corrects many errors in the calculations and in the handling of files, so some values and operations have changed. The main changes are as follows (see [Release notes](../release-notes.md) for the details).
 
 - For `.nxs`, the calibration coefficients and the low-energy cutoff are **in eV**, regardless of the displayed unit. If you entered coefficients corresponding to keV in an older version, multiply all three of them by 1000 (e.g. `0, 0.0666, 0` → `0, 66.6, 0`).
 - A `pdi2` file is read as it was saved, including the points of zero intensity at both ends, the errors, the wavelength and the background settings. Only a background taken from a reference profile starts turned off.
