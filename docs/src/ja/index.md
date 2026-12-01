@@ -11,6 +11,7 @@
 |------|------|------|
 | 測定プロファイルを読み込んで表示する | [2. プロファイルデータ](2-pattern-profiles.md) | [1. メインウィンドウ](1-main-window.md)、[ファイル形式](appendix/file-formats.md) |
 | 既知結晶を重ねて相同定する | [3. 回折線・結晶情報](3-crystal-parameter.md) | [2. プロファイルデータ](2-pattern-profiles.md) |
+| ピークからデータベースの結晶相を検索する | [9. 結晶相検索](9-phase-finder.md) | [3. 回折線・結晶情報](3-crystal-parameter.md) |
 | プロファイルを処理・補正する | [4. プロファイル情報](4-profile-parameter.md) | [3. 回折線・結晶情報](3-crystal-parameter.md) |
 | ピークをフィットして格子定数を精密化する | [6. ピークフィッティング](6-fitting-diffraction-peaks.md) | [3. 回折線・結晶情報](3-crystal-parameter.md) |
 | 標準物質から圧力を推定する | [5. 状態方程式](5-equation-of-states.md) | [6. ピークフィッティング](6-fitting-diffraction-peaks.md) |
@@ -28,6 +29,7 @@
 - [6. ピークフィッティング](6-fitting-diffraction-peaks.md) — ピークフィッティングと格子定数精密化
 - [7. 連続分析](7-sequential-analysis.md) — プロファイル系列の一括解析
 - [8. マクロ](8-macro.md) — IronPython スクリプトと関数リファレンス
+- [9. 結晶相検索](9-phase-finder.md) — プロファイルのピークからデータベースの結晶相を検索
 
 ### 付録
 

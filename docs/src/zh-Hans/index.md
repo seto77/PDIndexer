@@ -12,6 +12,7 @@
 |------|------------|-----------------|
 | 读取并显示测量谱图 | [2. 衍射谱图](2-pattern-profiles.md) | [1. 主窗口](1-main-window.md)、[文件格式](appendix/file-formats.md) |
 | 通过叠加已知晶体来鉴定物相 | [3. 晶体参数](3-crystal-parameter.md) | [2. 衍射谱图](2-pattern-profiles.md) |
+| 根据峰在数据库中检索物相 | [9. 物相检索](9-phase-finder.md) | [3. 晶体参数](3-crystal-parameter.md) |
 | 处理/校正谱图 | [4. 谱图参数](4-profile-parameter.md) | [3. 晶体参数](3-crystal-parameter.md) |
 | 拟合峰并精修晶格常数 | [6. 衍射峰拟合](6-fitting-diffraction-peaks.md) | [3. 晶体参数](3-crystal-parameter.md) |
 | 根据标准物质估算压力 | [5. 状态方程](5-equation-of-states.md) | [6. 衍射峰拟合](6-fitting-diffraction-peaks.md) |
@@ -29,6 +30,7 @@
 - [6. 衍射峰拟合](6-fitting-diffraction-peaks.md) — 峰拟合与晶格常数精修
 - [7. 连续分析](7-sequential-analysis.md) — 谱图系列的批量分析
 - [8. 宏](8-macro.md) — IronPython 脚本与函数参考
+- [9. 物相检索](9-phase-finder.md) — 根据谱图的峰在数据库中检索物相
 
 ### 附录
 

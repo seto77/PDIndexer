@@ -35,9 +35,10 @@ Cada botón de la barra de herramientas alterna una ventana de análisis especí
 | `Ajustar picos de difracción (F)` | Alterna la ventana de ajuste de picos para ajustar los picos de difracción (posición, FWHM, intensidad). | [Ajuste de picos de difracción](6-fitting-diffraction-peaks.md) |
 | `Cell Finder` | Alterna la ventana `Cell Finder` para buscar parámetros de red a partir de las posiciones de los picos. | — |
 | `Análisis secuencial` | Alterna la ventana `Análisis secuencial` para el procesamiento por lotes de una serie de archivos. | [Análisis secuencial](7-sequential-analysis.md) |
+| `Búsqueda de fases (K)` | Abre o cierra la ventana de búsqueda de fases, que busca en la base de datos a partir de los picos. | [Búsqueda de fases](9-phase-finder.md) |
 
 !!! note
-    Las ventanas principales también pueden alternarse con atajos de teclado: `Ctrl+Shift+C` (`Parámetros del cristal`), `Ctrl+Shift+E` (`Ecuaciones de estado`), `Ctrl+Shift+F` (Parámetro de ajuste), `Ctrl+Shift+D` (cambiar modo de pico) y `Ctrl+Shift+S` (`Análisis secuencial`). Además, `Ctrl+Shift+Space` alterna la marca del cristal seleccionado, `Ctrl+Alt+Space` alterna la marca de la reflexión seleccionada en la lista de reflexiones de la ventana de ajuste de picos, y `Ctrl+Shift+V` lee el texto del portapapeles como un perfil. <!-- 261124Cl added: shortcuts in FormMain_KeyDown that were missing from this list -->
+    Las ventanas principales también pueden alternarse con atajos de teclado: `Ctrl+Shift+C` (`Parámetros del cristal`), `Ctrl+Shift+E` (`Ecuaciones de estado`), `Ctrl+Shift+F` (Parámetro de ajuste), `Ctrl+Shift+D` (cambiar modo de pico), `Ctrl+Shift+S` (`Análisis secuencial`) y `Ctrl+Shift+K` (Búsqueda de fases). Además, `Ctrl+Shift+Space` alterna la marca del cristal seleccionado, `Ctrl+Alt+Space` alterna la marca de la reflexión seleccionada en la lista de reflexiones de la ventana de ajuste de picos, y `Ctrl+Shift+V` lee el texto del portapapeles como un perfil. <!-- 261124Cl added: shortcuts in FormMain_KeyDown that were missing from this list -->
 
 ## Barra de menús
 

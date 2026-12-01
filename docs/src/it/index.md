@@ -12,6 +12,7 @@
 |------|------------|-----------------|
 | Caricare e visualizzare un profilo misurato | [2. Profili di diffrazione](2-pattern-profiles.md) | [1. Finestra principale](1-main-window.md), [Formati di file](appendix/file-formats.md) |
 | Identificare le fasi sovrapponendo cristalli noti | [3. Parametri del cristallo](3-crystal-parameter.md) | [2. Profili di diffrazione](2-pattern-profiles.md) |
+| Cercare fasi nel database a partire dai picchi | [9. Ricerca di fasi](9-phase-finder.md) | [3. Parametri del cristallo](3-crystal-parameter.md) |
 | Elaborare / calibrare un profilo | [4. Parametri del profilo](4-profile-parameter.md) | [3. Parametri del cristallo](3-crystal-parameter.md) |
 | Eseguire il fitting dei picchi e raffinare i parametri reticolari | [6. Fitting dei picchi di diffrazione](6-fitting-diffraction-peaks.md) | [3. Parametri del cristallo](3-crystal-parameter.md) |
 | Stimare la pressione da un materiale standard | [5. Equazioni di stato](5-equation-of-states.md) | [6. Fitting dei picchi di diffrazione](6-fitting-diffraction-peaks.md) |
@@ -29,6 +30,7 @@
 - [6. Fitting dei picchi di diffrazione](6-fitting-diffraction-peaks.md) — fitting dei picchi e raffinamento reticolare
 - [7. Analisi sequenziale](7-sequential-analysis.md) — analisi in blocco su una serie di profili
 - [8. Macro](8-macro.md) — scripting IronPython e riferimento delle funzioni
+- [9. Ricerca di fasi](9-phase-finder.md) — ricerca di fasi nel database a partire dai picchi di un profilo
 
 ### Appendice
 

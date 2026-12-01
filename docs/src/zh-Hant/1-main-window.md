@@ -35,9 +35,10 @@
 | `繞射峰擬合 (F)` | 開關繞射峰擬合視窗，以擬合繞射峰（位置、半高全寬、強度）。 | [繞射峰擬合](6-fitting-diffraction-peaks.md) |
 | `晶胞搜尋器` | 開關晶胞搜尋器視窗，以從峰位置搜尋晶格常數。 | — |
 | `連續分析` | 開關連續分析視窗，以批次處理一系列檔案。 | [連續分析](7-sequential-analysis.md) |
+| `物相檢索 (K)` | 開啟或關閉物相檢索視窗，根據峰在資料庫中檢索物相。 | [物相檢索](9-phase-finder.md) |
 
 !!! note
-    主要視窗也能以鍵盤快速鍵開關：`Ctrl+Shift+C`（晶體參數）、`Ctrl+Shift+E`（狀態方程）、`Ctrl+Shift+F`（擬合參數）、`Ctrl+Shift+D`（變更峰模式）、`Ctrl+Shift+S`（連續分析）。此外，`Ctrl+Shift+Space` 可切換所選晶體的勾選狀態，`Ctrl+Alt+Space` 可切換峰擬合視窗反射清單中所選反射的勾選狀態，`Ctrl+Shift+V` 可將剪貼簿中的文字當作圖譜讀取。 <!-- 261124Cl added: shortcuts in FormMain_KeyDown that were missing from this list -->
+    主要視窗也能以鍵盤快速鍵開關：`Ctrl+Shift+C`（晶體參數）、`Ctrl+Shift+E`（狀態方程）、`Ctrl+Shift+F`（擬合參數）、`Ctrl+Shift+D`（變更峰模式）、`Ctrl+Shift+S`（連續分析）、`Ctrl+Shift+K`（物相檢索）。此外，`Ctrl+Shift+Space` 可切換所選晶體的勾選狀態，`Ctrl+Alt+Space` 可切換峰擬合視窗反射清單中所選反射的勾選狀態，`Ctrl+Shift+V` 可將剪貼簿中的文字當作圖譜讀取。 <!-- 261124Cl added: shortcuts in FormMain_KeyDown that were missing from this list -->
 
 ## 選單列
 

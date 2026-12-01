@@ -18,6 +18,7 @@ PDIndexer bietet die folgenden Funktionen.
 | --- | --- |
 | Anzeige und Vergleich von Profilen | Mehrere Beugungsprofile überlagern und vergleichen. Die Skalen der horizontalen Achse (\(2\theta\) / \(d\) / \(q\)) und der vertikalen Achse lassen sich flexibel umschalten. |
 | Vergleich mit bekannten Kristallen | Berechnen Sie die Beugungslinien bekannter Kristalle und überlagern Sie sie zur Identifizierung mit dem beobachteten Profil. Siehe [Kristallparameter](3-crystal-parameter.md) für Details. |
+| Phasensuche | Sucht anhand der Positionen und Intensitäten der Peaks in der Datenbank (AMCSD, COD) nach Phasen und listet die Kandidaten auf. Näheres unter [Phasensuche](9-phase-finder.md). |
 | Kalibrierung mit Standards | Schätzen Sie mithilfe von Zustandsgleichungen (EOS) wie NaCl EOS und Pt EOS den Druck aus dem gemessenen Zellvolumen eines Standardmaterials bei der angegebenen Temperatur. Siehe [Zustandsgleichung (EOS)](5-equation-of-states.md) für Details. |
 | Peak-Anpassung | Passen Sie Position, Halbwertsbreite (FWHM) und Intensität von Beugungspeaks an. Siehe [Beugungspeak-Anpassung](6-fitting-diffraction-peaks.md) für Details. |
 | Verfeinerung der Gitterparameter | Verfeinern Sie Gitterkonstanten aus Peak-Positionen nach der Methode der kleinsten Quadrate. Der `Cell Finder` kann zudem aus Peak-Positionen nach Gitterkonstanten suchen. |

@@ -85,6 +85,7 @@ plugins:
             6. Fitting diffraction peaks: 6. ピークフィッティング
             7. Sequential analysis: 7. 連続分析
             8. Macro: 8. マクロ
+            9. Phase Finder: 9. 結晶相検索
             Appendix: 付録
             Runtime and installation: 動作環境とインストール
             File formats: ファイル形式
@@ -109,6 +110,7 @@ plugins:
             6. Fitting diffraction peaks: 6. Anpassung der Beugungspeaks
             7. Sequential analysis: 7. Sequentielle Analyse
             8. Macro: 8. Makro
+            9. Phase Finder: 9. Phasensuche
             Appendix: Anhang
             Runtime and installation: Laufzeit und Installation
             File formats: Dateiformate
@@ -128,6 +130,7 @@ plugins:
             6. Fitting diffraction peaks: 6. Ajustement des pics de diffraction
             7. Sequential analysis: 7. Analyse séquentielle
             8. Macro: 8. Macro
+            9. Phase Finder: 9. Recherche de phases
             Appendix: Annexe
             Runtime and installation: Environnement d'exécution et installation
             File formats: Formats de fichiers
@@ -147,6 +150,7 @@ plugins:
             6. Fitting diffraction peaks: 6. Ajuste de picos de difracción
             7. Sequential analysis: 7. Análisis secuencial
             8. Macro: 8. Macro
+            9. Phase Finder: 9. Búsqueda de fases
             Appendix: Apéndice
             Runtime and installation: Entorno de ejecución e instalación
             File formats: Formatos de archivo
@@ -166,6 +170,7 @@ plugins:
             6. Fitting diffraction peaks: 6. Fitting dei picchi di diffrazione
             7. Sequential analysis: 7. Analisi sequenziale
             8. Macro: 8. Macro
+            9. Phase Finder: 9. Ricerca di fasi
             Appendix: Appendice
             Runtime and installation: Runtime e installazione
             File formats: Formati di file
@@ -185,6 +190,7 @@ plugins:
             6. Fitting diffraction peaks: 6. Аппроксимация дифракционных пиков
             7. Sequential analysis: 7. Последовательный анализ
             8. Macro: 8. Макрос
+            9. Phase Finder: 9. Поиск фаз
             Appendix: Приложение
             Runtime and installation: Среда выполнения и установка
             File formats: Форматы файлов
@@ -204,6 +210,7 @@ plugins:
             6. Fitting diffraction peaks: 6. 衍射峰拟合
             7. Sequential analysis: 7. 连续分析
             8. Macro: 8. 宏
+            9. Phase Finder: 9. 物相检索
             Appendix: 附录
             Runtime and installation: 运行环境与安装
             File formats: 文件格式
@@ -223,6 +230,7 @@ plugins:
             6. Fitting diffraction peaks: 6. 繞射峰擬合
             7. Sequential analysis: 7. 連續分析
             8. Macro: 8. 巨集
+            9. Phase Finder: 9. 物相檢索
             Appendix: 附錄
             Runtime and installation: 執行環境與安裝
             File formats: 檔案格式
@@ -242,6 +250,7 @@ plugins:
             6. Fitting diffraction peaks: 6. 회절 피크 피팅
             7. Sequential analysis: 7. 순차 분석
             8. Macro: 8. 매크로
+            9. Phase Finder: 9. 결정상 검색
             Appendix: 부록
             Runtime and installation: 런타임 및 설치
             File formats: 파일 형식
@@ -261,6 +270,7 @@ plugins:
             6. Fitting diffraction peaks: 6. Ajuste de picos de difração
             7. Sequential analysis: 7. Análise sequencial
             8. Macro: 8. Macro
+            9. Phase Finder: 9. Busca de fases
             Appendix: Apêndice
             Runtime and installation: Runtime e instalação
             File formats: Formatos de arquivo
@@ -323,6 +333,7 @@ nav:
   - 6. Fitting diffraction peaks: 6-fitting-diffraction-peaks.md
   - 7. Sequential analysis: 7-sequential-analysis.md
   - 8. Macro: 8-macro.md
+  - 9. Phase Finder: 9-phase-finder.md
   - Appendix:
       - Runtime and installation: appendix/runtime-and-installation.md
       - File formats: appendix/file-formats.md

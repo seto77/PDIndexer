@@ -35,9 +35,10 @@ Chaque bouton de la barre d'outils ouvre ou ferme une fenêtre d'analyse dédié
 | `Ajustement des pics de diffraction (F)` | Ouvrir/fermer la fenêtre Ajustement des pics pour ajuster les pics de diffraction (position, FWHM, intensité). | [Ajustement des pics de diffraction](6-fitting-diffraction-peaks.md) |
 | `Cell Finder` | Ouvrir/fermer la fenêtre Cell Finder pour rechercher les paramètres de maille à partir des positions des pics. | — |
 | `Analyse séquentielle` | Ouvrir/fermer la fenêtre Analyse séquentielle pour le traitement par lots d'une série de fichiers. | [Analyse séquentielle](7-sequential-analysis.md) |
+| `Recherche de phases (K)` | Ouvre ou ferme la fenêtre de recherche de phases, qui cherche dans la base de données d'après les pics. | [Recherche de phases](9-phase-finder.md) |
 
 !!! note
-    Les fenêtres principales peuvent aussi être ouvertes/fermées par des raccourcis clavier : `Ctrl+Shift+C` (Paramètre de cristal), `Ctrl+Shift+E` (Équation d'état), `Ctrl+Shift+F` (Paramètre d'ajustement), `Ctrl+Shift+D` (changer le mode des pics) et `Ctrl+Shift+S` (Analyse séquentielle). En outre, `Ctrl+Shift+Space` bascule la coche du cristal sélectionné, `Ctrl+Alt+Space` bascule la coche de la réflexion sélectionnée dans la liste des réflexions de la fenêtre d'ajustement des pics, et `Ctrl+Shift+V` lit comme profil le texte présent dans le presse-papiers. <!-- 261124Cl added: shortcuts in FormMain_KeyDown that were missing from this list -->
+    Les fenêtres principales peuvent aussi être ouvertes/fermées par des raccourcis clavier : `Ctrl+Shift+C` (Paramètre de cristal), `Ctrl+Shift+E` (Équation d'état), `Ctrl+Shift+F` (Paramètre d'ajustement), `Ctrl+Shift+D` (changer le mode des pics), `Ctrl+Shift+S` (Analyse séquentielle) et `Ctrl+Shift+K` (Recherche de phases). En outre, `Ctrl+Shift+Space` bascule la coche du cristal sélectionné, `Ctrl+Alt+Space` bascule la coche de la réflexion sélectionnée dans la liste des réflexions de la fenêtre d'ajustement des pics, et `Ctrl+Shift+V` lit comme profil le texte présent dans le presse-papiers. <!-- 261124Cl added: shortcuts in FormMain_KeyDown that were missing from this list -->
 
 ## Barre de menus
 

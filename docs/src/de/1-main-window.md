@@ -35,9 +35,10 @@ Jede Schaltfläche der Symbolleiste blendet ein eigenes Analysefenster ein oder 
 | `Reflexe anpassen (F)` | Das Fenster Beugungspeak-Anpassung ein-/ausblenden, um Beugungspeaks anzupassen (Position, FWHM, Intensität). | [Beugungspeak-Anpassung](6-fitting-diffraction-peaks.md) |
 | `Cell Finder` | Das Fenster Cell Finder ein-/ausblenden, um Gitterkonstanten aus Peakpositionen zu suchen. | — |
 | `Sequentielle Analyse` | Das Fenster Sequentielle Analyse für die Stapelverarbeitung einer Dateiserie ein-/ausblenden. | [Sequentielle Analyse](7-sequential-analysis.md) |
+| `Phasensuche (K)` | Öffnet oder schließt das Fenster `Phasensuche`, das anhand der Peaks in der Datenbank nach Phasen sucht. | [Phasensuche](9-phase-finder.md) |
 
 !!! note
-    Die Hauptfenster können auch mit Tastenkürzeln ein-/ausgeblendet werden: `Ctrl+Shift+C` (Kristallparameter), `Ctrl+Shift+E` (Zustandsgleichungen), `Ctrl+Shift+F` (Anpassungsparameter), `Ctrl+Shift+D` (Peakmodus ändern) und `Ctrl+Shift+S` (Sequentielle Analyse). Außerdem schaltet `Ctrl+Shift+Space` das Häkchen des ausgewählten Kristalls um, `Ctrl+Alt+Space` das Häkchen des ausgewählten Reflexes in der Reflexliste des Peak-Anpassungsfensters, und `Ctrl+Shift+V` liest Text aus der Zwischenablage als Profil ein. <!-- 261124Cl added: shortcuts in FormMain_KeyDown that were missing from this list -->
+    Die Hauptfenster können auch mit Tastenkürzeln ein-/ausgeblendet werden: `Ctrl+Shift+C` (Kristallparameter), `Ctrl+Shift+E` (Zustandsgleichungen), `Ctrl+Shift+F` (Anpassungsparameter), `Ctrl+Shift+D` (Peakmodus ändern), `Ctrl+Shift+S` (Sequentielle Analyse) und `Ctrl+Shift+K` (Phasensuche). Außerdem schaltet `Ctrl+Shift+Space` das Häkchen des ausgewählten Kristalls um, `Ctrl+Alt+Space` das Häkchen des ausgewählten Reflexes in der Reflexliste des Peak-Anpassungsfensters, und `Ctrl+Shift+V` liest Text aus der Zwischenablage als Profil ein. <!-- 261124Cl added: shortcuts in FormMain_KeyDown that were missing from this list -->
 
 ## Menüleiste
 

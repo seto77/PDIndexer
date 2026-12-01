@@ -12,6 +12,7 @@
 |------|------------|-----------------|
 | Cargar y mostrar un perfil medido | [2. Perfiles de difracción](2-pattern-profiles.md) | [1. Ventana principal](1-main-window.md), [Formatos de archivo](appendix/file-formats.md) |
 | Identificar fases superponiendo cristales conocidos | [3. Parámetros del cristal](3-crystal-parameter.md) | [2. Perfiles de difracción](2-pattern-profiles.md) |
+| Buscar fases en la base de datos a partir de los picos | [9. Búsqueda de fases](9-phase-finder.md) | [3. Parámetros del cristal](3-crystal-parameter.md) |
 | Procesar / calibrar un perfil | [4. Parámetros del perfil](4-profile-parameter.md) | [3. Parámetros del cristal](3-crystal-parameter.md) |
 | Ajustar picos y refinar los parámetros de red | [6. Ajuste de picos de difracción](6-fitting-diffraction-peaks.md) | [3. Parámetros del cristal](3-crystal-parameter.md) |
 | Estimar la presión a partir de un material estándar | [5. Ecuaciones de estado](5-equation-of-states.md) | [6. Ajuste de picos de difracción](6-fitting-diffraction-peaks.md) |
@@ -29,6 +30,7 @@
 - [6. Ajuste de picos de difracción](6-fitting-diffraction-peaks.md) — ajuste de picos y refinamiento de la red
 - [7. Análisis secuencial](7-sequential-analysis.md) — análisis por lotes sobre una serie de perfiles
 - [8. Macro](8-macro.md) — scripting con IronPython y referencia de funciones
+- [9. Búsqueda de fases](9-phase-finder.md) — búsqueda de fases en la base de datos a partir de los picos de un perfil
 
 ### Apéndice
 
