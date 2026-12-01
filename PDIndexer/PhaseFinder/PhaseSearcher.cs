@@ -112,12 +112,15 @@ internal class PhaseSearcher
             }
             if (best.K < need) return;
             double weight = 0;
+            Span<bool> used = stackalloc bool[e.D.Length]; // 登録の 1 本は、1 回だけ使う
             foreach (var o in obs)
             {
-                int rank = -1;
+                int line = -1;
                 for (int j = 0; j < e.D.Length; j++)
-                    if (Math.Abs(o / (e.D[j] * scale) - 1) <= q.Tolerance * (1 + 1e-9) && (rank < 0 || e.Rank[j] < rank)) rank = e.Rank[j];
-                if (rank >= 0) weight += 1 / (1 + rank / 4.0);
+                    if (!used[j] && Math.Abs(o / (e.D[j] * scale) - 1) <= q.Tolerance * (1 + 1e-9) && (line < 0 || e.Rank[j] < e.Rank[line])) line = j;
+                if (line < 0) continue;
+                used[line] = true;
+                weight += 1 / (1 + e.Rank[line] / 4.0);
             }
             hits[i] = new FindCandidate { Index = i, Name = e.Name, Sym = e.Sym, Matched = best.K, Used = obs.Length, Deviation = Math.Sqrt(best.Q / best.K), Scale = scale, Weight = weight / obs.Length };
         });
@@ -135,8 +138,10 @@ internal class PhaseSearcher
         var phases = new Dictionary<string, FindPhase>();
         bool verified = before != null;
         // 点数 = 一致した割合 − ずれ + (照合したら、整合度。していなければ、登録の強い線に当たる度合い)。係数は、模擬の混合物で決めた (設計 §18)
+        // 登録の強さの順位を使えないときは、本数の多い順・ずれの小さい順のまま
         foreach (var c in candidates)
-            c.Score = (double)c.Matched / c.Used - 0.25 * c.Deviation / q.Tolerance + (verified ? double.IsNaN(c.Agreement) ? 0 : 2 * c.Agreement : q.Ranked ? 0.5 * c.Weight : 0);
+            c.Score = !verified && !q.Ranked ? c.Matched - Math.Min(0.5, 0.4 * c.Deviation / q.Tolerance)
+                : (double)c.Matched / c.Used - 0.25 * c.Deviation / q.Tolerance + (verified ? double.IsNaN(c.Agreement) ? 0 : 2 * c.Agreement : 0.5 * c.Weight);
         foreach (var c in candidates.OrderByDescending(c => c.Score).ThenByDescending(c => c.Matched).ThenBy(c => Math.Abs(c.Scale - 1)).ThenBy(c => c.Index))
         {
             var key = entries[c.Index].Key;
@@ -147,9 +152,9 @@ internal class PhaseSearcher
         if (verified)
         {// 見込みの小さい相: 整合度が最良の 1/8 未満で、総合でも位置だけでも上位でないもの (微量な相を落とさないように、緩くしている)
             var top = before.Take(10).Select(p => entries[p.Members[0].Index].Key).ToHashSet();
-            double best = list.SelectMany(p => p.Members).Select(m => double.IsNaN(m.Agreement) ? 0 : m.Agreement).DefaultIfEmpty(0).Max();
+            double best = candidates.Max(m => double.IsNaN(m.Agreement) ? 0 : m.Agreement);
             for (int i = 20; i < list.Count; i++)
-                list[i].Minor = !(best > 0 && list[i].Members.Any(m => m.Agreement >= best / 8)) && !top.Contains(entries[list[i].Members[0].Index].Key);
+                list[i].Minor = !list[i].Members.Any(m => m.Agreement >= best / 8) && !top.Contains(entries[list[i].Members[0].Index].Key);
         }
         else if (candidates.FirstOrDefault()?.Used > 3)
         {// 照合していなければ、一致が最多の半分未満 (ピークが 3 本以下のときは隠さない)
@@ -159,12 +164,11 @@ internal class PhaseSearcher
         return list;
     }
 
-    private readonly ConcurrentDictionary<int, (double D, double I)[]> lineCache = [];
-    private (double Wave, WaveSource Source, double MinD) lineKey;
-    private const int VerifyMax = 1000;
+    private readonly ConcurrentDictionary<(double Wave, WaveSource Source, double MinD), ConcurrentDictionary<int, (double D, double I)[]>> lineCaches = [];
+    private const int VerifyMax = 1000, MaxCaches = 4;
 
     /// <summary>線の位置と強度 (測定の範囲、その波長)。一度計算したものは使い回す。計算できなければ null</summary>
-    public (double D, double I)[] Lines(int index, double wave, WaveSource source, double minD) => lineCache.GetOrAdd(index, k =>
+    public (double D, double I)[] Lines(int index, double wave, WaveSource source, double minD) => lineCaches.GetOrAdd((wave, source, minD), _ => []).GetOrAdd(index, k =>
     {
         try
         {
@@ -179,18 +183,21 @@ internal class PhaseSearcher
     /// <summary>位置の照合の上位を、プロファイルと照合して、並べ直す</summary>
     public List<FindPhase> Verify(List<FindPhase> phases, FindRequest q, ProfileVerifier verifier, WaveSource source, IProgress<double> progress, CancellationToken token)
     {
-        var key = (verifier.Wave, source, verifier.MinD / (1 + q.Stretch));
-        if (lineKey != key) lineCache.Clear();
-        lineKey = key;
+        var minD = verifier.MinD / (1 + q.Stretch);
+        if (!lineCaches.ContainsKey((verifier.Wave, source, minD)) && lineCaches.Count >= MaxCaches) lineCaches.Clear();
         var all = phases.SelectMany(p => p.Members).OrderByDescending(c => c.Score).ToArray();
         int done = 0, n = Math.Min(all.Length, VerifyMax);
+        var agreements = new double[n];
+        Array.Fill(agreements, double.NaN);
         Parallel.For(0, n, new ParallelOptions { CancellationToken = token }, i =>
         {
-            if (Lines(all[i].Index, verifier.Wave, source, key.Item3) is { Length: > 0 } lines)
-                all[i].Agreement = verifier.Agree(lines, all[i].Scale).Agreement;
+            if (Lines(all[i].Index, verifier.Wave, source, minD) is { Length: > 0 } lines)
+                agreements[i] = verifier.Agree(lines, all[i].Scale).Agreement;
             if (Interlocked.Increment(ref done) % 20 == 0) progress?.Report((double)done / n);
         });
         token.ThrowIfCancellationRequested();
+        if (!agreements.Any(a => a > 0)) return phases; // どの候補も計算できない・差が付かないときは、位置の順位のまま
+        for (int i = 0; i < n; i++) all[i].Agreement = agreements[i];
         return Group(all, q, phases);
     }
 
@@ -200,13 +207,18 @@ internal class PhaseSearcher
     private static double Refine(double[] obs, float[] d, double s, double tol, double stretch)
     {
         double s1 = 0, s2 = 0;
+        Span<bool> used = stackalloc bool[d.Length]; // 登録の 1 本は、1 回だけ使う
         foreach (var o in obs)
         {
-            double best = 0, dev = tol * (1 + 1e-9);
-            foreach (var x in d)
-                if (Math.Abs(o / (x * s) - 1) is var r && r <= dev) (best, dev) = (o / x, r);
-            s1 += best;
-            s2 += best * best;
+            int line = -1;
+            double dev = tol * (1 + 1e-9);
+            for (int j = 0; j < d.Length; j++)
+                if (!used[j] && Math.Abs(o / (d[j] * s) - 1) is var r && r <= dev) (line, dev) = (j, r);
+            if (line < 0) continue;
+            used[line] = true;
+            double a = o / d[line];
+            s1 += a;
+            s2 += a * a;
         }
         return s1 == 0 ? s : Math.Clamp(s2 / s1, 1 - stretch, 1 + stretch);
     }

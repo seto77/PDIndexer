@@ -15,28 +15,50 @@ internal class ProfileVerifier
     private const double Penalty = 2, Margin = 0.7; // 計算が実測を超えた分の重みと、強度の乱れ (選択配向など) の余裕
     private const int MaxLines = 60;
     private readonly double[] x, net, noise, peaks, heights;
-    private readonly double tolerance;
-    /// <summary>半値幅 (2θ、度)。検索に用いたピークのうち、強い 5 本の中央値</summary>
+    private readonly double tolerance, gap;
+    private readonly (double Min, double Max)[] masks;
+    /// <summary>半値幅 (2θ、度)</summary>
     public double Fwhm { get; }
     /// <summary>波長 (nm)、測定の範囲で見える最小の d (nm)</summary>
     public double Wave { get; }
     public double MinD { get; }
 
-    /// <summary>profile は横軸 2θ (度) の昇順、peaksD は検索に用いたピークの d (nm)、tolerance は d の許容誤差 (比率)</summary>
-    public ProfileVerifier(PointD[] profile, double wave, double[] peaksD, double tolerance)
+    /// <summary>照合に使えるか (検索に用いたピークが、雑音と丸めの誤差を超える山として見えていて、その幅が測れるか)</summary>
+    public bool Usable { get; }
+
+    /// <summary>profile は横軸 2θ (度) の昇順 (同じ値は無い)、peaksD は検索に用いたピークの d (nm)、tolerance は d の許容誤差 (比率)、masks はマスクした区間 (2θ)</summary>
+    public ProfileVerifier(PointD[] profile, double wave, double[] peaksD, double tolerance, (double Min, double Max)[] masks = null)
     {
-        (Wave, this.tolerance) = (wave, tolerance);
+        (Wave, this.tolerance, this.masks) = (wave, tolerance, masks ?? []);
+        (x, net, noise, peaks, heights) = ([], [], [], [], []);
+        if (profile.Length < 11) return;
         x = [.. profile.Select(p => p.X)];
         (net, noise) = PeakDetector.Net([.. profile.Select(p => p.Y)]);
-        MinD = Math.Max(wave / 2 / Math.Sin(x[^1] * Math.PI / 360) * 0.99, 0.05);
-        peaks = [.. peaksD.Select(ToAngle).Where(a => a >= x[0] && a <= x[^1]).OrderBy(a => a)];
-        var widths = peaks.Select(a => (H: Height(a, 0), W: Width(a))).OrderByDescending(q => q.H).Take(5).Select(q => q.W).OrderBy(q => q).ToArray();
-        Fwhm = widths.Length == 0 ? 0.1 : Math.Max(widths[widths.Length / 2], 2 * (x[^1] - x[0]) / (x.Length - 1));
+        MinD = Math.Max(wave / 2 / Math.Sin(x[^1] * Math.PI / 360) * 0.99 / (1 + tolerance), 0.05); // 0.05 nm より小さい d の線は多すぎるので計算しない (無い線としても扱わない)
+        var steps = Enumerable.Range(1, x.Length - 1).Select(i => x[i] - x[i - 1]).OrderBy(v => v).ToArray();
+        var step = steps[steps.Length / 2];
+        gap = 4 * step;
+        peaks = [.. peaksD.Where(d => d >= MinD).Select(ToAngle).Where(Covered).OrderBy(a => a)];
+        // 幅: 検索に用いたピークのうち、両側で半分の高さを横切るもの。強い 5 本の中央値
+        var rounding = 1e-9 * profile.Max(p => Math.Abs(p.Y));
+        var widths = peaks.Where(a => Height(a, 0) is var h && h > 5 * noise[At(a)] && h > rounding).Select(a => (H: Height(a, 0), W: Width(a))).Where(q => double.IsFinite(q.W)).OrderByDescending(q => q.H).Take(5).Select(q => q.W).OrderBy(q => q).ToArray();
+        if (widths.Length == 0) return;
+        Fwhm = Math.Max(widths[widths.Length / 2], 2 * step);
+        gap = Math.Max(gap, Fwhm);
         heights = [.. peaks.Select(a => Height(a, Fwhm / 2))];
+        Usable = heights.Sum() > 0;
     }
 
-    /// <summary>照合に使えるか (検索に用いたピークが、プロファイルの山として見えているか)</summary>
-    public bool Usable => heights.Sum() > 0;
+    /// <summary>a の所を測っているか (測定の範囲の外・点の抜けた所・マスクした所では、線の有無を言えない)</summary>
+    private bool Covered(double a)
+    {
+        if (!(a >= x[0] && a <= x[^1])) return false;
+        int i = Array.BinarySearch(x, a);
+        if (i < 0 && x[~i] - x[~i - 1] > gap) return false;
+        foreach (var (min, max) in masks)
+            if (a + Fwhm / 2 > min && a - Fwhm / 2 < max) return false;
+        return true;
+    }
 
     private double ToAngle(double d) => Wave / 2 / d is var s && s >= 1 ? 999 : 2 * Math.Asin(s) * 180 / Math.PI;
 
@@ -49,11 +71,14 @@ internal class ProfileVerifier
         return i > 0 && a - x[i - 1] < x[i] - a ? i - 1 : i;
     }
 
-    /// <summary>a ± half の中の、背景を除いた高さの最大 (負は 0)</summary>
+    /// <summary>a ± half の中の、背景を除いた高さの最大 (負は 0)。中に点が無ければ、一番近い点</summary>
     private double Height(double a, double half)
     {
+        int i = Array.BinarySearch(x, a - half);
+        if (i < 0) i = ~i;
+        if (i >= x.Length || x[i] > a + half) return Math.Max(0, net[At(a)]);
         double best = 0;
-        for (int i = At(a - half), e = At(a + half); i <= e; i++) best = Math.Max(best, net[i]);
+        for (; i < x.Length && x[i] <= a + half; i++) best = Math.Max(best, net[i]);
         return best;
     }
 
@@ -61,9 +86,9 @@ internal class ProfileVerifier
     {
         int i = At(a), p = i, q = i;
         var h = net[i] / 2;
-        while (p > 0 && net[p] > h) p--;
-        while (q < net.Length - 1 && net[q] > h) q++;
-        return x[q] - x[p];
+        while (p >= 0 && net[p] > h) p--;
+        while (q < net.Length && net[q] > h) q++;
+        return p < 0 || q >= net.Length ? double.NaN : x[q] - x[p];
     }
 
     private double Shape(double u)
@@ -94,7 +119,7 @@ internal class ProfileVerifier
         var l = lines.Select((q, k) => (X: ToAngle(q.D * s), q.I, K: k)).Where(q => q.X > x[0] && q.X < x[^1]).OrderByDescending(q => q.I).Take(MaxLines).ToArray();
         double[] lx = [.. l.Select(q => q.X)], li = [.. l.Select(q => q.I)];
         var c = lx.Select(a => Enumerable.Range(0, lx.Length).Sum(k => li[k] * Shape(lx[k] - a))).ToArray(); // その位置での計算の高さ (近い線を足し合わせる)
-        var h = lx.Select(a => Height(a, Half(a))).ToArray();
+        var h = lx.Select(a => Covered(a) ? Height(a, Half(a)) : double.PositiveInfinity).ToArray(); // 測っていない所では、無いとは言えない
         var p = peaks.Select(a => { double best = 0; for (int j = 0; j < lx.Length; j++) if (Math.Abs(lx[j] - a) <= Half(a)) best = Math.Max(best, c[j]); return best; }).ToArray();
         return new Model([.. l.Select(q => q.K)], lx, li, h, c, p);
     }
@@ -103,9 +128,7 @@ internal class ProfileVerifier
     /// s について上に凸の折れ線なので、折れ点だけを調べる (計算が実測を超えてはならないとしたときの s の上限は、Johnson・Vand (1967) の最大の濃度に当たる)</summary>
     public (double Agreement, double Scale) Agree((double D, double I)[] lines, double scale)
     {
-        var sum = heights.Sum();
-        if (lines.Length == 0 || !(sum > 0)) return (0, 0);
-        return Best(MakeModel(lines, scale), sum);
+        return lines.Length == 0 || !Usable ? (double.NaN, 0) : Best(MakeModel(lines, scale), heights.Sum());
     }
 
     private (double Agreement, double Scale) Best(Model m, double sum)
@@ -122,12 +145,12 @@ internal class ProfileVerifier
         for (int p = 0; p < heights.Length; p++)
             if (m.P[p] > 0) Try(heights[p] / m.P[p]);
         for (int j = 0; j < m.X.Length; j++)
-            if (m.I[j] > 0) Try((m.H[j] + 3 * noise[At(m.X[j])]) / (Margin * m.I[j]));
+            if (m.I[j] > 0 && double.IsFinite(m.H[j])) Try((m.H[j] + 3 * noise[At(m.X[j])]) / (Margin * m.I[j]));
         return (best / sum, at);
     }
 
     /// <summary>線ごとの判定。候補が、検索に用いたピークを説明するとしたときの尺度 (比の下側 1/4) で、あるはずの高さに実測が届かなければ Absent、
-    /// その位置に独立した山があり、高さが 3 倍までなら Present、ほか (混み合っている・弱い) は Undecided。
+    /// その位置に独立した山があり、高さが 2 倍までなら Present、ほか (混み合っている・弱い) は Undecided。
     /// 整合度が最大になる尺度は使わない (1 本の無い線が尺度をその線の折れ点まで押し下げると、その線を「無い」と言えなくなる。codex2)</summary>
     public (double D, double I, LineState State)[] Classify((double D, double I)[] lines, double scale)
     {
@@ -142,7 +165,7 @@ internal class ProfileVerifier
                 double sg = noise[At(m.X[j])];
                 states[m.Index[j]] = s * m.I[j] < 4 * sg ? LineState.Undecided
                     : m.H[j] + 3 * sg < Margin * s * m.I[j] ? LineState.Absent
-                    : IsTop(m.X[j]) && m.H[j] < 3 * s * m.C[j] ? LineState.Present : LineState.Undecided;
+                    : IsTop(m.X[j]) && m.H[j] < 2 * s * m.C[j] ? LineState.Present : LineState.Undecided;
             }
         }
         return [.. lines.Select((q, k) => (q.D, q.I, states[k]))];
@@ -155,6 +178,7 @@ internal class ProfileVerifier
         while (hw < 50 && At(a) + hw < x.Length && x[Math.Min(x.Length - 1, At(a) + hw)] - x[At(a)] < Fwhm / 4) hw++;
         for (int i = At(a - Half(a)), e = At(a + Half(a)); i <= e; i++)
         {
+            if (Math.Abs(x[i] - a) > Half(a)) continue;
             if (net[i] < 4 * noise[i]) continue;
             bool ok = true;
             for (int k = 1; k <= hw && ok; k++) ok = net[i] >= net[Math.Max(0, i - k)] && net[i] >= net[Math.Min(net.Length - 1, i + k)];

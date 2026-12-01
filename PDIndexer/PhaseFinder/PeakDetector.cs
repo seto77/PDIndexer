@@ -35,15 +35,17 @@ internal static class PeakDetector
     {
         var y = Smooth(raw);
         // 背景 (SNIP): 窓は全点数の 1/40 (最小 12 点)
-        var v = y.Select(a => Math.Log(Math.Log(Math.Sqrt(Math.Max(a, 0) + 1) + 1) + 1)).ToArray();
+        var low = Math.Min(0, y.Min()); // 背景を引いた後などの負の強度は、底上げして扱う
+        var v = y.Select(a => Math.Log(Math.Log(Math.Sqrt(a - low + 1) + 1) + 1)).ToArray();
+        var w = new double[v.Length];
         for (int m = Math.Max(12, y.Length / 40); m >= 1; m--)
         {
-            var w = (double[])v.Clone();
+            v.CopyTo(w, 0);
             for (int i = m; i < v.Length - m; i++)
                 w[i] = Math.Min(v[i], (v[i - m] + v[i + m]) / 2);
-            v = w;
+            (v, w) = (w, v);
         }
-        var net = y.Select((a, i) => { var t = Math.Exp(Math.Exp(v[i]) - 1) - 1; return a - (t * t - 1); }).ToArray();
+        var net = y.Select((a, i) => { var t = Math.Exp(Math.Exp(v[i]) - 1) - 1; return a - low - (t * t - 1); }).ToArray();
         // 雑音: 隣との差の中央値から。低角側など背景の高い所は雑音も大きいので、区間ごとに求める
         var diff = Enumerable.Range(1, y.Length - 1).Select(i => Math.Abs(raw[i] - raw[i - 1])).ToArray();
         int block = Math.Clamp(diff.Length / 20, 20, 200);

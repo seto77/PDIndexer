@@ -37,6 +37,8 @@ public partial class FormPhaseFinder : FormBase
         public WaveSource Source;
         /// <summary>見込みの小さい相も表に出すか</summary>
         public bool ShowMinor;
+        /// <summary>表に出す相の数の上限 (「さらに表示」で増える)</summary>
+        public int Limit = MaxRows;
         /// <summary>表に出す相 (上限の前)</summary>
         public List<FindPhase> Shown => ShowMinor ? Phases : [.. Phases.Where(p => !p.Minor)];
         /// <summary>展開している相</summary>
@@ -132,6 +134,7 @@ public partial class FormPhaseFinder : FormBase
         ColumnAgreement.ToolTipText = "0 to 100. How much of the heights of the peaks used in the search the phase covers,\nminus the expected lines that are missing in the profile.\nLines hidden by other peaks are not penalized.\nIt is neither a probability nor a phase fraction, and cannot be compared between profiles.";
         checkBoxVerify.Text = "Compare the lines of candidates with the profile";
         toolTip.SetToolTip(checkBoxVerify, "Calculate the diffraction lines and intensities of the\r\ncandidates, and rank them by whether the expected lines\r\nare in the profile (only for profiles measured in 2θ\r\nwith monochromatic X-rays). Turn it off when the intensities are\r\nnot reliable, e.g. strong preferred orientation.");
+        linkLabelMore.Text = "More";
         toolTip.SetToolTip(linkLabelMinor, "Phases much less likely than the others are normally not\r\nlisted. Show them to look for a minor phase in a mixture.");
         buttonAdd.Text = "&Add to crystal list";
         toolTip.SetToolTip(buttonPick, "Pick peaks on the profile. Press Esc to finish.\r\nCtrl+click (or double-click): add\r\nClick: select\r\nCtrl+right-click: delete\r\nThe position snaps to the nearby top (except while\r\nAlt is pressed).");
@@ -239,6 +242,11 @@ public partial class FormPhaseFinder : FormBase
                 changed = true;
             }
             (s.Source, s.Process) = (target.SrcProperty, process);
+            if (s.Auto != null && s.Sensitivity != comboBoxSensitivity.SelectedIndex)
+            {// 検出感度は全プロファイル共通なので、ほかのプロファイルを見ている間に変えたら、検出し直す
+                (s.Auto, s.AutoResult) = (null, null);
+                changed = true;
+            }
             if (Picking && !formMain.IsProfileShown(target)) // 見えていない曲線には拾わせない
             {
                 Picking = false;
@@ -257,7 +265,7 @@ public partial class FormPhaseFinder : FormBase
 
     /// <summary>ピークの位置や強度を変える処理の設定を 1 つの文字列にする (表示の軸は含めない)</summary>
     private static string ProcessKey(DiffractionProfile2 d)
-        => $"{d.SourceProfile.Pt.Count} {d.DoesTwoThetaOffset} {d.TwoThetaOffsetCoeff0} {d.TwoThetaOffsetCoeff1} {d.TwoThetaOffsetCoeff2} {d.IsShiftX} {d.ShiftX} {d.DoesSmoothing} {d.SazitkyGorayM} {d.SazitkyGorayN} {d.DoesRemoveKalpha2} {d.DoesBandpassFilter} {d.DoesHighPath} {d.DoesLowPath} {d.HighPathLimit} {d.LowPathLimit} {d.SubtractBackground} {d.BgMode} {d.BackgroundReferrenceScale} {d.DoesMaskAndInterpolate} {string.Join(",", d.maskingRanges?.Select(r => $"{r.Minimum}-{r.Maximum}") ?? [])}";
+        => $"{d.SourceProfile.Pt.Count} {d.DoesTwoThetaOffset} {d.TwoThetaOffsetCoeff0} {d.TwoThetaOffsetCoeff1} {d.TwoThetaOffsetCoeff2} {d.IsShiftX} {d.ShiftX} {d.DoesSmoothing} {d.SazitkyGorayM} {d.SazitkyGorayN} {d.DoesRemoveKalpha2} {d.DoesBandpassFilter} {d.DoesHighPath} {d.DoesLowPath} {d.HighPathLimit} {d.LowPathLimit} {d.SubtractBackground} {d.BgMode} {d.BackgroundReferrenceScale} {d.DoesMaskAndInterpolate} {string.Join(",", d.maskingRanges?.Select(r => $"{r.Minimum}-{r.Maximum}") ?? [])} {d.BgPointsNumber} {string.Join(",", d.BgPoints?.Select(p => $"{p.X:R}:{p.Y:R}") ?? [])}";
 
     /// <summary>選んでいる間の、プロファイルのクリック。処理したら true (メイン画面の普段の操作をしない)</summary>
     internal bool GraphMouseDown(MouseEventArgs e, PointD pt)
@@ -448,8 +456,14 @@ public partial class FormPhaseFinder : FormBase
     }
 
     /// <summary>対象のプロファイルの点 (横軸は表示の軸、強度はリニア)</summary>
+    /// <summary>対象のプロファイル (いまの横軸、リニア強度)。対数表示では、表示の値を戻すのでなく、リニアで処理し直したもの (Kα2 の除去や背景の差し引きの効き方が違うため)</summary>
     private PointD[] LinearPoints()
-        => [.. target.Profile.Pt.Select(p => new PointD(p.X, formMain.IsLogIntensity ? Math.Pow(10, p.Y) : p.Y)).Where(p => double.IsFinite(p.X) && double.IsFinite(p.Y))];
+    {
+        IEnumerable<PointD> pt = !formMain.IsLogIntensity ? target.Profile.Pt
+            : LinearProfiles.TryCreate(formMain.dataSet.DataTableProfile.Items, [target], formMain.HorizontalAxisProperty, out var linear, out _) ? linear[target].Profile.Pt
+            : target.Profile.Pt.Select(p => new PointD(p.X, Math.Pow(10, p.Y)));
+        return [.. pt.Where(p => double.IsFinite(p.X) && double.IsFinite(p.Y))];
+    }
     #endregion
 
     #region 元素・詳しい設定
@@ -590,9 +604,10 @@ public partial class FormPhaseFinder : FormBase
             {// プロファイルとの照合 (2θ で測定した単色のプロファイルだけ)
                 var source = target.SrcProperty.WaveSource;
                 var wave = target.SrcProperty.WaveLength;
-                var (verifier, verified) = await Task.Run(() => { var v = new ProfileVerifier(points, wave, request.D, request.Tolerance); return (v, v.Usable ? finder.Verify(phases, request, v, source, progress, cts.Token) : null); });
+                var masks = MaskedAngles();
+                var (verifier, verified) = await Task.Run(() => { var v = new ProfileVerifier(points, wave, request.D, request.Tolerance, masks); return (v, v.Usable ? finder.Verify(phases, request, v, source, progress, cts.Token) : null); });
                 if (cts.IsCancellationRequested) return;
-                if (verified != null) (result.Phases, result.Verifier, result.Source) = (verified, verifier, source);
+                if (verified != null && verified != phases) (result.Phases, result.Verifier, result.Source) = (verified, verifier, source);
             }
             if (manual) s.HandResult = result; else s.AutoResult = result;
         }
@@ -618,15 +633,33 @@ public partial class FormPhaseFinder : FormBase
         var src = target.SrcProperty;
         if (!MonochromaticXray) return null;
         var axis = formMain.HorizontalAxisProperty;
-        return [.. LinearPoints().Select(p => new PointD(2 * Math.Asin(src.WaveLength / 2 / HorizontalAxisConverter.ConvertToD(p.X, axis)) * 180 / Math.PI, p.Y))
-            .Where(p => double.IsFinite(p.X)).OrderBy(p => p.X)];
+        return [.. LinearPoints().Select(p => new PointD(ToAngle(p.X, axis), p.Y)).Where(p => double.IsFinite(p.X)).OrderBy(p => p.X).DistinctBy(p => p.X)];
+    }
+
+    private double ToAngle(double x, HorizontalAxisProperty axis) => 2 * Math.Asin(target.SrcProperty.WaveLength / 2 / HorizontalAxisConverter.ConvertToD(x, axis)) * 180 / Math.PI;
+
+    /// <summary>マスクした区間 (2θ、度)。補間した値が入っているので、線の有無を判定しない</summary>
+    private (double Min, double Max)[] MaskedAngles()
+    {
+        if (!target.DoesMaskAndInterpolate) return [];
+        var axis = formMain.HorizontalAxisProperty;
+        return [.. target.maskingRanges.Select(r => (A: ToAngle(r.Minimum, axis), B: ToAngle(r.Maximum, axis))).Where(r => double.IsFinite(r.A) && double.IsFinite(r.B)).Select(r => (Math.Min(r.A, r.B), Math.Max(r.A, r.B)))];
     }
 
     private void linkLabelMinor_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
     {
         if (Result is not { } r) return;
-        r.ShowMinor = !r.ShowMinor;
+        (r.ShowMinor, r.Limit) = (!r.ShowMinor, MaxRows);
         UpdateView();
+    }
+
+    private void linkLabelMore_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
+    {
+        if (Result is not { } r) return;
+        int row = dataGridViewResult.FirstDisplayedScrollingRowIndex;
+        r.Limit += MaxRows;
+        UpdateView();
+        if (row >= 0 && row < dataGridViewResult.Rows.Count) dataGridViewResult.FirstDisplayedScrollingRowIndex = row;
     }
 
     /// <summary>AMCSD を読み込み (まだなら)、検索用の索引を作る。AMCSD は「結晶パラメーター」の画面と共用する</summary>
@@ -913,20 +946,26 @@ public partial class FormPhaseFinder : FormBase
         labelResult.Text = !has ? "" : busy ? (finder == null ? L.Loc(en: "Preparing the database", ja: "データベースを準備中") : L.Loc(en: "Searching", ja: "検索中")) : r == null ? ""
             : stale ? L.Loc(en: "The conditions have changed", ja: "条件が変わりました")
             : n == 0 ? L.Loc(en: $"No candidates, {count(m)}", ja: $"候補なし、ピーク {m} 本")
-            : list.Count > MaxRows ? L.Loc(en: $"Top {MaxRows} of {list.Count} phases, {count(m)}", ja: $"候補 {list.Count} 相のうち上位 {MaxRows} 相、ピーク {m} 本")
+            : list.Count > r.Limit ? L.Loc(en: $"Top {r.Limit} of {list.Count} phases, {count(m)}", ja: $"候補 {list.Count} 相のうち上位 {r.Limit} 相、ピーク {m} 本")
             : L.Loc(en: $"{list.Count} phase{(list.Count == 1 ? "" : "s")}, {count(m)}", ja: $"候補 {list.Count} 相、ピーク {m} 本");
         int minor = valid ? n - r.Phases.Count(p => !p.Minor) : 0;
         linkLabelMinor.Visible = minor > 0;
         linkLabelMinor.Text = minor == 0 ? "" : r.ShowMinor ? L.Loc(en: "Hide less likely ones", ja: "見込みの小さい相を隠す") : L.Loc(en: $"Show {minor} less likely", ja: $"ほかの {minor} 相も表示");
+        linkLabelMore.Visible = valid && list.Count > r.Limit;
         progressBar.Visible = busy;
         if (rows)
         {
             dataGridViewResult.Rows.Clear();
             if (valid)
-                dataGridViewResult.Rows.AddRange([.. list.Take(MaxRows).SelectMany(p => r.Expanded.Contains(p) ? p.Members.Select(m => new ResultRow(p, m, true)).Prepend(new ResultRow(p, p.Members[0], false)) : [new ResultRow(p, p.Members[0], false)]).Select(MakeRow)]);
+                dataGridViewResult.Rows.AddRange([.. list.Take(r.Limit).SelectMany(p => r.Expanded.Contains(p) ? p.Members.Select(m => new ResultRow(p, m, true)).Prepend(new ResultRow(p, p.Members[0], false)) : [new ResultRow(p, p.Members[0], false)]).Select(MakeRow)]);
             dataGridViewResult.ClearSelection();
             var same = dataGridViewResult.Rows.Cast<DataGridViewRow>().Where(row => selected != null && (row.Tag as ResultRow)?.Candidate == selected).ToArray(); // 作り直しても、選んでいた行は選んだままにする
             if (same.Length > 0) same[0].Selected = true;
+            else if (selected != null)
+            {// 表に出さなくなった候補は、仮表示も追加もしない
+                Select(null, false);
+                if (!syncing) formMain.Draw();
+            }
         }
         ColumnStretch.Visible = r != null && r.Request.Stretch > 0;
         ColumnAgreement.Visible = r?.Verifier != null;

@@ -65,6 +65,7 @@ namespace PDIndexer
             checkBoxVerify = new CheckBox();
             tableLayoutPanelResult = new TableLayoutPanel();
             labelResult = new Label();
+            linkLabelMore = new LinkLabel();
             linkLabelMinor = new LinkLabel();
             progressBar = new ProgressBar();
             dataGridViewResult = new Crystallography.Controls.DpiAwareDataGridView();
@@ -651,11 +652,13 @@ namespace PDIndexer
             //
             tableLayoutPanelResult.AutoSize = true;
             tableLayoutPanelResult.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-            tableLayoutPanelResult.ColumnCount = 2;
+            tableLayoutPanelResult.ColumnCount = 3;
             tableLayoutPanelResult.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
             tableLayoutPanelResult.ColumnStyles.Add(new ColumnStyle());
+            tableLayoutPanelResult.ColumnStyles.Add(new ColumnStyle());
             tableLayoutPanelResult.Controls.Add(labelResult, 0, 0);
-            tableLayoutPanelResult.Controls.Add(linkLabelMinor, 1, 0);
+            tableLayoutPanelResult.Controls.Add(linkLabelMore, 1, 0);
+            tableLayoutPanelResult.Controls.Add(linkLabelMinor, 2, 0);
             tableLayoutPanelResult.Dock = DockStyle.Fill;
             tableLayoutPanelResult.Location = new Point(6, 401);
             tableLayoutPanelResult.Margin = new Padding(0);
@@ -676,6 +679,19 @@ namespace PDIndexer
             labelResult.TabIndex = 0;
             labelResult.Text = "候補 12 相、ピーク 14 本";
             //
+            // linkLabelMore
+            //
+            linkLabelMore.Anchor = AnchorStyles.Right;
+            linkLabelMore.AutoSize = true;
+            linkLabelMore.Location = new Point(180, 4);
+            linkLabelMore.Margin = new Padding(3, 4, 3, 2);
+            linkLabelMore.Name = "linkLabelMore";
+            linkLabelMore.Size = new Size(57, 15);
+            linkLabelMore.TabIndex = 1;
+            linkLabelMore.TabStop = true;
+            linkLabelMore.Text = "さらに表示";
+            linkLabelMore.LinkClicked += linkLabelMore_LinkClicked;
+            //
             // linkLabelMinor
             //
             linkLabelMinor.Anchor = AnchorStyles.Right;
@@ -684,7 +700,7 @@ namespace PDIndexer
             linkLabelMinor.Margin = new Padding(3, 4, 3, 2);
             linkLabelMinor.Name = "linkLabelMinor";
             linkLabelMinor.Size = new Size(99, 15);
-            linkLabelMinor.TabIndex = 1;
+            linkLabelMinor.TabIndex = 2;
             linkLabelMinor.TabStop = true;
             linkLabelMinor.Text = "ほかの 300 相も表示";
             toolTip.SetToolTip(linkLabelMinor, "ほかの候補に比べて見込みの小さい相は、普段は表に出し\r\nません。混合物の微量な相を探すときは、表示してください。");
@@ -761,7 +777,7 @@ namespace PDIndexer
             ColumnAgreement.Name = "ColumnAgreement";
             ColumnAgreement.ReadOnly = true;
             ColumnAgreement.SortMode = DataGridViewColumnSortMode.NotSortable;
-            ColumnAgreement.Width = 60;
+            ColumnAgreement.Width = 74;
             //
             // ColumnDeviation
             //
@@ -980,6 +996,7 @@ namespace PDIndexer
         private CheckBox checkBoxVerify;
         private TableLayoutPanel tableLayoutPanelResult;
         private Label labelResult;
+        private LinkLabel linkLabelMore;
         private LinkLabel linkLabelMinor;
         private ProgressBar progressBar;
         private Crystallography.Controls.DpiAwareDataGridView dataGridViewResult;
