@@ -975,7 +975,7 @@ namespace PDIndexer
             KeyPreview = true;
             MaximizeBox = false;
             MinimizeBox = false;
-            MinimumSize = new Size(300, 480);
+            MinimumSize = new Size(400, 480);
             Name = "FormPhaseFinder";
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.Manual;

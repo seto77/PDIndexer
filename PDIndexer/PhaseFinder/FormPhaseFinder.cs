@@ -37,8 +37,6 @@ public partial class FormPhaseFinder : FormBase
         public int Passed, Total;
         /// <summary>検索器。候補の番号は、この検索器のもの (データベースを読み直すと、検索器は作り直される)</summary>
         public PhaseSearcher Finder;
-        /// <summary>チェックした結晶の状態</summary>
-        public int Known;
         /// <summary>プロファイルと照合したときの、照合の器と線源 (照合していなければ null)</summary>
         public ProfileVerifier Verifier;
         public WaveSource Source;
@@ -75,6 +73,8 @@ public partial class FormPhaseFinder : FormBase
     private DiffractionProfile2 target;
     private ProfileState State => target == null ? null : states.GetOrCreateValue(target);
     private double[] Peaks => State == null ? [] : State.Manual ? [.. State.Hand] : State.Auto ?? [];
+    /// <summary>自動検出のうち、検索に使ったピーク (いまの条件での結果が無ければ、検出したもの)</summary>
+    private double[] AutoUsed => State?.AutoResult is { } r && r.Signature == SignatureOf(State.Auto ?? []) ? r.Request.D : State?.Auto ?? [];
     private FindResult Result => State == null ? null : State.Manual ? State.HandResult : State.AutoResult;
     #endregion
 
@@ -115,6 +115,7 @@ public partial class FormPhaseFinder : FormBase
     public FormPhaseFinder()
     {
         InitializeComponent();
+        HelpPage = "9-phase-finder";
         SetTexts();
         skipEvent = true;
         comboBoxTolerance.SelectedIndex = 1;
@@ -223,7 +224,7 @@ public partial class FormPhaseFinder : FormBase
     {
         if (replacing) replacing = false;
         else if (Picking) Picking = false;
-        else if (searching != null) Cancel();
+        else if (searching != null) StopSearch();
         else return false;
         UpdateView();
         formMain.Draw();
@@ -288,7 +289,7 @@ public partial class FormPhaseFinder : FormBase
 
     /// <summary>ピークの位置や強度を変える処理の設定を 1 つの文字列にする (表示の軸は含めない)</summary>
     private static string ProcessKey(DiffractionProfile2 d)
-        => $"{d.SourceProfile.Pt.Count} {d.DoesTwoThetaOffset} {d.TwoThetaOffsetCoeff0} {d.TwoThetaOffsetCoeff1} {d.TwoThetaOffsetCoeff2} {d.IsShiftX} {d.ShiftX} {d.DoesSmoothing} {d.SazitkyGorayM} {d.SazitkyGorayN} {d.DoesRemoveKalpha2} {d.DoesBandpassFilter} {d.DoesHighPath} {d.DoesLowPath} {d.HighPathLimit} {d.LowPathLimit} {d.SubtractBackground} {d.BgMode} {d.BackgroundReferrenceScale} {d.DoesMaskAndInterpolate} {string.Join(",", d.maskingRanges?.Select(r => $"{r.Minimum}-{r.Maximum}") ?? [])} {d.BgPointsNumber} {string.Join(",", d.BgPoints?.Select(p => $"{p.X:R}:{p.Y:R}") ?? [])}";
+        => $"{d.SourceProfile.Pt.Count} {d.DoesTwoThetaOffset} {d.TwoThetaOffsetCoeff0} {d.TwoThetaOffsetCoeff1} {d.TwoThetaOffsetCoeff2} {d.IsShiftX} {d.ShiftX} {d.DoesSmoothing} {d.SazitkyGorayM} {d.SazitkyGorayN} {d.DoesRemoveKalpha2} {d.DoesBandpassFilter} {d.DoesHighPath} {d.DoesLowPath} {d.HighPathLimit} {d.LowPathLimit} {d.SubtractBackground} {d.BgMode} {d.BackgroundReferrenceScale} {d.DoesMaskAndInterpolate} {string.Join(",", d.maskingRanges?.Select(r => $"{r.Minimum}-{r.Maximum}") ?? [])} {d.InterpolationOrder} {d.InterpolationPoints} {d.BgPointsNumber} {string.Join(",", d.BgPoints?.Select(p => $"{p.X:R}:{p.Y:R}") ?? [])} {(d.SubtractBackground && d.BgMode == BackgroundMode.ReferrenceProfile && d.BackgroundReferrenceProfile is { } r ? $"{r.Pt.Count} {r.Pt.Sum(p => p.Y):R}" : "")}";
 
     /// <summary>選んでいる間の、プロファイルのクリック。処理したら true (メイン画面の普段の操作をしない)</summary>
     internal bool GraphMouseDown(MouseEventArgs e, PointD pt)
@@ -389,7 +390,7 @@ public partial class FormPhaseFinder : FormBase
         var offset = formMain.ProfileOffset(target);
         var result = Result is { } res && (res.Signature == Signature() || Waiting) ? res : null;
         bool near(double p, double q) => Math.Abs(p / q - 1) < 1e-9;
-        var marks = State.Manual || result == null ? Peaks : [.. Peaks.Concat(result.Request.D.Where(d => !Peaks.Any(p => near(p, d))))];
+        var marks = State.Manual || result == null ? Peaks : [.. result.Request.D, .. result.Explained.Where(e => State.Auto?.Any(a => near(a, e)) == true)]; // 自動検出では、検索に使ったもの (白抜きは、元の検出にあったものだけ)
         foreach (var (d, i) in marks.Select((d, i) => (d, i)))
         {
             var x = HorizontalAxisConverter.ConvertFromD(d, axis);
@@ -454,7 +455,7 @@ public partial class FormPhaseFinder : FormBase
     private void copy()
     {
         replacing = false;
-        State.Hand = [.. State.AutoResult is { Explained.Length: > 0 } r && r.Known == KnownState() ? r.Request.D : State.Auto]; // 既知の相のピークを除いているときは、残りのピーク
+        State.Hand = [.. AutoUsed];
         State.HandSelected = -1;
         Select(null, false);
         added = message = "";
@@ -571,7 +572,8 @@ public partial class FormPhaseFinder : FormBase
     #endregion
 
     #region 検索
-    private string Signature() => string.Join(" ", Peaks.Select(d => d.ToString("R"))) + $"|{Tolerance}|{Stretch}|{string.Join(",", Required)}|{string.Join(",", Excluded)}|{checkBoxVerify.Checked}|{checkBoxCod.Checked}|{KnownState()}";
+    private string Signature() => SignatureOf(Peaks);
+    private string SignatureOf(double[] peaks) => string.Join(" ", peaks.Select(d => d.ToString("R"))) + $"|{Tolerance}|{Stretch}|{string.Join(",", Required)}|{string.Join(",", Excluded)}|{checkBoxVerify.Checked}|{checkBoxCod.Checked}|{KnownState()}";
 
     /// <summary>結晶リストでチェックした結晶 (原子があって、線の強度を計算できるもの)</summary>
     private Crystal[] CheckedCrystals => [.. formMain.dataSet.DataTableCrystal.CheckedItems.Where(c => c?.Atoms is { Length: > 0 })];
@@ -604,10 +606,18 @@ public partial class FormPhaseFinder : FormBase
 
     private void buttonStop_Click(object sender, EventArgs e)
     {
+        StopSearch();
+        UpdateView();
+    }
+
+    /// <summary>止めた条件 (次に変えるまで、自動では検索しない)</summary>
+    private string stopped;
+
+    private void StopSearch()
+    {
         Cancel();
         timerLive.Stop();
-        scheduled = Signature(); // 止めた条件は、次に変えるまで、自動では検索しない
-        UpdateView();
+        stopped = Signature();
     }
 
     private void buttonRetry_Click(object sender, EventArgs e)
@@ -653,6 +663,7 @@ public partial class FormPhaseFinder : FormBase
         timerLive.Stop();
         if (!live)
         {
+            stopped = null;
             Picking = replacing = false;
             added = message = "";
             Select(null, false);
@@ -700,8 +711,9 @@ public partial class FormPhaseFinder : FormBase
             while (running is { IsCompleted: false }) await Task.WhenAny(running); // 取り消した古い検索が終わるのを待つ
             if (cts.IsCancellationRequested) return;
             string signature = Signature();
-            int state = KnownState();
-            var known = checkBoxKnown.Checked ? CheckedCrystals.DistinctBy(KnownKey).ToArray() : []; // 同じ構造は 1 回だけ引く
+            Crystal[] known = checkBoxKnown.Checked ? CheckedCrystals : [];
+            var keys = known.Select(c => PhaseSearcher.PhaseKey(c.Name, c.SymmetrySeriesNumber)).ToHashSet();
+            known = [.. known.DistinctBy(KnownKey)]; // 同じ構造は 1 回だけ引く
             var basis = known.Length == 0 ? [] : s.Auto != null ? s.Pool : await detect(1);
             if (cts.IsCancellationRequested) return;
             var all = known.Length > 0 && !manual ? s.Pool : Peaks; // 既知の相のピークを除いたら、次に強いピークで補う
@@ -711,7 +723,6 @@ public partial class FormPhaseFinder : FormBase
             var source = target.SrcProperty.WaveSource;
             var wave = target.SrcProperty.WaveLength;
             var masks = MaskedAngles();
-            var keys = known.Select(c => PhaseSearcher.PhaseKey(c.Name, c.SymmetrySeriesNumber)).ToHashSet();
             var copies = known.Select(c => (Key: KnownKey(c), Copy: new Crystal(c))).ToArray(); // 計算は別のスレッドなので、写しを渡す
             var search = finder;
             var task = Task.Run(() =>
@@ -729,7 +740,7 @@ public partial class FormPhaseFinder : FormBase
                 }
                 var (phases, passed, total, verified) = search.Find(request, v, progress, cts.Token);
                 foreach (var p in phases) p.Minor |= keys.Contains(p.Key); // 既に分かっている相は、次の相の候補としては、普段は出さない
-                return new FindResult { Signature = signature, Request = request, Explained = explained, Phases = phases, Passed = passed, Total = total, Finder = search, Known = state, Verifier = verified ? v : null, Source = source };
+                return new FindResult { Signature = signature, Request = request, Explained = explained, Phases = phases, Passed = passed, Total = total, Finder = search, Verifier = verified ? v : null, Source = source };
             });
             running = task;
             var result = await task;
@@ -1061,8 +1072,9 @@ public partial class FormPhaseFinder : FormBase
     #region 表示の更新
     /// <summary>いまの対象・条件で有効な表の行で、まだ (同じ伸縮で) 結晶リストに入れていないか</summary>
     private bool CanAdd(FindCandidate c)
-        => c != null && Result is { } r && r.Signature == Signature() && r.Phases.Any(p => p.Members.Contains(c)) && searching == null && periodicTable is not { Visible: true }
-        && !(addedCrystals.TryGetValue((r.Finder.Data(c.Index), c.Scale), out var cry) && formMain.dataSet.DataTableCrystal.Items.Any(x => ReferenceEquals(x, cry)));
+        => c != null && Result is { } r && r.Signature == Signature() && r.Phases.Any(p => p.Members.Contains(c)) && searching == null && periodicTable is not { Visible: true } && !IsAdded(c);
+
+    private bool IsAdded(FindCandidate c) => Result is { } r && (addedCrystals.TryGetValue((r.Finder.Data(c.Index), c.Scale), out var cry) && formMain.dataSet.DataTableCrystal.Items.Any(x => ReferenceEquals(x, cry)));
 
     private void SetNext(Button b, bool next)
     {// 次に押すボタンだけを強調する
@@ -1085,7 +1097,8 @@ public partial class FormPhaseFinder : FormBase
         busy &= !updating;
         if (updating && r != null && !stale) Cancel(); // 条件が、いま出している結果のものに戻った
         // 条件が変わっていれば、少し待って自動で検索し直す
-        if (LiveReady && !busy && (r == null || stale))
+        if (stopped != null && stopped != Signature()) stopped = null;
+        if (LiveReady && !busy && (r == null || stale) && stopped == null)
         {
             if (scheduled != Signature())
             {
@@ -1108,7 +1121,7 @@ public partial class FormPhaseFinder : FormBase
             Select(null, false);
             if (!syncing) formMain.Draw();
         }
-        replacing &= has && s.Manual && s.Auto is { Length: > 0 } && s.Hand.Count > 0;
+        replacing &= has && s.Manual && AutoUsed.Length > 0 && s.Hand.Count > 0;
         shown = has && formMain.IsProfileShown(target);
 
         SuspendLayout();
@@ -1121,10 +1134,10 @@ public partial class FormPhaseFinder : FormBase
         radioButtonManual.Checked = has && s.Manual;
         labelAutoCount.Text = s?.Auto == null ? "" : T.Count(s.Auto.Length);
         labelManualCount.Text = s == null || s.Hand.Count == 0 && !s.Manual ? "" : T.Count(s.Hand.Count);
-        buttonCopy.Visible = has && s.Manual && s.Auto is { Length: > 0 } && !replacing && !Picking;
+        buttonCopy.Visible = has && s.Manual && AutoUsed.Length > 0 && !replacing && !Picking;
         buttonCopy.Enabled = !busy;
         tableLayoutPanelReplace.Visible = replacing;
-        labelReplace.Text = replacing ? T.AskReplace(s.Hand.Count, s.Auto.Length) : "";
+        labelReplace.Text = replacing ? T.AskReplace(s.Hand.Count, AutoUsed.Length) : "";
         tableLayoutPanelPick.Visible = has && s.Manual;
         buttonPick.Visible = !Picking;
         buttonFinishPick.Visible = Picking;
@@ -1210,11 +1223,11 @@ public partial class FormPhaseFinder : FormBase
             : !shown ? T.GuideHidden
             : s.Manual && s.Hand.Count == 0 ? T.GuideManual0
             : stale && !waiting ? T.GuideStale
-            : selected != null && !buttonAdd.Enabled ? T.GuideInList(selected.Name)
+            : selected != null && IsAdded(selected) ? T.GuideInList(selected.Name)
             : selected != null ? T.GuideSelected(selected.Name, scaled)
-            : zero ? (m == 0 ? T.GuideExplained
+            : zero ? (m == 0 && r.Explained.Length > 0 ? T.GuideExplained
                 : r.Passed == 0 ? T.GuideNoElements
-                : m > 1 ? T.GuideNoMatch(false) : T.GuideNoMatch(true))
+                : T.GuideNoMatch)
             : r != null ? T.GuideSelect
             : s.Manual ? T.GuideManual
             : T.GuideAuto;

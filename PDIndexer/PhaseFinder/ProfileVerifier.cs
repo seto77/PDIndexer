@@ -108,13 +108,14 @@ internal class ProfileVerifier
         {
             var d = PowderLines.Spacing(i);
             var a = ToAngle(d);
-            if (a > x[^1]) continue;
-            if (a < x[0]) break;
+            if (a >= 999 || a > ToAngle(d * (1 + tolerance)) && ToAngle(d * (1 + tolerance)) > x[^1]) continue; // 測定の端より許容誤差の分だけ外までは、係数だけを入れる (共通の倍率を推定するため)
+            if (ToAngle(d / (1 + tolerance)) < x[0]) break;
             double sin = Wave / 2 / d, theta = Math.Asin(sin), cos2 = Math.Cos(2 * theta);
+            tableF[i] = (float)((1 + cos2 * cos2) / Math.Sin(2 * theta) / sin / (d * d));
+            if (a < x[0] || a > x[^1]) continue;
             tableX[i] = (float)a;
             tableH[i] = Covered(a) ? (float)Height(a, Half(a)) : float.PositiveInfinity;
             tableN[i] = (float)noise[At(a)];
-            tableF[i] = (float)((1 + cos2 * cos2) / Math.Sin(2 * theta) / sin / (d * d));
         }
         SetPickCodes();
     }
@@ -130,7 +131,7 @@ internal class ProfileVerifier
     {
         Span<double> code = stackalloc double[lineD.Length];
         Span<float> v = stackalloc float[lineD.Length];
-        int m = Take(lineD, lineI, offset, offset, code, v);
+        int m = Take(lineD, lineI, offset, offset, true, code, v);
         if (m == 0) return default;
 
         // 共通の倍率: それぞれのピークの許容誤差の中で一番強い線との差の、中央値
@@ -148,7 +149,7 @@ internal class ProfileVerifier
         ratios[..r].Sort();
         var ratio = ratios[r / 2];
         if (limits is { } l) ratio = Math.Clamp(ratio, l.Min - offset, l.Max - offset);
-        m = Take(lineD, lineI, offset, offset + ratio, code, v); // 測定の範囲に入る線を、微調整の後の位置で選び直す
+        m = Take(lineD, lineI, offset, offset + ratio, false, code, v); // 測定の範囲に入る線を、微調整の後の位置で選び直す
         if (m == 0) return default;
 
         // 線の位置・計算の高さ (近い線を足す)・実測の高さ
@@ -210,20 +211,22 @@ internal class ProfileVerifier
         return new Evaluation(total > 0 ? bestE / total : 0, bestS, ratio, matched, matched == 0 ? 1 : Math.Sqrt(q / matched));
     }
 
-    /// <summary>shift だけずらしたときに測定の範囲に入る線の、符号 (offset だけずらしたもの) と相対強度。弱い線は除く。戻り値は本数</summary>
-    private int Take(ushort[] lineD, byte[] lineI, double offset, double shift, Span<double> code, Span<float> v)
+    /// <summary>shift だけずらしたときに測定の範囲に入る線 (wide なら、端を許容誤差の分だけ広げる) の、符号 (offset だけずらしたもの) と、
+    /// 観測できる (マスクなどされていない) 最強の線に対する強度。弱い線は除く。戻り値は本数</summary>
+    private int Take(ushort[] lineD, byte[] lineI, double offset, double shift, bool wide, Span<double> code, Span<float> v)
     {
         int n = 0, m = 0;
         float max = 0;
         for (int j = 0; j < lineD.Length; j++)
         {
             var i = (int)(lineD[j] + shift + 0.5);
-            if ((uint)i >= 65536 || tableX[i] <= 0) continue;
+            if ((uint)i >= 65536 || (wide ? tableF[i] : tableX[i]) <= 0) continue;
             var w = PowderLines.Strength[lineI[j]] * tableF[i];
             (code[n], v[n]) = (lineD[j] + offset, w);
             n++;
-            if (w > max) max = w;
+            if (w > max && float.IsFinite(tableH[i])) max = w;
         }
+        if (max == 0) return 0;
         for (int j = 0; j < n; j++)
             if (v[j] >= MinIntensity * max) (code[m], v[m++]) = (code[j], v[j] / max);
         return m;
@@ -309,7 +312,7 @@ internal class ProfileVerifier
 
     /// <summary>lines (d [nm] と相対強度) を、共通の倍率 (許容誤差の内。検索に用いたピーク、または basis [2θ] との比の中央値) を掛けて、2θ に並べる</summary>
     private Model MakeModel((double D, double I)[] lines, double scale, double[] basis = null)
-    {
+    {// scale が 1 でないとき (伸縮したとき) は、採点のときに決めた倍率なので、そのまま使う
         var ratios = new List<double>();
         foreach (var a in basis ?? peaks)
         {
@@ -319,7 +322,7 @@ internal class ProfileVerifier
             if (best > 0) ratios.Add(r);
         }
         ratios.Sort();
-        var s = ratios.Count == 0 ? scale : ratios[ratios.Count / 2];
+        var s = ratios.Count == 0 || scale != 1 ? scale : ratios[ratios.Count / 2];
         var l = lines.Select((q, k) => (X: ToAngle(q.D * s), q.I, K: k)).Where(q => q.X > x[0] && q.X < x[^1]).OrderByDescending(q => q.I).Take(MaxLines).ToArray();
         double[] lx = [.. l.Select(q => q.X)], li = [.. l.Select(q => q.I)];
         var c = lx.Select(a => Enumerable.Range(0, lx.Length).Sum(k => li[k] * Shape(lx[k] - a))).ToArray(); // その位置での計算の高さ (近い線を足し合わせる)
