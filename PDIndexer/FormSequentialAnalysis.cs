@@ -526,7 +526,7 @@ public partial class FormSequentialAnalysis : FormBase //260604Cl Form→FormBas
                 formMain.SkipDrawing = true;//メイン画面の描画をキャンセル
                 if (formMain.dataSet.DataTableProfile.Rows.Count != total || !ReferenceEquals(formMain.dataSet.DataTableProfile.Rows[i][1], profiles[i])) // 261201Cl 追加: 開始時の測定でないものを、その名前で記録しない
                     throw new InvalidOperationException(Crystallography.Localization.Loc(
-                        en: "The sequential analysis was stopped, because the profile list was changed.", ja: "プロファイルの一覧が変わったので、逐次解析を中断しました。",
+                        en: "The sequential analysis was stopped, because the profile list was changed.", ja: "プロファイルの一覧が変わったので、連続分析を中断しました。",
                         de: "Die serielle Analyse wurde abgebrochen, weil die Profilliste geändert wurde.", fr: "L'analyse séquentielle a été arrêtée, car la liste des profils a changé.", es: "El análisis secuencial se detuvo, porque cambió la lista de perfiles.",
                         pt: "A análise sequencial foi interrompida, porque a lista de perfis mudou.", it: "L'analisi sequenziale è stata interrotta, perché l'elenco dei profili è cambiato.", ru: "Серийный анализ остановлен, так как список профилей изменился.",
                         zhHans: "由于谱图列表发生变化，连续分析已中断。", zhHant: "由於譜圖清單發生變化，連續解析已中斷。", ko: "프로파일 목록이 바뀌어 연속 해석을 중단했습니다."));

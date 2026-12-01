@@ -1242,7 +1242,7 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
             if (e.CloseReason is not (CloseReason.WindowsShutDown or CloseReason.TaskManagerClosing))
             {
                 e.Cancel = true;
-                ShowStatus(Crystallography.Localization.Loc(en: "PDIndexer cannot be closed during the sequential analysis.", ja: "逐次解析の途中では、終了できません。",
+                ShowStatus(Crystallography.Localization.Loc(en: "PDIndexer cannot be closed during the sequential analysis.", ja: "連続分析の途中では、終了できません。",
                     de: "PDIndexer kann während der seriellen Analyse nicht geschlossen werden.", fr: "PDIndexer ne peut pas être fermé pendant l'analyse séquentielle.", es: "PDIndexer no se puede cerrar durante el análisis secuencial.",
                     pt: "O PDIndexer não pode ser fechado durante a análise sequencial.", it: "PDIndexer non può essere chiuso durante l'analisi sequenziale.", ru: "PDIndexer нельзя закрыть во время серийного анализа.",
                     zhHans: "连续分析过程中无法关闭 PDIndexer。", zhHant: "連續解析過程中無法關閉 PDIndexer。", ko: "연속 해석 중에는 PDIndexer를 닫을 수 없습니다."));

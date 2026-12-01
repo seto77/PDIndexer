@@ -609,7 +609,7 @@
 ピーク位置から格子定数を探索します。</value>
   </data>
   <data name="toolStripButtonSequentialAnalysis.ToolTipText" xml:space="preserve">
-    <value>連続解析ウィンドウを開閉し、複数ファイルを一括処理します。</value>
+    <value>連続分析ウィンドウを開閉し、複数ファイルを一括処理します。</value>
   </data>
   <data name="toolStripButtonAtomicPositonFinder.ToolTipText" xml:space="preserve">
     <value>原子位置探索ウィンドウを開閉し、

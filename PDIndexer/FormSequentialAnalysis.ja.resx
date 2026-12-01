@@ -113,7 +113,7 @@
     <value>ループ</value>
   </data>
   <data name="checkBoxToleranceFactor.Text" xml:space="preserve">
-    <value>許容係数 (連続解析時に
+    <value>許容係数 (連続分析時に
 体積変化がこの値を超えた
 場合はNaNを出力)</value>
   </data>
@@ -129,7 +129,7 @@
     <value>自動保存時のディレクトリ</value>
   </data>
   <data name="buttonExecute.ToolTip" xml:space="preserve">
-    <value>連続解析を実行します。読み込んだ全プロファイルを
+    <value>連続分析を実行します。読み込んだ全プロファイルを
 順にフィットし、2θ・d 値・FWHM・強度・格子定数・
 圧力を表に出力します。Fitting フォームでピークを
 チェックしておく必要があります。</value>

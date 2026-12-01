@@ -150,7 +150,7 @@
     <value>近接するピークを結合:</value>
   </data>
   <data name="radioButtonAllCheckedCrystals.Text" xml:space="preserve">
-    <value>チェックした全ての結晶</value>
+    <value>チェックしたすべての結晶</value>
   </data>
   <data name="radioButtonOnlySelectedCrystal.Text" xml:space="preserve">
     <value>選択した結晶のみ</value>
