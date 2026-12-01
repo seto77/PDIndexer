@@ -344,6 +344,14 @@ public partial class FormSequentialAnalysis : FormBase //260604Cl Form→FormBas
         if (formMain.dataSet.DataTableProfile.Items.Count < 4)
             return;
 
+        if (formMain.IsLogIntensity) // 261201Cl 追加
+        {
+            MessageBox.Show(Crystallography.Localization.Loc(
+                en: "On the logarithmic intensity axis, peaks are fitted to the logarithm of the intensity, so the widths and the intensities are not correct. Please switch to the linear axis and run again.",
+                ja: "縦軸が対数のときは、強度の対数にピークを当てはめているので、半値幅と強度が正しく求まりません。縦軸をリニアにして実行してください。"));
+            return;
+        }
+
         sw.Restart();
         var crystal = formMain.formFitting.TargetCrystal;
         //ストレス解析モードかどうか。

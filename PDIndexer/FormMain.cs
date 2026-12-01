@@ -4643,6 +4643,9 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         var s = ((ToolStripMenuItem)sender).Name.Contains("CSV") ? "," : "\t";
         //var dlg = new SaveFileDialog { Filter = s == "," ? "*.csv|*.csv" : "*.tsv|*.tsv" }; // (260624Ch) 旧: Dialog が未破棄
         using var dlg = new SaveFileDialog { Filter = s == "," ? "*.csv|*.csv" : "*.tsv|*.tsv" }; // (260624Ch)
+        // 261201Cl 追加: 対数表示のときは、リニアの強度 (既定) と、表示している log10 の値のどちらを書くかを、ファイルの種類で選べるようにする (以前は断りなく log10 の値を書いていた)
+        if (IsLogIntensity)
+            dlg.Filter = Crystallography.Localization.Loc(en: "Intensity (linear)", ja: "強度 (リニア)") + " " + dlg.Filter + "|" + Crystallography.Localization.Loc(en: "Displayed values (log10)", ja: "表示している値 (log10)") + " " + dlg.Filter;
 
         if (dlg.ShowDialog() == DialogResult.OK)
         {
@@ -4653,11 +4656,29 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
             else if (result == DialogResult.Cancel)
                 return;
 
+            ExportProfiles(dlg.FileName, s, merge, IsLogIntensity && dlg.FilterIndex == 2); // 261201Cl 変更: 書き出しの本体を分けた
+        }
+    }
+
+    /// <summary>261201Cl 追加 (toolStripMenuItemExportCSVFile_Click から分けた): チェックされたプロファイルを CSV (s = ",")・TSV (s = タブ) に書き出す。
+    /// 対数表示のときは、displayed なら表示している log10 の値、そうでなければリニアの強度を書く</summary>
+    internal void ExportProfiles(string fileName, string s, bool merge, bool displayed)
+    {
+        {
             var dp = dataSet.DataTableProfile.CheckedItems;
             if (dp.Count is 0) return; // 261124Cl 追加: チェックされたプロファイルが無いと下の dp.Max が例外
+            if (IsLogIntensity && !displayed)
+            {
+                if (!LinearProfiles.TryCreate(dataSet.DataTableProfile.Items, dp, HorizontalAxisProperty, out var linear, out var reason))
+                {
+                    MessageBox.Show(this, reason, PdiText.TitleExportOption, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+                dp = [.. dp.Select(d => linear[d])];
+            }
 
             if (merge)//ひとつのファイルにマージする場合
-                using (var writer = new StreamWriter(dlg.FileName))
+                using (var writer = new StreamWriter(fileName))
                 {
                     //dp.ForEach(d => writer.Write($"{d.Name}{s}{s}{s}")); //一行目 // 261124Cl 変更前: 名前をそのまま書いていた (名前に ',' があると列がずれた)
                     // 261124Cl 変更: CSV では試料名を二重引用符で囲み、中の " を "" にする (共有の XYFile.ReadCSVFile が対応済み、ReciPro チャットとの取り決め)
@@ -4694,6 +4715,8 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
             {
                 var usedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase); // 261201Cl 追加: 同じ名前 (置き換えた後に同じになるものを含む) のプロファイルどうしで上書きしない
                 var invalidChars = Path.GetInvalidFileNameChars(); // 261125Cl 追加: ファイル名に使えない文字 (1 文字ごとに配列を作らないよう、ループの外で 1 回だけ取る)
+                // 261201Cl 変更: 先に全部のファイル名を決め、既にあるものがあれば 1 回だけ確かめる (保存のダイアログが確かめるのは選んだ名前だけで、実際の名前のファイルは断りなく上書きしていた)
+                var files = new List<string>();
                 dp.ForEach(d =>
                 {
                     //var filename = $"{dlg.FileName[0..^4]} + {d.Name}{(s == "," ? ".csv" : ".tsv")}"; // 261125Cl 変更前: 名前に改行やファイル名に使えない文字があると StreamWriter が例外
@@ -4702,13 +4725,23 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                     var uniqueName = safeName; // 261201Cl 変更: 2 つ目からは " (2)" などを付ける
                     for (int n = 2; !usedNames.Add(uniqueName); n++)
                         uniqueName = $"{safeName} ({n})";
-                    var filename = $"{dlg.FileName[0..^4]} + {uniqueName}{(s == "," ? ".csv" : ".tsv")}"; // 261201Cl 変更
+                    files.Add($"{fileName[0..^4]} + {uniqueName}{(s == "," ? ".csv" : ".tsv")}"); // 261201Cl 変更
+                });
+                var existing = files.Where(File.Exists).ToArray();
+                if (existing.Length > 0 && MessageBox.Show(this, Crystallography.Localization.Loc(
+                        en: $"{existing.Length} files already exist and will be overwritten. Continue?\n{string.Join("\n", existing.Take(5).Select(Path.GetFileName))}",
+                        ja: $"次の {existing.Length} 個のファイルが既にあります。上書きしますか？\n{string.Join("\n", existing.Take(5).Select(Path.GetFileName))}"),
+                        PdiText.TitleExportOption, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+                    return;
+                for (int k = 0; k < dp.Count; k++)
+                {
+                    var (d, filename) = (dp[k], files[k]);
                     using var writer = new StreamWriter(filename);
                     writer.WriteLine($"X{s}Y");//一行目
                     for (int i = 0; i < d.Profile.Pt.Count; i++)
                         //writer.WriteLine($"{d.Profile.Pt[i].X}{s}{d.Profile.Pt[i].Y}"); // 261124Cl 変更前: 現在のカルチャで書いていた
                         writer.WriteLine(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{d.Profile.Pt[i].X}{s}{d.Profile.Pt[i].Y}")); // 261124Cl 変更
-                });
+                }
             }
         }
     }
@@ -4723,6 +4756,12 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         var dp = (DiffractionProfile2)((DataRowView)bindingSourceProfile.Current).Row[1]; ;
         dlg.FileName = Path.GetFileNameWithoutExtension(dp.Name);
         if (dlg.ShowDialog() == DialogResult.OK)
+            ExportGsas(dp, dlg.FileName); // 261201Cl 変更: 書き出しの本体を分けた
+    }
+
+    /// <summary>261201Cl 追加 (exportGSASFormatToolStripMenuItem_Click から分けた): プロファイルを GSAS 形式 (FXYE) で書き出す</summary>
+    internal void ExportGsas(DiffractionProfile2 dp, string fileName)
+    {
         {
             if (dp.Profile.Pt.Count < 2) return; // 261124Cl 追加: 下で Pt[1] を使う (1 点以下だと例外)
             //double div = AxisMode == HorizontalAxis.NeutronTOF ? 1 : 100; // 261124Cl 変更前: 表示単位に関係なく 100 倍していた (3000 センチ度の表示なら 300000、ラジアンや d 表示でも 100 倍)
@@ -4748,7 +4787,28 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                     ja: "GSAS 形式で書き出すには、横軸を 2θ か中性子 TOF にしてください。"));
                 return;
             }
-            using var writer = new StreamWriter(dlg.FileName);
+            if (IsLogIntensity) // 261201Cl 追加: 対数表示でも、リニアの強度を書き出す (以前は log10 の値を強度として書いていた)
+            {
+                if (!LinearProfiles.TryCreate(dataSet.DataTableProfile.Items, [dp], HorizontalAxisProperty, out var linear, out var reason))
+                {
+                    MessageBox.Show(this, reason, PdiText.TitleExportOption, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+                dp = linear[dp];
+                if (dp.Profile.Pt.Count < 2) return;
+            }
+            // 261201Cl 追加: 測った誤差が無く、強度が負 (背景を引いた後など) の行は、誤差を √I で補えない。書き出す前に知らせる (以前は誤差の欄に NaN を書いていた)
+            bool measured(int i) => dp.Profile.Err != null && dp.Profile.Err.Count == dp.Profile.Pt.Count && double.IsFinite(dp.Profile.Err[i].Y);
+            var negative = Enumerable.Range(0, dp.Profile.Pt.Count).Where(i => !measured(i) && !(dp.Profile.Pt[i].Y >= 0)).ToArray();
+            if (negative.Length > 0)
+            {
+                MessageBox.Show(this, Crystallography.Localization.Loc(
+                    en: $"GSAS file was not written: {negative.Length} points have a negative intensity without a measured error (first: X = {dp.Profile.Pt[negative[0]].X:g6}).",
+                    ja: $"GSAS 形式で書き出せません: 測った誤差が無く、強度が負の点が {negative.Length} 個あります (最初は X = {dp.Profile.Pt[negative[0]].X:g6})。"),
+                    PdiText.TitleExportOption, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            using var writer = new StreamWriter(fileName);
 
             //一行目
             writer.WriteLine(dp.Name);
@@ -4856,7 +4916,8 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         //    var d = dataSet.DataTableProfile.Items[i];
         //    d.SetConvertedProfile(HorizontalAxisProperty);
         //}
-        foreach (var d in dataSet.DataTableProfile.Items) // 261111Cl 変更: Items (毎回全行から List を作る) を 1 回だけ取得
+        //foreach (var d in dataSet.DataTableProfile.Items) // 261111Cl 変更: Items (毎回全行から List を作る) を 1 回だけ取得 // 261201Cl 変更前
+        foreach (var d in LinearProfiles.InReferenceOrder(dataSet.DataTableProfile.Items)) // 261201Cl 変更: 背景に参照されているものを先に変換する (一覧の順だと、前の軸の背景を引いていた)
             d.SetConvertedProfile(HorizontalAxisProperty);
         ReportKalpha2RemovalSkipped(); // 261124Cl 追加
         SetDrawRangeLimit();
@@ -4921,12 +4982,17 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         //for (int i = 0; i < dataSet.DataTableProfile.Items.Count; i++)
         //{
         //    var d = dataSet.DataTableProfile.Items[i];
-        foreach (var d in dataSet.DataTableProfile.Items) // 261111Cl 変更: Items (毎回全行から List を作る) を 1 回だけ取得
-        {
-            d.IsCPS = radioButtonCountsPerStep.Checked;
-            d.IsLogIntensity = radioButtonLogarithm.Checked;
+        //foreach (var d in dataSet.DataTableProfile.Items) // 261111Cl 変更: Items (毎回全行から List を作る) を 1 回だけ取得 // 261201Cl 変更前
+        //{
+        //    d.IsCPS = radioButtonCountsPerStep.Checked;
+        //    d.IsLogIntensity = radioButtonLogarithm.Checked;
+        //    d.SetConvertedProfile(HorizontalAxisProperty);
+        //}
+        var profiles = LinearProfiles.InReferenceOrder(dataSet.DataTableProfile.Items); // 261201Cl 変更: 先に全部の設定を替え、背景に参照されているものから変換する
+        foreach (var d in profiles)
+            (d.IsCPS, d.IsLogIntensity) = (radioButtonCountsPerStep.Checked, radioButtonLogarithm.Checked);
+        foreach (var d in profiles)
             d.SetConvertedProfile(HorizontalAxisProperty);
-        }
         ReportKalpha2RemovalSkipped(); // 261124Cl 追加: 対数表示に切り替えると Kα2 は除去されない
         SetDrawRangeLimit();
         ResetDrawRange();

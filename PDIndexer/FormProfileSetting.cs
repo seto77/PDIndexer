@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Linq; // 261201Cl 追加
 using System.ComponentModel;
+using System.Collections.Generic; // 261201Cl
 using System.Data;
 using System.Drawing;
 using System.Windows.Forms;
@@ -225,8 +226,10 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
             setTwoThetaOffsetOption(dp);
             setBandPassOption(dp);
             setShiftOption(dp);
-            dp.SetConvertedProfile(formMain.HorizontalAxisProperty); // 261124Cl 追加: setShiftOption から移した変換 (従来と同じく各プロファイル 1 回)
+            //dp.SetConvertedProfile(formMain.HorizontalAxisProperty); // 261124Cl 追加: setShiftOption から移した変換 (従来と同じく各プロファイル 1 回) // 261201Cl 変更前
         }
+        foreach (var dp in LinearProfiles.InReferenceOrder(dataSetProfile.DataTableProfile.Items)) // 261201Cl 変更: 背景に参照されているものを先に変換する
+            dp.SetConvertedProfile(formMain.HorizontalAxisProperty);
         formMain.SetDrawRangeLimit();
         formMain.Draw();
     }
@@ -579,39 +582,16 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
 
         var p = new Profile();
 
-        // 261201Cl 変更: 演算の本体を calculateProfiles に分けた。対数表示のときは、一時的に全プロファイルをリニアに戻して演算する
-        //   (演算はリニアの強度で行い、結果は追加のときに画面の設定で対数に変換される。以前は対数の値どうしを演算していた)
-        // 元の状態へは、変換し直すのではなく、退避した各段のプロファイルの中身を書き戻す。背景に他のプロファイルを参照しているものは、変換の順によって
-        //   結果が変わるので、変換し直すと演算の前の表示と違ってしまう。参照は Profile の実体で行われるので、実体は替えずに中身 (Pt・Err) だけを戻す
-        var logProfiles = dataSetProfile.DataTableProfile.Items.Where(d => d.IsLogIntensity).ToArray();
-        static Profile[] stages(DiffractionProfile2 d) => [d.ConvertedProfile, d.InterpolatedProfile, d.SmoothedProfile, d.Kalpha2RemovedProfile, d.BackgroundProfile, d.Profile];
-        var saved = logProfiles.Select(d => (Profile: d, d.DstProperty, Stages: stages(d).Select(q => (Profile: q, Pt: q.Pt?.ToList(), Err: q.Err?.ToList())).ToArray())).ToArray();
-
-        bool success;
-        try
+        // 261201Cl 変更: 演算は、リニアの強度に変換した複製で行う (結果は追加のときに画面の設定で変換される。以前は対数表示のとき、対数の値どうしを演算していた)。
+        //   背景に他のプロファイルを参照しているものは参照先から順に変換し、参照が循環しているときは演算しない
+        var selected = listBoxTwoProfiles1.SelectedIndices.Cast<int>().Concat(radioButtonTwoProfiles.Checked ? listBoxTwoProfiles2.SelectedIndices.Cast<int>() : [])
+            .Distinct().Select(i => (DiffractionProfile2)dataSetProfile.DataTableProfile.Rows[i][1]).ToArray();
+        if (!LinearProfiles.TryCreate(dataSetProfile.DataTableProfile.Items, selected, formMain.HorizontalAxisProperty, out var linear, out var reason))
         {
-            foreach (var d in logProfiles)
-                d.IsLogIntensity = false;
-            // 背景に他のプロファイルを参照しているときは、参照の鎖の長さ (最大で本数) だけ繰り返すと、参照先から順に変換したのと同じになる (循環した参照を除く)
-            var passes = logProfiles.Any(d => d.SubtractBackground && d.BgMode == BackgroundMode.ReferrenceProfile && d.BackgroundReferrenceProfile != null) ? logProfiles.Length : 1;
-            for (int n = 0; n < passes; n++)
-                foreach (var d in logProfiles)
-                    d.SetConvertedProfile(formMain.HorizontalAxisProperty);
-            success = calculateProfiles(p);
+            MessageBox.Show(this, reason, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
         }
-        finally
-        {
-            foreach (var (d, dst, stage) in saved)
-            {
-                d.IsLogIntensity = true;
-                d.DstProperty = dst;
-                foreach (var (q, pt, err) in stage)
-                    (q.Pt, q.Err) = (pt, err);
-                (d.ConvertedProfile, d.InterpolatedProfile, d.SmoothedProfile) = (stage[0].Profile, stage[1].Profile, stage[2].Profile);
-                (d.Kalpha2RemovedProfile, d.BackgroundProfile, d.Profile) = (stage[3].Profile, stage[4].Profile, stage[5].Profile);
-            }
-        }
-        if (!success) return;
+        if (!calculateProfiles(p, linear)) return;
 
         var output = new DiffractionProfile2
         {
@@ -639,8 +619,8 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
             textBoxOutputFilename.Text = $"{textBoxOutputFilename.Text[..^2]}{seqNo + 1:00}";
     }
 
-    /// <summary>261201Cl 追加: buttonCalculate_Click から分けた演算の本体 (中身は変更なし)。演算できないときは false</summary>
-    private bool calculateProfiles(Profile p)
+    /// <summary>261201Cl 追加: buttonCalculate_Click から分けた演算の本体。演算に使うプロファイルは linear (リニアの強度の複製) から取る。演算できないときは false</summary>
+    private bool calculateProfiles(Profile p, Dictionary<DiffractionProfile2, DiffractionProfile2> linear)
     {
         if (radioButtonAverage.Checked && listBoxTwoProfiles1.SelectedIndices.Count >= 1)
         {
@@ -649,7 +629,7 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
             var dp = new DiffractionProfile2[listBoxTwoProfiles1.SelectedIndices.Count];
             for (int i = 0; i < listBoxTwoProfiles1.SelectedIndices.Count; i++)
             {
-                dp[i] = (DiffractionProfile2)dataSetProfile.DataTableProfile.Rows[listBoxTwoProfiles1.SelectedIndices[i]][1];
+                dp[i] = linear[(DiffractionProfile2)dataSetProfile.DataTableProfile.Rows[listBoxTwoProfiles1.SelectedIndices[i]][1]];
                 if (dp[i].Profile.Pt.Count == 0) continue; // 261124Cl 追加: 点の無いプロファイルは基準にしない
                 if (max < dp[i].Profile.Pt[^1].X - dp[i].Profile.Pt[0].X)
                 {
@@ -718,8 +698,8 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
         {
             // 260712Cl 記法近代化: 配列初期化子 → コレクション式
             DiffractionProfile2[] dp = [
-                (DiffractionProfile2)dataSetProfile.DataTableProfile.Rows[listBoxTwoProfiles1.SelectedIndex][1],
-                (DiffractionProfile2)dataSetProfile.DataTableProfile.Rows[listBoxTwoProfiles2.SelectedIndex][1]];
+                linear[(DiffractionProfile2)dataSetProfile.DataTableProfile.Rows[listBoxTwoProfiles1.SelectedIndex][1]],
+                linear[(DiffractionProfile2)dataSetProfile.DataTableProfile.Rows[listBoxTwoProfiles2.SelectedIndex][1]]];
 
             for (int j = 0; j < dp[0].Profile.Pt.Count; j++)
             {
@@ -818,7 +798,7 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
         }
         else if (radioButtonProfileAndValue.Checked && listBoxTwoProfiles1.SelectedIndex >= 0)
         {
-            var dp = (DiffractionProfile2)dataSetProfile.DataTableProfile.Rows[listBoxTwoProfiles1.SelectedIndex][1];
+            var dp = linear[(DiffractionProfile2)dataSetProfile.DataTableProfile.Rows[listBoxTwoProfiles1.SelectedIndex][1]];
             for (int j = 0; j < dp.Profile.Pt.Count; j++)
             {
                 p.Pt.Add(new PointD(dp.Profile.Pt[j].X, dp.Profile.Pt[j].Y));//参照渡しを避けるため

@@ -351,27 +351,29 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
             //    start = end;
             //}
             // 261124Cl 変更: 「個々の結晶に対して」なら結晶ごとに、「全ての結晶に対して」ならまとめて、重なるピークをグループにする
-            var pools = radioButtonEachCrystal.Checked
-                ? checkedCrystals.Select(c => c.Plane.Where(p => p.IsFittingChecked && p.SerchOption != PeakFunctionForm.Simple).Select(p => p.peakFunction).ToList()).ToList()
-                : [checkedCrystals.SelectMany(c => c.Plane).Where(p => p.IsFittingChecked && p.SerchOption != PeakFunctionForm.Simple).Select(p => p.peakFunction).ToList()];
-            var groups = new List<PeakFunction[]>();
-            groupIndex = 0;
-            foreach (var pool in pools)
-            {
-                pool.Sort();
-                for (int i = 0, start = 0; i < pool.Count; i++)
-                {
-                    pool[i].GroupIndex = groupIndex;
-                    bool last = i == pool.Count - 1 || pool[i].X + pool[i].range <= pool[i + 1].X - pool[i + 1].range; //次のピークと探索範囲が重ならなければ、ここでグループを閉じる
-                    if (last)
-                    {
-                        groups.Add([.. pool.GetRange(start, i - start + 1)]);
-                        start = i + 1;
-                        groupIndex++;
-                    }
-                }
-            }
-            PeakFunction[][] pvpTemp = [.. groups];
+            // 261201Cl 変更前 (下の行まで): 群の作り方を MakeGroups に切り出した
+            //var pools = radioButtonEachCrystal.Checked
+            //    ? checkedCrystals.Select(c => c.Plane.Where(p => p.IsFittingChecked && p.SerchOption != PeakFunctionForm.Simple).Select(p => p.peakFunction).ToList()).ToList()
+            //    : [checkedCrystals.SelectMany(c => c.Plane).Where(p => p.IsFittingChecked && p.SerchOption != PeakFunctionForm.Simple).Select(p => p.peakFunction).ToList()];
+            //var groups = new List<PeakFunction[]>();
+            //groupIndex = 0;
+            //foreach (var pool in pools)
+            //{
+            //    pool.Sort();
+            //    for (int i = 0, start = 0; i < pool.Count; i++)
+            //    {
+            //        pool[i].GroupIndex = groupIndex;
+            //        bool last = i == pool.Count - 1 || pool[i].X + pool[i].range <= pool[i + 1].X - pool[i + 1].range; //次のピークと探索範囲が重ならなければ、ここでグループを閉じる
+            //        if (last)
+            //        {
+            //            groups.Add([.. pool.GetRange(start, i - start + 1)]);
+            //            start = i + 1;
+            //            groupIndex++;
+            //        }
+            //    }
+            //}
+            //PeakFunction[][] pvpTemp = [.. groups];
+            var pvpTemp = MakeGroups(checkedCrystals.Select(c => c.Plane.Where(p => p.IsFittingChecked && p.SerchOption != PeakFunctionForm.Simple).Select(p => p.peakFunction))); // 261201Cl 変更
 
             Parallel.For(0, pvpTemp.Length, i =>
             {
@@ -452,6 +454,32 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
         formMain.Draw();
     }
     #endregion
+
+    /// <summary>261201Cl 追加: 一緒に当てはめるピークの群を作る。分離しないときは 1 本が 1 群、「個々の結晶に対して」なら結晶ごと、「全ての結晶に対して」ならまとめて、探索範囲の重なるものを 1 群にする。
+    /// 広い範囲のピークが、離れた 2 本の両方に重なることがあるので、範囲の左端の順に並べ、それまでの右端の最大と比べる。
+    /// 共有の FitMultiPeaksThread は、先頭と末尾の 2 本の範囲から使う点を決めるので、左端が最小のものを先頭、右端が最大のものを末尾に置く</summary>
+    private PeakFunction[][] MakeGroups(IEnumerable<IEnumerable<PeakFunction>> crystals)
+    {
+        if (!checkBoxPatternDecomposition.Checked)
+            return [.. crystals.SelectMany(c => c).Select(p => new[] { p })];
+        var groups = new List<PeakFunction[]>();
+        foreach (var pool in radioButtonEachCrystal.Checked ? crystals.Select(c => c.ToList()) : [crystals.SelectMany(c => c).ToList()])
+        {
+            var sorted = pool.OrderBy(p => p.X - p.range).ToList();
+            for (int i = 0, start = 0; i < sorted.Count; i++)
+            {
+                var right = sorted.Skip(start).Take(i - start + 1).Max(p => p.X + p.range);
+                if (i < sorted.Count - 1 && right > sorted[i + 1].X - sorted[i + 1].range) continue; // 次のピークと探索範囲が重なる間は、同じ群
+                var group = sorted.GetRange(start, i - start + 1);
+                var (first, last) = (group[0], group.MaxBy(p => p.X + p.range));
+                var ordered = group.Where(p => p != first && p != last).OrderBy(p => p.X).Prepend(first);
+                groups.Add([.. last == first ? ordered : ordered.Append(last)]);
+                foreach (var p in group) p.GroupIndex = groups.Count - 1;
+                start = i + 1;
+            }
+        }
+        return [.. groups];
+    }
 
     /// <summary>261201Cl 追加: 中心から ±halfWidth (端を含む) の中で、強度が最大の点を探す。有限の点が 2 つの位置に満たない窓と、強度が全部同じ窓では、測れなかったものとして false (peak は NaN)</summary>
     internal static bool TrySimpleMaximum(PointD[] points, double center, double halfWidth, out PointD peak)
@@ -1651,8 +1679,9 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
             if (plane.IsFittingChecked && double.IsFinite(plane.dObs) && plane.dObs > 0)
             {
                 //formMain.formCellFinder.dataSet1.Tables[0].Rows.Add(plane.dObs * 10, "High", true, null, null, null, null, null, plane.observedIntensity); // 261201Cl 変更前
-                cellRows.Add([plane.dObs * 10, "High", true, null, null, null, null, null, double.IsFinite(plane.observedIntensity) ? plane.observedIntensity : 0.0]); // 261201Cl 変更 (Simple の強度は従来どおり 0)
+                cellRows.Add([plane.dObs * 10, "High", true, null, null, null, null, null, double.IsFinite(plane.observedIntensity) && !formMain.IsLogIntensity ? plane.observedIntensity : 0.0]); // 261201Cl 変更 (Simple の強度は従来どおり 0)
                 //formMain.formAtomicPositionFinder.dataSet.DataTableDiffractionData.Rows.Add(true, plane.dObs * 10, plane.observedIntensity); // 261124Cl 変更前
+                if (!formMain.IsLogIntensity) // 261201Cl 追加: 対数表示での強度は対数の曲線の面積なので、原子位置探索には送らない
                 if (double.IsFinite(plane.observedIntensity) && plane.observedIntensity > 0) // 261124Cl 変更: 原子位置探索には強度が測れた面だけ (Simple モードは強度 0、負の積分強度も除く)
                     //formMain.formAtomicPositionFinder.dataSet.DataTableDiffractionData.Rows.Add(true, plane.dObs * 10, plane.observedIntensity); // 261201Cl 変更前
                     atomRows.Add([true, plane.dObs * 10, plane.observedIntensity]); // 261201Cl 変更
@@ -1672,42 +1701,139 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
 
     #region RemovePeaks機能
 
+    #region 261201Cl 変更前
+    //private void buttonRemovePeaks_Click(object sender, EventArgs e)
+    //{
+    //    if (TargetCrystal == null || TargetProfile == null) return;
+    //
+    //    var p = new Profile();
+    //    p.Pt.AddRange(TargetProfile.Pt); //260712Cl [.. TargetProfile.Pt] の中間コピーを削除
+    //    if (TargetCrystal.Plane != null)
+    //        foreach (Plane plane in TargetCrystal.Plane)
+    //            if (plane.IsFittingChecked && plane.SerchOption != PeakFunctionForm.Simple)
+    //            {
+    //                PeakFunction pvp = plane.peakFunction;
+    //                pvp.RenewParameter();
+    //                double startTheta = plane.XCalc - plane.SerchRange * SerchRangeFactor;
+    //                double endTheta = plane.XCalc + plane.SerchRange * SerchRangeFactor;
+    //                if (pvp.Hk != 0 && !double.IsNaN(pvp.X))
+    //                    for (int k = 0; k < p.Pt.Count && p.Pt[k].X < endTheta; k++)
+    //                        if (p.Pt[k].X > startTheta)
+    //                            //p.Pt[k].Y  -= pvp.GetValue(p.Pt[k].X, false);
+    //                            p.Pt[k] -= new PointD(0, pvp.GetValue(p.Pt[k].X, false));
+    //            }
+    //
+    //    // 261201Cl 追加: 対数表示ではピークを対数の強度に当てはめているので、引いた残りも対数の値。SourceProfile にはリニアの強度を入れる
+    //    //   (追加のときに画面の設定で対数に変換されるので、表示は上で引いた残りと同じになる。以前は対数の値をリニアの強度として入れていた)
+    //    if (formMain.IsLogIntensity)
+    //        for (int k = 0; k < p.Pt.Count; k++)
+    //            p.Pt[k] = new PointD(p.Pt[k].X, Math.Pow(10, p.Pt[k].Y));
+    //
+    //    var output = new DiffractionProfile2
+    //    {
+    //        SourceProfile = p,
+    //        Name = RemovedProfileName,
+    //        ColorARGB = formMain.generateRandomColor().ToArgb(),
+    //        SrcProperty = formMain.HorizontalAxisProperty
+    //    };
+    //
+    //    formMain.AddProfileToCheckedListBox(output, true, true);
+    //}
+    #endregion
+
+    // 261201Cl 変更 (作者の決定): 対数表示でも、リニアの強度に当て直して引く
     private void buttonRemovePeaks_Click(object sender, EventArgs e)
     {
-        if (TargetCrystal == null || TargetProfile == null) return;
+        if (TargetCrystal == null || formMain.bindingSourceProfile.Position < 0) return;
+        if (TryCreatePeakRemoved((DiffractionProfile2)((DataRowView)formMain.bindingSourceProfile.Current).Row[1], out var output, out var reason))
+            formMain.AddProfileToCheckedListBox(output, true, true);
+        else
+            MessageBox.Show(this, reason, buttonRemovePeaks.Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+    }
 
-        var p = new Profile();
-        p.Pt.AddRange(TargetProfile.Pt); //260712Cl [.. TargetProfile.Pt] の中間コピーを削除
-        if (TargetCrystal.Plane != null)
-            foreach (Plane plane in TargetCrystal.Plane)
-                if (plane.IsFittingChecked && plane.SerchOption != PeakFunctionForm.Simple)
-                {
-                    PeakFunction pvp = plane.peakFunction;
-                    pvp.RenewParameter();
-                    double startTheta = plane.XCalc - plane.SerchRange * SerchRangeFactor;
-                    double endTheta = plane.XCalc + plane.SerchRange * SerchRangeFactor;
-                    if (pvp.Hk != 0 && !double.IsNaN(pvp.X))
-                        for (int k = 0; k < p.Pt.Count && p.Pt[k].X < endTheta; k++)
-                            if (p.Pt[k].X > startTheta)
-                                //p.Pt[k].Y  -= pvp.GetValue(p.Pt[k].X, false);
-                                p.Pt[k] -= new PointD(0, pvp.GetValue(p.Pt[k].X, false));
-                }
-
-        // 261201Cl 追加: 対数表示ではピークを対数の強度に当てはめているので、引いた残りも対数の値。SourceProfile にはリニアの強度を入れる
-        //   (追加のときに画面の設定で対数に変換されるので、表示は上で引いた残りと同じになる。以前は対数の値をリニアの強度として入れていた)
-        if (formMain.IsLogIntensity)
-            for (int k = 0; k < p.Pt.Count; k++)
-                p.Pt[k] = new PointD(p.Pt[k].X, Math.Pow(10, p.Pt[k].Y));
-
-        var output = new DiffractionProfile2
+    /// <summary>261201Cl 追加: 測定 1 本から、選択中の結晶のチェックされたピーク (Simple を除く) を引いたプロファイルを作る。画面の当てはめの結果は使わず、リニアの強度に当て直す
+    /// (重なりの推定には、チェックされた他の結晶のピークも使う)。画面の状態は変えない。作れないときは理由を返す</summary>
+    internal bool TryCreatePeakRemoved(DiffractionProfile2 measurement, out DiffractionProfile2 output, out string reason)
+    {
+        output = null;
+        var crystals = formMain.dataSet.DataTableCrystal.CheckedItems;
+        if (!crystals.Contains(TargetCrystal))
         {
-            SourceProfile = p,
+            reason = Crystallography.Localization.Loc(en: "The selected crystal is not checked in the crystal list.", ja: "選択中の結晶が、結晶リストでチェックされていません。");
+            return false;
+        }
+        var axis = formMain.HorizontalAxisProperty;
+        if (!LinearProfiles.TryCreate(formMain.dataSet.DataTableProfile.Items, [measurement], axis, out var linear, out reason)) return false;
+        var profile = linear[measurement].Profile;
+
+        // 初期値は、画面の当てはめの結果ではなく、面の d と探索の条件から作る
+        var seeds = crystals.Select(c => (Target: ReferenceEquals(c, TargetCrystal), Peaks: c.Plane.Where(p => p.IsFittingChecked && p.SerchOption != PeakFunctionForm.Simple)
+            .Select(p => new PeakFunction { X = HorizontalAxisConverter.ConvertFromD(p.d, axis), range = p.SerchRange * SerchRangeFactor, Hk = p.FWHM * SerchRangeFactor, Option = p.SerchOption })
+            .Where(p => double.IsFinite(p.X)).ToArray())).ToArray();
+        var centers = seeds.SelectMany(c => c.Peaks).ToDictionary(p => p, p => p.X, (IEqualityComparer<PeakFunction>)ReferenceEqualityComparer.Instance);
+        var targets = new HashSet<PeakFunction>(seeds.Where(c => c.Target).SelectMany(c => c.Peaks), ReferenceEqualityComparer.Instance);
+        if (targets.Count == 0)
+        {
+            reason = Crystallography.Localization.Loc(en: "No peak to be subtracted is checked (peaks of the Simple method cannot be subtracted).", ja: "引くピークがチェックされていません (Simple 法のピークは引けません)。");
+            return false;
+        }
+
+        var groups = MakeGroups(seeds.Select(c => c.Peaks)).Where(g => g.Any(targets.Contains)).ToArray(); // 選択中の結晶のピークを含む群だけ
+        var failed = new bool[groups.Length];
+        Parallel.For(0, groups.Length, i =>
+        {
+            try
+            {
+                var g = groups[i].ToArray();
+                FittingPeak.FitMultiPeaksThread(profile.Pt, true, 0, ref g);
+                failed[i] = !g.Zip(groups[i]).All(t => ReferenceEquals(t.First, t.Second) && t.First.Success && double.IsFinite(t.First.X) && double.IsFinite(t.First.Hk) && t.First.Hk > 0);
+            }
+            catch { failed[i] = true; }
+        });
+        if (failed.Any(q => q))
+        {
+            var at = string.Join(", ", groups.Where((_, i) => failed[i]).SelectMany(g => g.Where(targets.Contains)).Select(p => $"{centers[p]:g6}").Take(6));
+            reason = Crystallography.Localization.Loc(en: $"Some peaks could not be fitted: {at}", ja: $"当てはめられないピークがあります: {at}");
+            return false;
+        }
+
+        var pt = profile.Pt.ToArray();
+        var err = profile.Err != null && profile.Err.Count == pt.Length ? profile.Err.ToArray() : null;
+        foreach (var p in targets)
+        {
+            p.RenewParameter();
+            for (int k = 0; k < pt.Length; k++)
+                if (pt[k].X > centers[p] - p.range && pt[k].X < centers[p] + p.range)
+                {
+                    pt[k] = new PointD(pt[k].X, pt[k].Y - p.GetValue(pt[k].X, false));
+                    if (err != null) err[k] = new PointD(err[k].X, double.NaN); // 引いた曲線は同じ測定から求めたので、残りの誤差は分からない
+                }
+        }
+        if (!pt.All(q => double.IsFinite(q.Y)))
+        {
+            reason = Crystallography.Localization.Loc(en: "The result contains values that are not finite.", ja: "引いた結果に、有限でない値があります。");
+            return false;
+        }
+        if (formMain.IsLogIntensity && !pt.Any(q => q.Y > 0))
+        {
+            reason = Crystallography.Localization.Loc(en: "No positive intensity remains, so the result cannot be shown on the logarithmic axis. Please run this with the linear intensity axis.",
+                ja: "引いた残りに正の強度が無く、対数では表示できません。縦軸をリニアにして実行してください。");
+            return false;
+        }
+
+        // SourceProfile は生のカウント。CPS で計算したときは露出時間を掛けて戻す (表示のときに 1 回だけ割られる)
+        var time = linear[measurement].IsCPS && measurement.ExposureTime > 0 ? measurement.ExposureTime : 1;
+        var source = new Profile { Pt = [.. pt.Select(q => new PointD(q.X, q.Y * time))] };
+        if (err != null) source.Err = [.. err.Select(q => new PointD(q.X, q.Y * time))];
+        output = new DiffractionProfile2
+        {
+            SourceProfile = source,
             Name = RemovedProfileName,
             ColorARGB = formMain.generateRandomColor().ToArgb(),
-            SrcProperty = formMain.HorizontalAxisProperty
+            SrcProperty = axis,
+            ExposureTime = measurement.ExposureTime,
         };
-
-        formMain.AddProfileToCheckedListBox(output, true, true);
+        return true;
     }
     #endregion
 
