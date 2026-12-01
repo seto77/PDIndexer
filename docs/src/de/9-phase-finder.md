@@ -25,7 +25,7 @@ Das Fenster wird mit der Schaltfläche `Phasensuche (K)` in der Werkzeugleiste d
 | `Automatisch` | Findet die Peaks automatisch, beginnend mit dem stärksten. Die Zahl hängt von `Empfindlichkeit` ab (bis zu 8, 14 und 24 bei niedrig, mittel und hoch). |
 | `Manuell` | `Im Profil auswählen` drücken und Peaks im Profil auswählen. Schon ein einziger Peak genügt. |
 | `Automatische Peaks kopieren` | Kopiert die automatisch gefundenen Peaks in die manuelle Auswahl, um sie vor der Suche zu bearbeiten. |
-| `Peaks der markierten Kristalle ausschließen` | Verwendet die Peaks nicht, die durch die in der Kristallliste markierten Kristalle erklärt werden ([Die nächste Phase finden](#next)). |
+| `Peaks der markierten Kristalle (N) ausschließen` | Verwendet die Peaks nicht, die durch die in der Kristallliste markierten Kristalle erklärt werden ([Die nächste Phase finden](#next)). Erscheint nur, wenn ein Kristall mit Atomen markiert ist. |
 
 Bei der manuellen Auswahl gelten die folgenden Bedienungen. Mit `Esc` wird sie beendet.
 
@@ -50,7 +50,7 @@ Nach der ersten Suche wird das Ergebnis bei jedem ausgewählten Peak automatisch
 | `Empfindlichkeit` | Bei höherer Empfindlichkeit werden auch schwächere Peaks gefunden. |
 | `Linien der Kandidaten mit dem Profil vergleichen` | Verwendet für die Rangfolge neben den Positionen auch die Intensitäten der Linien (nur für 2θ-Profile mit monochromatischer Röntgenstrahlung). Ausschalten, wenn die Intensitäten unzuverlässig sind, z. B. bei starker Textur. |
 | `Bei jeder Änderung automatisch suchen` | Nach der ersten Suche wird bei jeder Änderung der Peaks, Elemente usw. automatisch neu gesucht. |
-| `Auch COD durchsuchen` | Durchsucht zusätzlich zu AMCSD auch COD (etwa 500 000 Einträge). Beim ersten Mal dauern Herunterladen und Laden länger. |
+| `Auch COD durchsuchen` | Durchsucht zusätzlich zu AMCSD auch COD (etwa 500 000 Einträge). Fehlt COD oder ist es nicht aktuell, wird es ohne Rückfrage heruntergeladen; geladen wird es bei der ersten Verwendung nach jedem Start. Beides dauert eine Weile (`Stopp` bricht das Herunterladen nicht ab). |
 
 ## Ergebnistabelle
 
@@ -62,12 +62,12 @@ Nach der ersten Suche wird das Ergebnis bei jedem ausgewählten Peak automatisch
 | `Abweich.` | Quadratisches Mittel der relativen d-Wert-Differenzen der passenden Peaks. |
 | `Skal.` | Skalierung des Kandidatengitters zur Anpassung an die Messung (wenn `Gitterskalierung` verwendet wird). |
 
-Deutlich weniger wahrscheinliche Phasen sind normalerweise ausgeblendet. Mit `N weitere anzeigen` werden sie angezeigt.
+Phasen, die deutlich weniger wahrscheinlich sind als die übrigen, und die Phasen der markierten Kristalle (solange deren Peaks ausgeschlossen werden) sind normalerweise ausgeblendet. Mit `N weitere anzeigen` werden sie angezeigt.
 
 !!! warning "Bedeutung der Übereinstimmung"
     Die Übereinstimmung ist weder eine Wahrscheinlichkeit noch ein Phasenanteil und nicht zwischen Profilen vergleichbar.
 
-Wird ein Kandidat ausgewählt, haben die Zeichen im Profil die folgende Bedeutung.
+Wird ein Kandidat ausgewählt, haben die Zeichen im Profil die folgende Bedeutung. Wurden die Kandidaten nicht mit dem Profil verglichen (Option ausgeschaltet oder EDX, TOF, Neutronen, Elektronen usw.), erhalten alle Linien ein oranges ◇, unabhängig davon, ob ein Peak vorhanden ist.
 
 | Zeichen | Bedeutung |
 | --- | --- |
@@ -79,7 +79,7 @@ Wird ein Kandidat ausgewählt, haben die Zeichen im Profil die folgende Bedeutun
 
 Bei einem Gemisch können die Peaks der bereits gefundenen Phasen ausgeschlossen und mit den übrigen Peaks die nächste Phase gesucht werden.
 
-1. Einen Kandidaten mit `Zur Kristallliste hinzufügen` übernehmen. `Peaks der markierten Kristalle ausschließen` wird automatisch eingeschaltet, und die Marken der durch die Phase erklärten Peaks werden hohl.
+1. Einen Kandidaten mit `Zur Kristallliste hinzufügen` übernehmen. `Peaks der markierten Kristalle (N) ausschließen` wird automatisch eingeschaltet (sofern Sie es nicht schon selbst umgeschaltet haben), und die Marken der durch die Phase erklärten Peaks werden hohl.
 2. Die Kandidaten für die übrigen Peaks werden aufgelistet. Anstelle der ausgeschlossenen Peaks werden die nächststärkeren verwendet.
 3. Die gefundene Phase hinzufügen und dies wiederholen, bis kein unerklärter Peak übrig bleibt.
 
@@ -98,13 +98,14 @@ Dabei ist \(n\) die Zahl der verwendeten Peaks, \(K\) die Zahl der passenden Pea
 
 $$ A = \max_s \frac{\sum_p \min(H_p,\; s\,C_p) - 2\sum_j \max(0,\; 0.7\,s\,I_j - h_j - 3\sigma_j)}{\sum_p H_p} $$
 
-\(H_p\) und \(C_p\) sind die gemessene und die berechnete Höhe der verwendeten Peaks. \(I_j\), \(h_j\) und \(\sigma_j\) sind die berechnete Höhe einer Linie des Kandidaten, die gemessene Höhe an ihrer Position und das Rauschen. Der zweite Term ist der Abzug für fehlende erwartete Linien. Größere gemessene Höhen durch Linien anderer Phasen führen zu keinem Abzug, sodass das Verfahren auch für Gemische geeignet ist.
+\(H_p\) und \(C_p\) sind die gemessene und die berechnete Höhe der verwendeten Peaks. Solange die Peaks der markierten Kristalle ausgeschlossen werden, ist \(H_p\) die nach Abzug des Beitrags dieser Kristalle verbleibende Höhe (\(h_j\) bleibt unverändert). \(I_j\), \(h_j\) und \(\sigma_j\) sind die berechnete Höhe einer Linie des Kandidaten, die gemessene Höhe an ihrer Position und das Rauschen. Der zweite Term ist der Abzug für fehlende erwartete Linien. Größere gemessene Höhen durch Linien anderer Phasen führen zu keinem Abzug, sodass das Verfahren auch für Gemische geeignet ist.
 
 Ist die Option ausgeschaltet, wird nach der Zahl der passenden Peaks, der Abweichung und danach sortiert, ob die passenden Linien zu den starken Linien des Kandidaten gehören. Bei EDX, TOF, Neutronen und Elektronen zählen nur die Zahl der passenden Peaks und die Abweichung.
 
 ## Hinweise
 
 - Verglichen werden können nur 2θ-Profile mit monochromatischer Röntgenstrahlung. Bei EDX, TOF, Neutronen und Elektronen werden nur die Positionen verwendet und mit den 16 für Röntgenstrahlung stärksten Linien verglichen.
+- Die Datenbank enthält nur Linien mit d > 0,8 Å. Peaks mit kleineren d-Werten passen zu keinem Kandidaten; bitte nicht manuell auswählen.
 - Phasen mit gleicher Struktur und ähnlichem Gitter (Mischkristalle usw.) sind oft schwer zu unterscheiden. Bitte auch Gitterkonstanten und Zusammensetzung berücksichtigen.
 - Phasen, die nicht in der Datenbank stehen, können nicht gefunden werden.
 - Die Kandidaten sind nur Vorschläge. Bitte z. B. durch Verfeinern der Gitterkonstanten ([Anpassung der Beugungspeaks](6-fitting-diffraction-peaks.md)) oder eine Rietveld-Analyse bestätigen.

@@ -38,7 +38,7 @@ Each button on the toolbar toggles a dedicated analysis window.
 | `Phase Finder (K)` | Toggle the Phase Finder window to search the database for phases from the peaks. | [Phase Finder](9-phase-finder.md) |
 
 !!! note
-    The main windows can also be toggled with keyboard shortcuts: `Ctrl+Shift+C` (Crystal Parameter), `Ctrl+Shift+E` (Equation of States), `Ctrl+Shift+F` (Fitting Parameter), `Ctrl+Shift+D` (change peak mode), `Ctrl+Shift+S` (Sequential Analysis), and `Ctrl+Shift+K` (Phase Finder). In addition, `Ctrl+Shift+Space` toggles the check of the selected crystal, `Ctrl+Alt+Space` toggles the check of the selected reflection in the reflection list of the peak-fitting window, and `Ctrl+Shift+V` reads text on the clipboard as a profile. <!-- 261124Cl added: shortcuts in FormMain_KeyDown that were missing from this list -->
+    The main windows can also be toggled with keyboard shortcuts: `Ctrl+Shift+C` (Crystal Parameter), `Ctrl+Shift+E` (Equation of States), `Ctrl+Shift+F` (Fitting Parameter), `Ctrl+Shift+D` (change peak mode), and `Ctrl+Shift+S` (Sequential Analysis). `Ctrl+Shift+K` opens the Phase Finder, or brings it to the front if it is already open. In addition, `Ctrl+Shift+Space` toggles the check of the selected crystal, `Ctrl+Alt+Space` toggles the check of the selected reflection in the reflection list of the peak-fitting window, and `Ctrl+Shift+V` reads text on the clipboard as a profile. <!-- 261124Cl added: shortcuts in FormMain_KeyDown that were missing from this list -->
 
 ## Menu bar
 

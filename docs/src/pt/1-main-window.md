@@ -38,7 +38,7 @@ Cada botão da barra de ferramentas alterna uma janela de análise dedicada.
 | `Busca de fases (K)` | Abre ou fecha a janela de busca de fases, que procura no banco de dados a partir dos picos. | [Busca de fases](9-phase-finder.md) |
 
 !!! note
-    As janelas principais também podem ser alternadas com atalhos de teclado: `Ctrl+Shift+C` (Parâmetro de cristal), `Ctrl+Shift+E` (Equação de estado), `Ctrl+Shift+F` (Parâmetro de ajuste), `Ctrl+Shift+D` (alterar o modo de pico), `Ctrl+Shift+S` (Análise sequencial) e `Ctrl+Shift+K` (Busca de fases). Além disso, `Ctrl+Shift+Space` alterna a marcação do cristal selecionado, `Ctrl+Alt+Space` alterna a marcação da reflexão selecionada na lista de reflexões da janela de ajuste de picos, e `Ctrl+Shift+V` lê o texto da área de transferência como um perfil. <!-- 261124Cl added: shortcuts in FormMain_KeyDown that were missing from this list -->
+    As janelas principais também podem ser alternadas com atalhos de teclado: `Ctrl+Shift+C` (Parâmetro de cristal), `Ctrl+Shift+E` (Equação de estado), `Ctrl+Shift+F` (Parâmetro de ajuste), `Ctrl+Shift+D` (alterar o modo de pico) e `Ctrl+Shift+S` (Análise sequencial). `Ctrl+Shift+K` abre a Busca de fases ou a traz para a frente. Além disso, `Ctrl+Shift+Space` alterna a marcação do cristal selecionado, `Ctrl+Alt+Space` alterna a marcação da reflexão selecionada na lista de reflexões da janela de ajuste de picos, e `Ctrl+Shift+V` lê o texto da área de transferência como um perfil. <!-- 261124Cl added: shortcuts in FormMain_KeyDown that were missing from this list -->
 
 ## Barra de menus
 

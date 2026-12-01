@@ -161,6 +161,7 @@ La versión para .NET 11 (a partir de diciembre de 2026) corrige numerosos error
 - Incluso cuando el eje de intensidad es logarítmico, las operaciones con perfiles, la sustracción de picos y la exportación utilizan las intensidades en escala lineal.
 - `Simple Search` solo mide la posición del pico. Los valores que no se pudieron determinar en el análisis secuencial se indican como `NaN`.
 - También se han corregido los pesos y los errores del refinamiento de los parámetros de red, las ecuaciones de estado, las intensidades de difracción de electrones, la calibración de 2θ, los errores de las operaciones con perfiles y la exportación al formato GSAS.
+- La corrección de 2θ se aplica ahora al 2θ medido, antes de la conversión y del desplazamiento del eje horizontal. En los perfiles con corrección cambian las posiciones en ejes distintos de 2θ en grados y cuando hay desplazamiento. Compruebe los puntos de fondo colocados en ellos.
 
 ### ¿Qué debo enviar al informar de un error?
 

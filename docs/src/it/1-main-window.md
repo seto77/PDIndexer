@@ -38,7 +38,7 @@ Ogni pulsante della barra degli strumenti apre e chiude una finestra di analisi 
 | `Ricerca di fasi (K)` | Apre o chiude la finestra di ricerca di fasi, che cerca nel database a partire dai picchi. | [Ricerca di fasi](9-phase-finder.md) |
 
 !!! note
-    Le finestre principali possono essere aperte e chiuse anche con le scorciatoie da tastiera: `Ctrl+Shift+C` (Parametri cristallo), `Ctrl+Shift+E` (Equazioni di stato), `Ctrl+Shift+F` (Parametri adattamento), `Ctrl+Shift+D` (cambia modalità picco), `Ctrl+Shift+S` (Analisi sequenziale) e `Ctrl+Shift+K` (Ricerca di fasi). Inoltre, `Ctrl+Shift+Space` attiva/disattiva la spunta del cristallo selezionato, `Ctrl+Alt+Space` attiva/disattiva la spunta della riflessione selezionata nell'elenco delle riflessioni della finestra di adattamento dei picchi, e `Ctrl+Shift+V` legge come profilo il testo presente negli appunti. <!-- 261124Cl added: shortcuts in FormMain_KeyDown that were missing from this list -->
+    Le finestre principali possono essere aperte e chiuse anche con le scorciatoie da tastiera: `Ctrl+Shift+C` (Parametri cristallo), `Ctrl+Shift+E` (Equazioni di stato), `Ctrl+Shift+F` (Parametri adattamento), `Ctrl+Shift+D` (cambia modalità picco) e `Ctrl+Shift+S` (Analisi sequenziale). `Ctrl+Shift+K` apre la Ricerca di fasi o la porta in primo piano. Inoltre, `Ctrl+Shift+Space` attiva/disattiva la spunta del cristallo selezionato, `Ctrl+Alt+Space` attiva/disattiva la spunta della riflessione selezionata nell'elenco delle riflessioni della finestra di adattamento dei picchi, e `Ctrl+Shift+V` legge come profilo il testo presente negli appunti. <!-- 261124Cl added: shortcuts in FormMain_KeyDown that were missing from this list -->
 
 ## Barra dei menu
 

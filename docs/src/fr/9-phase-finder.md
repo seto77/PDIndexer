@@ -25,7 +25,7 @@ On l'ouvre avec le bouton `Recherche de phases (K)` de la barre d'outils de la f
 | `Automatique` | Détecte les pics automatiquement, du plus fort au plus faible. Leur nombre dépend de `Sensibilité` (jusqu'à 8, 14 et 24 pour faible, moyenne et élevée). |
 | `Manuel` | Cliquez sur `Choisir sur le profil` et choisissez les pics sur le profil. Un seul pic suffit. |
 | `Copier les pics automatiques` | Copie les pics détectés automatiquement dans la sélection manuelle, pour les modifier avant la recherche. |
-| `Exclure les pics des cristaux cochés` | N'utilise pas les pics expliqués par les cristaux cochés dans la liste des cristaux ([Trouver la phase suivante](#next)). |
+| `Exclure les pics des cristaux cochés (N)` | N'utilise pas les pics expliqués par les cristaux cochés dans la liste des cristaux ([Trouver la phase suivante](#next)). N'apparaît que si un cristal contenant des atomes est coché. |
 
 Les opérations de la sélection manuelle sont les suivantes. Appuyez sur `Esc` pour terminer.
 
@@ -50,24 +50,24 @@ Après la première recherche, le résultat est mis à jour automatiquement à c
 | `Sensibilité` | Une sensibilité plus élevée détecte des pics plus faibles. |
 | `Comparer les raies des candidats au profil` | Utilise les intensités, en plus des positions des raies, pour classer les candidats (profils mesurés en 2θ aux rayons X monochromatiques seulement). À désactiver si les intensités ne sont pas fiables, par exemple en cas de forte texture. |
 | `Rechercher à chaque modification` | Après la première recherche, relance automatiquement la recherche à chaque modification des pics, des éléments, etc. |
-| `Rechercher aussi dans COD` | Recherche aussi dans COD (environ 500 000 entrées), en plus d'AMCSD. La première fois, le téléchargement et le chargement prennent du temps. |
+| `Rechercher aussi dans COD` | Recherche aussi dans COD (environ 500 000 entrées), en plus d'AMCSD. La base est téléchargée sans confirmation si elle manque ou n'est pas à jour, et chargée à la première utilisation après chaque démarrage ; les deux prennent du temps (`Arrêter` n'interrompt pas le téléchargement). |
 
 ## Tableau des résultats
 
 | Colonne | Description |
 | --- | --- |
 | `Cristal` | Les entrées de même nom et de même groupe d'espace sont regroupées en une phase. Le nombre d'entrées est indiqué entre parenthèses. |
-| `Accord` | Nombre de pics concordants / nombre de pics utilisés pour la recherche. La comparaison porte sur les 16 raies les plus fortes du candidat dans la plage mesurée. |
+| `Coïnc.` | Nombre de pics concordants / nombre de pics utilisés pour la recherche. La comparaison porte sur les 16 raies les plus fortes du candidat dans la plage mesurée. |
 | `Concord.` | 0 à 100. Part des hauteurs des pics utilisés que la phase explique, moins les raies attendues qui manquent dans le profil. Les raies masquées par d'autres pics ne sont pas pénalisées. |
 | `Écart` | Écart quadratique moyen relatif sur d des pics concordants. |
 | `Dilat.` | Dilatation de la maille du candidat pour l'ajuster à la mesure (si `Dilatation de la maille` est utilisée). |
 
-Les phases bien moins probables sont normalement masquées. `Afficher N autres` permet de les afficher.
+Les phases bien moins probables que les autres, ainsi que celles des cristaux cochés (tant que leurs pics sont exclus), sont normalement masquées. `Afficher N autres` permet de les afficher.
 
 !!! warning "Signification de la concordance"
     La concordance n'est ni une probabilité ni une proportion de phase, et ne peut pas être comparée entre profils.
 
-Lorsqu'un candidat est sélectionné, les marques sur le profil ont la signification suivante.
+Lorsqu'un candidat est sélectionné, les marques sur le profil ont la signification suivante. Si les candidats n'ont pas été comparés au profil (option désactivée, ou EDX, TOF, neutrons, électrons, etc.), toutes les raies portent un ◇ orange, qu'il y ait un pic ou non.
 
 | Marque | Signification |
 | --- | --- |
@@ -79,7 +79,7 @@ Lorsqu'un candidat est sélectionné, les marques sur le profil ont la significa
 
 Dans un mélange, on peut exclure les pics des phases déjà trouvées et chercher la phase suivante avec les pics restants.
 
-1. Cliquez sur `Ajouter à la liste des cristaux` pour un candidat. `Exclure les pics des cristaux cochés` est activé automatiquement, et les marques des pics expliqués par cette phase deviennent creuses.
+1. Cliquez sur `Ajouter à la liste des cristaux` pour un candidat. `Exclure les pics des cristaux cochés (N)` est activé automatiquement (sauf si vous l'avez déjà basculé vous-même), et les marques des pics expliqués par cette phase deviennent creuses.
 2. Les candidats pour les pics restants sont listés. Les pics exclus sont remplacés par les pics suivants en intensité.
 3. Ajoutez la phase trouvée et recommencez jusqu'à ce qu'il ne reste plus de pic inexpliqué.
 
@@ -98,13 +98,14 @@ $$ \text{score} = \frac{K}{n} + 2A - 0.25\,\frac{\delta}{t} $$
 
 $$ A = \max_s \frac{\sum_p \min(H_p,\; s\,C_p) - 2\sum_j \max(0,\; 0.7\,s\,I_j - h_j - 3\sigma_j)}{\sum_p H_p} $$
 
-\(H_p\) et \(C_p\) sont les hauteurs observée et calculée des pics utilisés. \(I_j\), \(h_j\) et \(\sigma_j\) sont la hauteur calculée d'une raie du candidat, la hauteur observée à sa position et le bruit. Le second terme est la pénalité pour les raies attendues qui manquent. Une hauteur observée plus grande, due aux raies d'autres phases, n'est pas pénalisée : la méthode convient donc aux mélanges.
+\(H_p\) et \(C_p\) sont les hauteurs observée et calculée des pics utilisés. Tant que les pics des cristaux cochés sont exclus, \(H_p\) est la hauteur restante après soustraction de la contribution de ces cristaux (\(h_j\) est inchangé). \(I_j\), \(h_j\) et \(\sigma_j\) sont la hauteur calculée d'une raie du candidat, la hauteur observée à sa position et le bruit. Le second terme est la pénalité pour les raies attendues qui manquent. Une hauteur observée plus grande, due aux raies d'autres phases, n'est pas pénalisée : la méthode convient donc aux mélanges.
 
 Lorsque l'option est désactivée, les candidats sont classés selon le nombre de pics concordants, l'écart, et selon que les raies concordantes sont ou non des raies fortes du candidat. En EDX, TOF, neutrons et électrons, seuls comptent le nombre de pics concordants et l'écart.
 
 ## Remarques
 
 - Seuls les profils mesurés en 2θ aux rayons X monochromatiques peuvent être comparés. En EDX, TOF, neutrons et électrons, seules les positions sont utilisées, et comparées aux 16 raies les plus fortes pour les rayons X.
+- La base de données ne contient que les raies de d > 0,8 Å. Les pics de d plus petit ne concordent avec aucun candidat ; ne les choisissez pas dans la sélection manuelle.
 - Les phases de même structure et de mailles voisines (solutions solides, etc.) sont parfois difficiles à distinguer. Tenez compte aussi des paramètres de maille et de la composition.
 - Les phases absentes de la base de données ne peuvent pas être trouvées.
 - Les candidats ne sont que des propositions. Confirmez-les, par exemple en affinant les paramètres de maille ([Ajustement des pics de diffraction](6-fitting-diffraction-peaks.md)) ou par une analyse Rietveld.

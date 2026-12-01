@@ -161,6 +161,7 @@ In der Version für .NET 11 (ab Dezember 2026) wurden zahlreiche Fehler in den B
 - Auch bei logarithmischer Intensitätsachse werden für Profiloperationen, die Peaksubtraktion und den Export die linearen Intensitäten verwendet.
 - `Simple Search` misst nur die Peakposition. Werte, die sich bei der sequentiellen Analyse nicht bestimmen ließen, werden als `NaN` ausgegeben.
 - Korrigiert wurden außerdem die Gewichte und Fehler bei der Verfeinerung der Gitterkonstanten, die Zustandsgleichungen, die Intensitäten der Elektronenbeugung, die 2θ-Kalibrierung, die Fehler bei Profiloperationen und der GSAS-Export.
+- Die 2θ-Korrektur wird jetzt auf das gemessene 2θ angewendet, vor der Umrechnung und der Verschiebung der horizontalen Achse. Bei Profilen mit Korrektur ändern sich die Positionen auf anderen Achsen als 2θ in Grad sowie bei Verschiebung. Dort gesetzte Untergrundpunkte bitte prüfen.
 
 ### Was sollte ich senden, wenn ich einen Fehler melde?
 

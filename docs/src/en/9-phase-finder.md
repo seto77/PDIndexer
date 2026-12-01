@@ -25,7 +25,7 @@ Open it with the `Phase Finder (K)` button on the toolbar of the main window, or
 | `Automatic` | Detects peaks automatically, strongest first. The number depends on `Sensitivity` (up to 8, 14 and 24 for low, medium and high). |
 | `Manual` | Press `Pick on profile` and pick peaks on the profile. Even a single peak can be used. |
 | `Copy automatic peaks` | Copies the automatically detected peaks to the manual selection, so that you can edit them before searching. |
-| `Exclude peaks of the checked crystals` | Does not use the peaks explained by the crystals checked in the crystal list ([Finding the next phase](#next)). |
+| `Exclude peaks of the checked crystals (N)` | Does not use the peaks explained by the crystals checked in the crystal list ([Finding the next phase](#next)). It is shown only when a crystal with atoms is checked. |
 
 In the manual selection, use the following operations. Press `Esc` to finish.
 
@@ -50,7 +50,7 @@ After the first search, the result is updated automatically every time you pick 
 | `Sensitivity` | A higher sensitivity detects weaker peaks. |
 | `Compare the lines of candidates with the profile` | Uses the intensities as well as the positions of the lines to rank the candidates (only for profiles measured in 2θ with monochromatic X-rays). Turn it off when the intensities are not reliable, e.g. with strong preferred orientation. |
 | `Search again whenever something changes` | After the first search, searches again automatically whenever the peaks, elements, etc. are changed. |
-| `Search COD, too` | Searches COD (about 500,000 entries) in addition to AMCSD. The first time, downloading and loading the database takes a while. |
+| `Search COD, too` | Searches COD (about 500,000 entries) in addition to AMCSD. It is downloaded without asking when it is missing or not the latest, and loaded at the first use after each start. Both take a while (`Stop` does not stop the download). |
 
 ## Result table
 
@@ -67,7 +67,7 @@ Phases much less likely than the others, and the phases of the checked crystals 
 !!! warning "Meaning of the agreement"
     The agreement is neither a probability nor a phase fraction, and cannot be compared between profiles.
 
-When a candidate is selected, the marks on the profile have the following meanings.
+When a candidate is selected, the marks on the profile have the following meanings. When the candidates were not compared with the profile (the option is off, or EDX, TOF, neutrons, electrons, etc.), all the lines are drawn with an orange ◇, whether or not there is a peak.
 
 | Mark | Meaning |
 | --- | --- |
@@ -79,7 +79,7 @@ When a candidate is selected, the marks on the profile have the following meanin
 
 In a mixture, you can exclude the peaks of the phases already found and look for the next phase with the remaining peaks.
 
-1. Press `Add to crystal list` for a candidate. `Exclude peaks of the checked crystals` is turned on automatically, and the marks of the peaks explained by the phase become hollow.
+1. Press `Add to crystal list` for a candidate. `Exclude peaks of the checked crystals (N)` is turned on automatically (unless you have switched it yourself), and the marks of the peaks explained by the phase become hollow.
 2. The candidates for the remaining peaks are listed. The excluded peaks are replaced with the next strongest ones.
 3. Add the phase you have found, and repeat this until no unexplained peak remains.
 
@@ -98,13 +98,14 @@ Here \(n\) is the number of peaks used in the search, \(K\) the number of matche
 
 $$ A = \max_s \frac{\sum_p \min(H_p,\; s\,C_p) - 2\sum_j \max(0,\; 0.7\,s\,I_j - h_j - 3\sigma_j)}{\sum_p H_p} $$
 
-\(H_p\) and \(C_p\) are the observed and calculated heights of the peaks used in the search. \(I_j\), \(h_j\) and \(\sigma_j\) are the calculated height of a line of the candidate, the observed height at its position, and the noise. The second term is the penalty for expected lines that are missing. Observed heights larger than the calculated ones, caused by the lines of other phases, are not penalized, so that it can be used for mixtures.
+\(H_p\) and \(C_p\) are the observed and calculated heights of the peaks used in the search. While the peaks of the checked crystals are excluded, \(H_p\) is the height that remains after subtracting the contribution of those crystals (\(h_j\) is not changed). \(I_j\), \(h_j\) and \(\sigma_j\) are the calculated height of a line of the candidate, the observed height at its position, and the noise. The second term is the penalty for expected lines that are missing. Observed heights larger than the calculated ones, caused by the lines of other phases, are not penalized, so that it can be used for mixtures.
 
 When the option is off, the candidates are sorted by the number of matched peaks, the deviation, and whether the matched lines are strong ones of the candidate. For EDX, TOF, neutrons and electrons, they are sorted only by the number of matched peaks and the deviation.
 
 ## Notes
 
 - Only profiles measured in 2θ with monochromatic X-rays can be compared. For EDX, TOF, neutrons and electrons, only the positions are used, and they are compared with the 16 lines that are strong for X-rays.
+- The database contains only lines with d > 0.8 Å. Peaks with smaller d-spacings cannot match any candidate; leave them out of the manual selection.
 - Phases with the same structure and similar lattices (solid solutions, etc.) may be difficult to distinguish. Consider the lattice constants and the chemical composition, too.
 - Phases that are not in the database cannot be found.
 - The candidates are only candidates. Confirm them, e.g. by refining the lattice constants in [Fitting diffraction peaks](6-fitting-diffraction-peaks.md) or by a Rietveld analysis.

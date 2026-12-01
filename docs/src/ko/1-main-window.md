@@ -38,7 +38,7 @@
 | `결정상 검색 (K)` | 결정상 검색 창을 열거나 닫아 피크로 데이터베이스의 결정상을 검색합니다. | [결정상 검색](9-phase-finder.md) |
 
 !!! note
-    주요 창은 키보드 단축키로도 열고 닫을 수 있습니다: `Ctrl+Shift+C`(결정 매개변수), `Ctrl+Shift+E`(상태 방정식), `Ctrl+Shift+F`(피팅 매개변수), `Ctrl+Shift+D`(피크 모드 변경), `Ctrl+Shift+S`(연속 분석), `Ctrl+Shift+K`(결정상 검색). 또한 `Ctrl+Shift+Space`는 선택한 결정의 체크를 전환하고, `Ctrl+Alt+Space`는 피크 피팅 창의 반사 목록에서 선택한 반사의 체크를 전환하며, `Ctrl+Shift+V`는 클립보드의 텍스트를 프로파일로 읽어들입니다. <!-- 261124Cl added: shortcuts in FormMain_KeyDown that were missing from this list -->
+    주요 창은 키보드 단축키로도 열고 닫을 수 있습니다: `Ctrl+Shift+C`(결정 매개변수), `Ctrl+Shift+E`(상태 방정식), `Ctrl+Shift+F`(피팅 매개변수), `Ctrl+Shift+D`(피크 모드 변경), `Ctrl+Shift+S`(연속 분석). `Ctrl+Shift+K`는 결정상 검색 창을 엽니다(이미 열려 있으면 앞으로 가져옵니다). 또한 `Ctrl+Shift+Space`는 선택한 결정의 체크를 전환하고, `Ctrl+Alt+Space`는 피크 피팅 창의 반사 목록에서 선택한 반사의 체크를 전환하며, `Ctrl+Shift+V`는 클립보드의 텍스트를 프로파일로 읽어들입니다. <!-- 261124Cl added: shortcuts in FormMain_KeyDown that were missing from this list -->
 
 ## 메뉴 바
 

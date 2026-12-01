@@ -161,6 +161,7 @@ The version for .NET 11 (December 2026 and later) corrects many errors in the ca
 - On the logarithmic intensity axis, too, the profile operations, the removal of peaks and the export use the linear intensity.
 - `Simple Search` measures only the peak position. Values that could not be determined in the sequential analysis are `NaN`.
 - The weights and errors of the lattice refinement, the equations of state, the electron-diffraction intensities, the 2θ calibration, the errors of the profile operations, and the GSAS export were also corrected.
+- The 2θ calibration is now applied to the measured 2θ, before the conversion of the horizontal axis and before its shift. For profiles with the calibration, the positions on axes other than 2θ in degrees, and those with a shift, differ from before. Check background points placed on them.
 
 ### What should I send when I report a bug?
 

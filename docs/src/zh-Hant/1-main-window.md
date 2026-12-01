@@ -38,7 +38,7 @@
 | `物相檢索 (K)` | 開啟或關閉物相檢索視窗，根據峰在資料庫中檢索物相。 | [物相檢索](9-phase-finder.md) |
 
 !!! note
-    主要視窗也能以鍵盤快速鍵開關：`Ctrl+Shift+C`（晶體參數）、`Ctrl+Shift+E`（狀態方程）、`Ctrl+Shift+F`（擬合參數）、`Ctrl+Shift+D`（變更峰模式）、`Ctrl+Shift+S`（連續分析）、`Ctrl+Shift+K`（物相檢索）。此外，`Ctrl+Shift+Space` 可切換所選晶體的勾選狀態，`Ctrl+Alt+Space` 可切換峰擬合視窗反射清單中所選反射的勾選狀態，`Ctrl+Shift+V` 可將剪貼簿中的文字當作圖譜讀取。 <!-- 261124Cl added: shortcuts in FormMain_KeyDown that were missing from this list -->
+    主要視窗也能以鍵盤快速鍵開關：`Ctrl+Shift+C`（晶體參數）、`Ctrl+Shift+E`（狀態方程）、`Ctrl+Shift+F`（擬合參數）、`Ctrl+Shift+D`（變更峰模式）、`Ctrl+Shift+S`（連續分析）。`Ctrl+Shift+K` 開啟物相檢索視窗（已開啟時將其移到最前）。此外，`Ctrl+Shift+Space` 可切換所選晶體的勾選狀態，`Ctrl+Alt+Space` 可切換峰擬合視窗反射清單中所選反射的勾選狀態，`Ctrl+Shift+V` 可將剪貼簿中的文字當作圖譜讀取。 <!-- 261124Cl added: shortcuts in FormMain_KeyDown that were missing from this list -->
 
 ## 選單列
 

@@ -38,7 +38,7 @@ Chaque bouton de la barre d'outils ouvre ou ferme une fenêtre d'analyse dédié
 | `Recherche de phases (K)` | Ouvre ou ferme la fenêtre de recherche de phases, qui cherche dans la base de données d'après les pics. | [Recherche de phases](9-phase-finder.md) |
 
 !!! note
-    Les fenêtres principales peuvent aussi être ouvertes/fermées par des raccourcis clavier : `Ctrl+Shift+C` (Paramètre de cristal), `Ctrl+Shift+E` (Équation d'état), `Ctrl+Shift+F` (Paramètre d'ajustement), `Ctrl+Shift+D` (changer le mode des pics), `Ctrl+Shift+S` (Analyse séquentielle) et `Ctrl+Shift+K` (Recherche de phases). En outre, `Ctrl+Shift+Space` bascule la coche du cristal sélectionné, `Ctrl+Alt+Space` bascule la coche de la réflexion sélectionnée dans la liste des réflexions de la fenêtre d'ajustement des pics, et `Ctrl+Shift+V` lit comme profil le texte présent dans le presse-papiers. <!-- 261124Cl added: shortcuts in FormMain_KeyDown that were missing from this list -->
+    Les fenêtres principales peuvent aussi être ouvertes/fermées par des raccourcis clavier : `Ctrl+Shift+C` (Paramètre de cristal), `Ctrl+Shift+E` (Équation d'état), `Ctrl+Shift+F` (Paramètre d'ajustement), `Ctrl+Shift+D` (changer le mode des pics) et `Ctrl+Shift+S` (Analyse séquentielle). `Ctrl+Shift+K` ouvre la Recherche de phases ou la met au premier plan. En outre, `Ctrl+Shift+Space` bascule la coche du cristal sélectionné, `Ctrl+Alt+Space` bascule la coche de la réflexion sélectionnée dans la liste des réflexions de la fenêtre d'ajustement des pics, et `Ctrl+Shift+V` lit comme profil le texte présent dans le presse-papiers. <!-- 261124Cl added: shortcuts in FormMain_KeyDown that were missing from this list -->
 
 ## Barre de menus
 

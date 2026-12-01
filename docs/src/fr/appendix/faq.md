@@ -161,6 +161,7 @@ La version pour .NET 11 (à partir de décembre 2026) corrige de nombreuses erre
 - Même lorsque l'axe d'intensité est logarithmique, les opérations sur les profils, la soustraction des pics et l'exportation utilisent les intensités en échelle linéaire.
 - `Simple Search` ne mesure que la position du pic. Les valeurs qui n'ont pas pu être déterminées lors de l'analyse séquentielle valent `NaN`.
 - Les corrections portent aussi sur les poids et les erreurs de l'affinement des paramètres de maille, les équations d'état, les intensités de diffraction des électrons, l'étalonnage de 2θ, les erreurs des opérations sur les profils et l'exportation au format GSAS.
+- La correction 2θ est maintenant appliquée au 2θ mesuré, avant la conversion et le décalage de l'axe horizontal. Pour les profils corrigés, les positions changent sur les axes autres que 2θ en degrés, et en présence d'un décalage. Vérifiez les points de fond qui y ont été placés.
 
 ### Que dois-je envoyer pour signaler un bogue ?
 

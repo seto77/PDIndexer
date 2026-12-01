@@ -25,7 +25,7 @@ Abra-a com o botão `Busca de fases (K)` da barra de ferramentas da janela princ
 | `Automático` | Detecta os picos automaticamente, a partir dos mais intensos. O número depende de `Sensibilidade` (até 8, 14 e 24 com baixa, média e alta). |
 | `Manual` | Pressione `Escolher no perfil` e escolha picos no perfil. Basta um único pico. |
 | `Copiar os picos automáticos` | Copia os picos detectados automaticamente para a seleção manual, para editá-los antes da busca. |
-| `Excluir os picos dos cristais marcados` | Não usa os picos explicados pelos cristais marcados na lista de cristais ([Encontrar a próxima fase](#next)). |
+| `Excluir os picos dos cristais marcados (N)` | Não usa os picos explicados pelos cristais marcados na lista de cristais ([Encontrar a próxima fase](#next)). Só aparece quando há um cristal com átomos marcado. |
 
 Na seleção manual, use as seguintes operações. Pressione `Esc` para concluir.
 
@@ -50,7 +50,7 @@ Após a primeira busca, o resultado é atualizado automaticamente a cada pico es
 | `Sensibilidade` | Uma sensibilidade maior detecta picos mais fracos. |
 | `Comparar as linhas dos candidatos com o perfil` | Usa as intensidades, além das posições das linhas, para ordenar os candidatos (só para perfis em 2θ com raios X monocromáticos). Desative se as intensidades não forem confiáveis, p. ex. com textura forte. |
 | `Buscar de novo a cada alteração` | Após a primeira busca, busca de novo automaticamente sempre que os picos, elementos etc. mudam. |
-| `Buscar também no COD` | Busca no COD (cerca de 500 000 entradas) além do AMCSD. Na primeira vez, o download e o carregamento demoram. |
+| `Buscar também no COD` | Busca no COD (cerca de 500 000 entradas) além do AMCSD. É baixado sem perguntar se faltar ou não for a versão mais recente, e carregado no primeiro uso após cada início; ambos demoram (`Parar` não interrompe o download). |
 
 ## Tabela de resultados
 
@@ -62,12 +62,12 @@ Após a primeira busca, o resultado é atualizado automaticamente a cada pico es
 | `Desvio` | Raiz quadrática média das diferenças relativas de d dos picos coincidentes. |
 | `Escala` | Escala aplicada à rede do candidato para ajustá-la à medida (quando `Escala da rede` é usada). |
 
-As fases muito menos prováveis normalmente ficam ocultas. Use `Mostrar mais N` para exibi-las.
+As fases muito menos prováveis que as demais e as fases dos cristais marcados (enquanto seus picos estiverem excluídos) normalmente ficam ocultas. Use `Mostrar mais N` para exibi-las.
 
 !!! warning "Significado da concordância"
     A concordância não é probabilidade nem fração de fase e não pode ser comparada entre perfis.
 
-Ao selecionar um candidato, as marcas no perfil têm o seguinte significado.
+Ao selecionar um candidato, as marcas no perfil têm o seguinte significado. Quando os candidatos não foram comparados com o perfil (opção desativada, ou EDX, TOF, nêutrons, elétrons etc.), todas as linhas recebem um ◇ laranja, haja ou não um pico.
 
 | Marca | Significado |
 | --- | --- |
@@ -79,7 +79,7 @@ Ao selecionar um candidato, as marcas no perfil têm o seguinte significado.
 
 Em uma mistura, é possível excluir os picos das fases já encontradas e procurar a próxima fase com os picos restantes.
 
-1. Pressione `Adicionar à lista de cristais` para um candidato. `Excluir os picos dos cristais marcados` é ativado automaticamente, e as marcas dos picos explicados pela fase ficam vazadas.
+1. Pressione `Adicionar à lista de cristais` para um candidato. `Excluir os picos dos cristais marcados (N)` é ativado automaticamente (a menos que você já o tenha alterado), e as marcas dos picos explicados pela fase ficam vazadas.
 2. São listados os candidatos para os picos restantes. Os picos excluídos são substituídos pelos seguintes em intensidade.
 3. Adicione a fase encontrada e repita até não restarem picos sem explicação.
 
@@ -98,13 +98,14 @@ $$ \text{pontuação} = \frac{K}{n} + 2A - 0.25\,\frac{\delta}{t} $$
 
 $$ A = \max_s \frac{\sum_p \min(H_p,\; s\,C_p) - 2\sum_j \max(0,\; 0.7\,s\,I_j - h_j - 3\sigma_j)}{\sum_p H_p} $$
 
-\(H_p\) e \(C_p\) são as alturas observada e calculada dos picos usados. \(I_j\), \(h_j\) e \(\sigma_j\) são a altura calculada de uma linha do candidato, a altura observada em sua posição e o ruído. O segundo termo é a penalidade pelas linhas esperadas que faltam. Alturas observadas maiores, devidas a linhas de outras fases, não são penalizadas, de modo que o método serve para misturas.
+\(H_p\) e \(C_p\) são as alturas observada e calculada dos picos usados. Enquanto os picos dos cristais marcados são excluídos, \(H_p\) é a altura restante após subtrair a contribuição desses cristais (\(h_j\) não muda). \(I_j\), \(h_j\) e \(\sigma_j\) são a altura calculada de uma linha do candidato, a altura observada em sua posição e o ruído. O segundo termo é a penalidade pelas linhas esperadas que faltam. Alturas observadas maiores, devidas a linhas de outras fases, não são penalizadas, de modo que o método serve para misturas.
 
 Com a opção desativada, os candidatos são ordenados pelo número de picos coincidentes, pelo desvio e conforme as linhas coincidentes sejam ou não linhas intensas do candidato. Em EDX, TOF, nêutrons e elétrons, contam apenas o número de picos coincidentes e o desvio.
 
 ## Observações
 
 - Só podem ser comparados perfis medidos em 2θ com raios X monocromáticos. Em EDX, TOF, nêutrons e elétrons, usam-se apenas as posições, comparadas com as 16 linhas mais intensas para raios X.
+- O banco de dados contém apenas linhas com d > 0,8 Å. Picos com d menor não coincidem com nenhum candidato; não os inclua na seleção manual.
 - Fases com a mesma estrutura e redes parecidas (soluções sólidas etc.) podem ser difíceis de distinguir. Considere também os parâmetros de rede e a composição.
 - Fases que não estão no banco de dados não podem ser encontradas.
 - Os candidatos são apenas propostas. Confirme-os, p. ex., refinando os parâmetros de rede ([Ajuste de picos de difração](6-fitting-diffraction-peaks.md)) ou com uma análise Rietveld.

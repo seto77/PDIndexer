@@ -161,6 +161,7 @@ La versione per .NET 11 (da dicembre 2026 in poi) corregge numerosi errori nei c
 - Anche quando l'asse dell'intensità è logaritmico, le operazioni sui profili, la rimozione dei picchi e l'esportazione utilizzano le intensità in scala lineare.
 - `Simple Search` misura solo la posizione del picco. I valori che non è stato possibile determinare nell'analisi sequenziale sono indicati con `NaN`.
 - Sono stati corretti anche i pesi e gli errori del raffinamento dei parametri reticolari, le equazioni di stato, le intensità di diffrazione elettronica, la calibrazione di 2θ, gli errori delle operazioni sui profili e l'esportazione in formato GSAS.
+- La correzione 2θ viene ora applicata al 2θ misurato, prima della conversione e dello spostamento dell'asse orizzontale. Nei profili con correzione cambiano le posizioni sugli assi diversi da 2θ in gradi e in presenza di spostamento. Controllare i punti di fondo posizionati su di essi.
 
 ### Cosa devo inviare quando segnalo un bug?
 
