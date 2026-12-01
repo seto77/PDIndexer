@@ -244,7 +244,7 @@ namespace PDIndexer
             dataGridViewCellStyle6.WrapMode = System.Windows.Forms.DataGridViewTriState.False;
             dataGridViewProfile.DefaultCellStyle = dataGridViewCellStyle6;
             resources.ApplyResources(dataGridViewProfile, "dataGridViewProfile");
-            dataGridViewProfile.MultiSelect = false;
+            dataGridViewProfile.MultiSelect = true;
             dataGridViewProfile.Name = "dataGridViewProfile";
             dataGridViewProfile.ReadOnly = true;
             dataGridViewProfile.RowHeadersVisible = false;
@@ -428,6 +428,7 @@ namespace PDIndexer
             toolTip.SetToolTip(comboBoxBackgroundReferrence, resources.GetString("comboBoxBackgroundReferrence.ToolTip"));
             comboBoxBackgroundReferrence.ValueMember = "DataTableProfile.Profile";
             comboBoxBackgroundReferrence.SelectedIndexChanged += checkBoxBackgroundSubtraction_CheckedChanged;
+            comboBoxBackgroundReferrence.SelectionChangeCommitted += comboBoxBackgroundReferrence_SelectionChangeCommitted;
             // 
             // buttonBackgroundAutoDetectBG
             // 

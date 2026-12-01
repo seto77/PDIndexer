@@ -115,7 +115,14 @@ namespace PDIndexer
 
             // 261201Cl 追加: 言語の変更による再起動 (FormMain.languageToolStripMenuItem_Click)。終了が成立した後に 1 回だけ起動する
             if (FormMain.RestartRequested && Environment.ProcessPath is { } exe)
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = false });
+                try
+                {
+                    var info = new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = false };
+                    if (System.IO.Path.GetFileNameWithoutExtension(exe).Equals("dotnet", StringComparison.OrdinalIgnoreCase)) // dotnet PDIndexer.dll で起動したとき
+                        info.ArgumentList.Add(System.Reflection.Assembly.GetEntryAssembly().Location);
+                    System.Diagnostics.Process.Start(info);
+                }
+                catch (Exception e) { MessageBox.Show(e.Message, "PDIndexer", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
         }
 
         // 260625Cl 追加: --smoke の本体 (WiX 移行 Phase C / D-PDI-3)。Crystallography.Xraylib.Enabled の参照が

@@ -401,6 +401,7 @@ namespace PDIndexer
 
         private void FormAtomicPositionFinder_FormClosing(object sender, FormClosingEventArgs e)
         {
+            if (e.CloseReason == CloseReason.FormOwnerClosing) return; // 261201Cl 追加: 主画面が閉じるときは主画面に任せる (終了を取り消したときに、この画面だけ隠れないように)
             backgroundWorker.CancelAsync();
             e.Cancel = true;
             formMain.toolStripButtonAtomicPositonFinder.Checked = false;

@@ -85,11 +85,11 @@ Se `Após ler o perfil, alterar o eixo horizontal` estiver ativado na aba `Eixo 
 ### Qual é a diferença entre a aba `Eixo horizontal` da janela principal e `Ajuste de eixo` na janela de parâmetros do perfil?
 
 - A aba `Eixo horizontal` (janela principal) decide apenas **como os dados são exibidos**; os próprios dados do perfil não mudam.
-- [`Ajuste de eixo`](../4-profile-parameter.md#axis-setting) (janela de parâmetros do perfil) reescreve **as condições em que o perfil foi medido** (tipo de radiação, comprimento de onda, ângulo de saída etc.). Se você escolheu a radiação ou o comprimento de onda errados ao ler o arquivo, corrija aqui. Se você inseriu valores na **unidade** errada, leia novamente o arquivo original.
+- [`Ajuste de eixo`](../4-profile-parameter.md#axis-setting) (janela de parâmetros do perfil) reescreve **as condições em que o perfil foi medido** (tipo de radiação, comprimento de onda, ângulo de saída etc.). Se você escolheu a radiação ou o comprimento de onda errados ao ler o arquivo, corrija aqui. Se você escolheu a **unidade** errada para os valores inseridos, também pode corrigi-la aqui (os valores medidos de X não mudam).
 
 ### Dados de dispersão de energia (raios X brancos) (`.npd` / `.nxs`) têm o eixo horizontal errado, ou nenhuma linha de difração aparece.
 
-Na caixa de diálogo exibida ao ler o arquivo, verifique se a **unidade de energia (eV / keV)**, o **2θ** e, para `.nxs`, os **coeficientes de calibração canal–energia** correspondem à medição. Os arquivos `.npd` usam a coluna de energia do arquivo; por isso, verifique também os valores e a unidade no arquivo original. Uma unidade errada desloca muito as posições dos picos.
+Na caixa de diálogo exibida ao ler o arquivo, verifique se a **unidade de energia (eV / keV)**, o **2θ** e, para `.nxs`, os **coeficientes de calibração canal–energia** correspondem à medição. Os arquivos `.npd` usam a coluna de energia do arquivo; por isso, verifique também os valores e a unidade no arquivo original. Uma unidade errada desloca muito as posições dos picos. Os coeficientes de `.nxs` têm o eV como referência, independentemente da unidade exibida.
 
 ### O PDIndexer consegue ler arquivos GSAS `.gsa` (2θ em centigraus) ou dados em um eixo q (número de onda)?
 
@@ -134,11 +134,11 @@ Os picos de todos os cristais marcados são ajustados (com a decomposição do p
 
 ### Executei uma análise de tensão em perfis divididos por azimute, mas a aba `Equação de Singh` está vazia.
 
-O modo de análise de tensão é selecionado somente quando **o nome do primeiro perfil da lista de perfis termina em `whole`**. Para o segundo perfil e os seguintes, o texto **após o último hífen** do nome é lido como o azimute em graus (por exemplo, `sample-30`). Verifique também se pelo menos quatro perfis estão carregados e se a janela de ajuste de picos está aberta. Em uma execução comum (fora do modo de tensão), a aba `Equação de Singh` fica vazia. Consulte [Análise sequencial](../7-sequential-analysis.md) para detalhes.
+O modo de análise de tensão é selecionado somente quando **o nome do primeiro perfil da lista de perfis termina em `whole`**. Para o segundo perfil e os seguintes, o texto **após o último hífen** do nome é lido como o azimute em graus (por exemplo, `sample-30`). Verifique também se pelo menos quatro perfis estão carregados e se a janela de ajuste de picos está aberta. Em uma execução comum (fora do modo de tensão), a aba `Equação de Singh` fica vazia. Consulte [Análise sequencial](../7-sequential-analysis.md) para detalhes. Se o perfil `whole` não for o primeiro, o modo de análise de tensão só será selecionado se for possível ler o azimute no nome de cada um dos demais perfis.
 
 ### Com a vírgula como separador decimal, as colunas do CSV da análise sequencial ficam deslocadas.
 
-O CSV da análise sequencial reutiliza os números mostrados na tela; por isso, com vírgula como separador decimal (`1,5`), as casas decimais não podem ser distinguidas dos separadores de coluna. Por enquanto, use `Copiar` na aba de resultados para copiar a tabela como texto separado por tabulações e cole-a na sua planilha como dados separados por tabulações. A exportação CSV dos próprios perfis (`Arquivo` ▸ `Exportar o(s) perfil(is) selecionado(s)`) sempre grava `.` como separador decimal, independentemente das configurações regionais.
+Na versão atual, tanto os arquivos CSV da análise sequencial quanto os dos próprios perfis sempre usam `.` como separador decimal, independentemente das configurações regionais. Se as colunas estiverem deslocadas, atualize o programa para a versão mais recente.
 
 ### Em que linguagem as macros são escritas? Como devo escrever os caminhos de arquivo?
 
@@ -151,6 +151,16 @@ As macros são escritas em **Python (IronPython)**. Escreva os caminhos do Windo
 Algumas equações de estado (EOS) não têm termo de temperatura no artigo original (equações isotérmicas), e a temperatura inserida não é usada. As EOS que interpolam tabelas da literatura dão **pressões imprecisas fora do intervalo de temperatura e volume da tabela**. Verifique a fonte e o intervalo de validade da EOS em [Equações de estado](../5-equation-of-states.md).
 
 ## Outras perguntas {#others}
+
+### Depois da atualização, alguns valores ou comportamentos mudaram.
+
+A versão para .NET 11 (a partir de dezembro de 2026) corrige vários erros nos cálculos e no tratamento de arquivos. Por isso, alguns valores e comportamentos mudaram. As principais mudanças são as seguintes.
+
+- Para `.nxs`, os coeficientes de calibração e o limite de corte de baixa energia são definidos **em eV**, independentemente da unidade exibida. Se você inseriu coeficientes correspondentes a keV em uma versão anterior, multiplique cada um dos três coeficientes por 1000 (por exemplo, `0, 0.0666, 0` → `0, 66.6, 0`).
+- Ao abrir um arquivo `pdi2`, os pontos de intensidade zero nas duas extremidades, os erros, o comprimento de onda e as configurações de fundo são lidos como foram salvos. Apenas o fundo obtido de um perfil de referência fica desativado ao abrir o arquivo.
+- Mesmo quando o eixo de intensidade é logarítmico, as operações com perfis, a remoção de picos e a exportação usam as intensidades em escala linear.
+- `Simple Search` mede apenas a posição do pico. Os valores que não puderam ser determinados na análise sequencial recebem o valor `NaN`.
+- Também foram corrigidos os pesos e os erros do refinamento dos parâmetros de rede, as equações de estado, as intensidades de difração de elétrons, a calibração de 2θ, os erros das operações com perfis e a exportação no formato GSAS.
 
 ### O que devo enviar ao relatar um bug?
 

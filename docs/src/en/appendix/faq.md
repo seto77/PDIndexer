@@ -85,11 +85,11 @@ If `After reading profile, change horizontal axis` on the `Horizontal Axis` tab 
 ### What is the difference between the `Horizontal Axis` tab of the main window and `Axis setting` in the profile parameter window?
 
 - The `Horizontal Axis` tab (main window) only decides **how the data are displayed**; the profile data themselves do not change.
-- [`Axis setting`](../4-profile-parameter.md#axis-setting) (profile parameter window) rewrites **the conditions under which the profile was measured** (radiation type, wavelength, take-off angle, etc.). If you chose the wrong radiation or wavelength when reading the file, correct it here. If you entered values in the wrong **unit**, read the original file again.
+- [`Axis setting`](../4-profile-parameter.md#axis-setting) (profile parameter window) rewrites **the conditions under which the profile was measured** (radiation type, wavelength, take-off angle, etc.). If you chose the wrong radiation or wavelength when reading the file, correct it here. If you entered values in the wrong **unit**, you can correct that here, too (the measured X values themselves are not changed).
 
 ### Energy-dispersive (white X-ray) data (`.npd` / `.nxs`) have a wrong horizontal axis, or no diffraction lines appear.
 
-In the dialog shown when the file is read, check that the **energy unit (eV / keV)**, **2θ**, and, for `.nxs`, the **channel-to-energy calibration coefficients** match the measurement. `.npd` files use the energy column in the file, so also check the values and unit in the original file. A wrong unit shifts the peak positions a lot.
+In the dialog shown when the file is read, check that the **energy unit (eV / keV)**, **2θ**, and, for `.nxs`, the **channel-to-energy calibration coefficients** match the measurement. `.npd` files use the energy column in the file, so also check the values and unit in the original file. A wrong unit shifts the peak positions a lot. The coefficients for `.nxs` are in eV, regardless of the displayed unit.
 
 ### Can PDIndexer read GSAS `.gsa` files (2θ in centidegrees) or data on a q (wave-number) axis?
 
@@ -134,11 +134,11 @@ The peaks of all checked crystals are fitted (with pattern decomposition set to 
 
 ### I ran a stress analysis on profiles split by azimuth, but the `Singh` tab is empty.
 
-Stress-analysis mode is selected only when **the name of the first profile in the profile list ends with `whole`**. For the second and later profiles, the text **after the last hyphen** of the name is read as the azimuth in degrees (e.g. `sample-30`). Also check that at least four profiles are loaded and that the peak-fitting window is open. In an ordinary run (not in stress mode), the `Singh's equation` tab is left empty. See [Sequential analysis](../7-sequential-analysis.md) for details.
+Stress-analysis mode is selected only when **the name of the first profile in the profile list ends with `whole`**. For the second and later profiles, the text **after the last hyphen** of the name is read as the azimuth in degrees (e.g. `sample-30`). Also check that at least four profiles are loaded and that the peak-fitting window is open. In an ordinary run (not in stress mode), the `Singh's equation` tab is left empty. See [Sequential analysis](../7-sequential-analysis.md) for details. If the `whole` profile is not the first, stress analysis is selected only when the azimuth can be read from the names of all the other profiles.
 
 ### With a comma as the decimal separator, the columns of the sequential-analysis CSV are shifted.
 
-The sequential-analysis CSV reuses the numbers shown on screen, so with a comma decimal separator (`1,5`) the decimals cannot be told apart from the column separators. For now, use `Copy` on the result tab to copy the table as tab-separated text, and paste it into your spreadsheet as tab-separated data. The CSV export of the profiles themselves (`File` ▸ `Export the selected profile(s)`) always writes `.` as the decimal separator, regardless of the regional settings.
+In the current version, both the sequential-analysis CSV and the CSV of the profiles themselves always use `.` as the decimal separator, regardless of the regional settings. If the columns are shifted, update to the latest version.
 
 ### In which language are macros written? How should I write file paths?
 
@@ -151,6 +151,16 @@ Macros are written in **Python (IronPython)**. Write Windows paths with forward 
 Some equations of state (EOS) have no temperature term in the original paper (isothermal equations), and the temperature you enter is not used. EOS that interpolate tables from the literature give **inaccurate pressures outside the temperature and volume range of the table**. Check the source and the range of validity of the EOS in [Equation of states](../5-equation-of-states.md).
 
 ## Other questions {#others}
+
+### After updating, some values or operations differ from before.
+
+The version for .NET 11 (December 2026 and later) corrects many errors in the calculations and in the handling of files, so some values and operations have changed. The main changes are as follows.
+
+- For `.nxs`, the calibration coefficients and the low-energy cutoff are **in eV**, regardless of the displayed unit. If you entered coefficients corresponding to keV in an older version, multiply all three of them by 1000 (e.g. `0, 0.0666, 0` → `0, 66.6, 0`).
+- A `pdi2` file is read as it was saved, including the points of zero intensity at both ends, the errors, the wavelength and the background settings. Only a background taken from a reference profile starts turned off.
+- On the logarithmic intensity axis, too, the profile operations, the removal of peaks and the export use the linear intensity.
+- `Simple Search` measures only the peak position. Values that could not be determined in the sequential analysis are `NaN`.
+- The weights and errors of the lattice refinement, the equations of state, the electron-diffraction intensities, the 2θ calibration, the errors of the profile operations, and the GSAS export were also corrected.
 
 ### What should I send when I report a bug?
 

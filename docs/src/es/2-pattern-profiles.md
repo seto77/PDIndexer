@@ -14,7 +14,7 @@ Un perfil es un conjunto de datos unidimensional de "eje horizontal frente a int
 - Tiempo de vuelo para el método de tiempo de vuelo (TOF) de neutrones
 - En todos los casos, los datos también pueden manejarse internamente tras convertirlos al espaciado de red \( d \) o al vector de dispersión \( q \)
 
-El eje vertical es la intensidad de difracción, que puede mostrarse como `Cuentas brutas` o como cuentas divididas por el tiempo de exposición en segundos (`Cuentas por paso (CPS)`), en escala lineal o logarítmica (consulte `Eje vertical` en la página de la [Ventana principal](1-main-window.md)).
+El eje vertical es la intensidad de difracción, que puede mostrarse como `Cuentas brutas` o como cuentas divididas por el tiempo de exposición en segundos (`Cuentas por paso (CPS)`), en escala lineal o logarítmica (consulte `Eje vertical` en la página de la [Ventana principal](1-main-window.md)). El eje de energía de los neutrones no está disponible por el momento porque la conversión es incorrecta. Utilice TOF o d.
 
 ## Formatos de entrada admitidos
 
@@ -81,15 +81,24 @@ El cuadro de diálogo establece los siguientes elementos.
 | `Deconvolución` | La eliminación de Kα2 se ha trasladado al formulario [Parámetros del perfil](4-profile-parameter.md). Para eliminarla, seleccione Kα1 como fuente de rayos X. |
 | `Corte de baja energía` en `Para datos SSD (*.rpf, *.npd, *.xbm, *.nxs)` | Descarta el lado de baja energía del espectro EDX por debajo del umbral (eV) situado a la derecha. |
 
-Cuando el tipo de eje horizontal es dispersivo en energía (rayos X blancos, EDX), introduzca los coeficientes de calibración de energía de `E = a₀ + a₁ n + a₂ n²` (E: energía en eV, n: número de canal) para convertir los números de canal en energía. Haga clic en `Aceptar` para aplicar la configuración y convertir los datos, o en `Cancelar` para abortar la importación.
+Cuando el tipo de eje horizontal es dispersivo en energía (rayos X blancos, EDX), introduzca los coeficientes de calibración de energía de `E = a₀ + a₁ n + a₂ n²` (E: energía en eV, n: número de canal) para convertir los números de canal en energía. Haga clic en `Aceptar` para aplicar la configuración y convertir los datos, o en `Cancelar` para abortar la importación. Para `nxs`, los coeficientes se definen por separado para cada detector. Tanto los coeficientes como el umbral de corte de baja energía se expresan en función de eV, independientemente de la unidad mostrada. Al nombre de cada perfil importado se le añade el número del detector (por ejemplo, `ch00`).
+
+También puede obtener los coeficientes de `nxs` de un archivo de texto con el historial de calibraciones. Pulse `Historial de calibración…` y seleccione una entrada. El formato del archivo se muestra a continuación. En la columna `Historial`, seleccione qué detector del historial (`d1`, `d2`, …) corresponde a cada detector de la medición (`ch00`, `ch01`, …). Al principio, `d2` está asignado a `ch00` y `d1` a `ch01`; su selección se recuerda. El texto que sigue a `#` o `;` es un comentario. Si no se puede leer alguna línea, se descarta el archivo completo.
+
+```text
+[May 2025]
+a0_d1 = 12.0
+a1_d1 = 40.15
+a2_d1 = -7.2E-06
+```
 
 ## Exportación de perfiles
 
 - `Archivo` ▸ `Guardar perfil(es)` — Guarda todos los perfiles cargados en el formato `pdi2` nativo de PDIndexer. La configuración de ejes y la información de procesamiento se conservan.
 - `Archivo` ▸ `Exportar el/los perfil(es) seleccionado(s)` — Exporta perfiles en uno de los siguientes formatos:
-  - `como archivo CSV (valores separados por comas)` — Guarda los perfiles marcados como valores separados por comas (X, Y), ya sea todos juntos en un archivo o un archivo por perfil. Tras elegir el destino, responda `Sí` para combinarlos o `No` para guardarlos por separado. X es la coordenada del eje horizontal mostrado. Los números siempre usan `.` como separador decimal, independientemente de la configuración regional.
+  - `como archivo CSV (valores separados por comas)` — Guarda los perfiles marcados como valores separados por comas (X, Y), ya sea todos juntos en un archivo o un archivo por perfil. Tras elegir el destino, responda `Sí` para combinarlos o `No` para guardarlos por separado. X es la coordenada del eje horizontal mostrado. Los números siempre usan `.` como separador decimal, independientemente de la configuración regional. Cuando el eje de intensidad es logarítmico, puede exportar las intensidades en escala lineal (opción predeterminada) o los valores mostrados (log10). Si guarda un archivo por perfil, se le pedirá una sola confirmación antes de sobrescribir los archivos del mismo nombre.
   - `como archivo TSV (valores separados por tabuladores)` — Guarda el mismo contenido separado por tabuladores.
-  - `como archivo GSAS` — Escribe el perfil seleccionado en el formato de datos GSAS (Rietveld). La exportación solo es posible cuando el eje horizontal es 2θ o TOF de neutrones.
+  - `como archivo GSAS` — Escribe el perfil seleccionado en el formato de datos GSAS (Rietveld). La exportación solo es posible cuando el eje horizontal es 2θ o TOF de neutrones. La intensidad se escribe en escala lineal y el TOF en µs. Si no hay errores medidos y algún punto tiene intensidad negativa, no se escribe el archivo. Para los puntos sin error medido, se escribe como error √I en el caso de cuentas y √(I/T) en el de CPS (T es el tiempo de exposición por paso).
 
 !!! note "Guardar la figura"
     Para guardar la figura representada en lugar de los datos del perfil, use `Archivo` ▸ `Copiar al portapapeles` o `Archivo` ▸ `Guardar como metarchivo` (EMF). EMF es un formato vectorial que puede importarse en PowerPoint y Word.

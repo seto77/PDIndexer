@@ -70,7 +70,7 @@ Wählt die für die Anpassung verwendete Peak-Funktion.
 
 | Peak-Funktion | Inhalt |
 | --- | --- |
-| `Einfache Suche` | Führt keine Funktionsanpassung durch; sie erkennt den intensivsten Punkt innerhalb von ±`Suchbereich` um die berechnete Beugungslinienposition als Peakposition. |
+| `Einfache Suche` | Führt keine Funktionsanpassung durch; sie erkennt den intensivsten Punkt innerhalb von ±`Suchbereich` um die berechnete Beugungslinienposition als Peakposition. Da nur die Peakposition gemessen wird, haben die Halbwertsbreite, die Intensität und die Fehler den Wert NaN. Ist die Intensität im gesamten Suchbereich konstant, gilt der Peak als nicht gemessen. |
 | `Symmetrisches Pseudo-Voigt` | Passt mit einer links-rechts-symmetrischen Pseudo-Voigt-Funktion an. |
 | `Symmetrisches Pearson VII` | Passt mit einer links-rechts-symmetrischen Pearson-VII-Funktion an. |
 | `Split-Pseudo-Voigt` | Passt mit einer links-rechts-asymmetrischen (Split-)Pseudo-Voigt-Funktion an. |
@@ -105,12 +105,12 @@ Sobald genügend unabhängige Indizes gewählt sind, damit die Berechnung der kl
 !!! note "Zur NA-Anzeige"
     Wenn die Anzahl der angepassten Reflexe gleich der Anzahl der unabhängigen Gitterkonstanten ist, lassen sich aus den Residuen keine Standardfehler gewinnen, daher wird in den Fehlerfeldern `NA` angezeigt. Wenn es zu wenige unabhängige Reflexe gibt, um die Gitterkonstanten zu bestimmen, behält das Programm die ursprüngliche Zellform bei und ändert nur ihren Gesamtmaßstab, und die Fehler werden als `NA` angezeigt. Die Wahl ausreichend vieler unabhängiger Reflexe ermöglicht die Berechnung der Fehler.
 
-- `Auf den Kristall anwenden`: Schreibt die verfeinerten Gitterkonstanten in den ausgewählten Kristall des Hauptprogramms zurück.
+- `Auf den Kristall anwenden`: Schreibt die verfeinerten Gitterkonstanten in den ausgewählten Kristall des Hauptprogramms zurück. Wird das Profil nach der Anpassung bearbeitet, etwa durch eine Verschiebung oder eine Änderung des Untergrunds, wird die Anpassung automatisch wiederholt.
 - `In Zwischenablage kopieren`: Kopiert die optimierten Gitterkonstanten in die Zwischenablage.
 
 ## Remove fitted peaks (Gefittete Peaks entfernen)
 
-Dies subtrahiert die angepassten Peaks vom Profil und gibt das Residuenprofil als neues Profil aus. Geben Sie in `Name des neuen Profils` den Zielnamen ein und drücken Sie `Gefittete Peaks entfernen`, um die Subtraktion durchzuführen. Es ist nützlich, um den Untergrund oder die Trennung überlappender Peaks zu überprüfen.
+Dies subtrahiert die angepassten Peaks vom Profil und gibt das Residuenprofil als neues Profil aus. Geben Sie in `Name des neuen Profils` den Zielnamen ein und drücken Sie `Gefittete Peaks entfernen`, um die Subtraktion durchzuführen. Es ist nützlich, um den Untergrund oder die Trennung überlappender Peaks zu überprüfen. Auch bei logarithmischer Intensitätsachse werden die Peaks vor der Subtraktion erneut an die linearen Intensitäten angepasst. Lässt sich auch nur ein Peak nicht anpassen, wird nichts subtrahiert und eine Meldung erscheint.
 
 ## Verwandte Werkzeuge (Send d-values)
 

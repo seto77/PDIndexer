@@ -8,7 +8,7 @@
 Use the `Sequential Analysis` button on the main-window toolbar to open and close this window.
 
 !!! note "Shared with [Fitting diffraction peaks](6-fitting-diffraction-peaks.md)"
-    Sequential analysis shares its fitting setup with the `Fitting Diffraction Peaks` window. Open the `Fitting Diffraction Peaks` window first, select the target crystal, and check the diffraction lines (peaks) you want to fit. If these are not prepared when you press `Execute`, a message tells you to do so.
+    Sequential analysis shares its fitting setup with the `Fitting Diffraction Peaks` window. Open the `Fitting Diffraction Peaks` window first, select the target crystal, and check the diffraction lines (peaks) you want to fit. If these are not prepared when you press `Execute`, a message tells you to do so. The analysis cannot be executed on the logarithmic intensity axis, or when the selected crystal is not checked. Profiles that arrive from IPAnalyzer during the analysis are read after it has finished.
 
 ## Basic workflow
 
@@ -35,7 +35,7 @@ The controls around the `Execute` button govern the analysis range and the handl
 
 ## Output tabs
 
-Each tab is a table for one output quantity. Each row corresponds to one profile (the profile name), and each column corresponds to a selected diffraction line (hkl index, or `Peak No.` for a flexible crystal). The tables are held as tab-separated text. `Copy` places it on the clipboard as tab-separated text, and `Save` writes a comma-separated (CSV) file.
+Each tab is a table for one output quantity. Each row corresponds to one profile (the profile name), and each column corresponds to a selected diffraction line (hkl index, or `Peak No.` for a flexible crystal). The tables are held as tab-separated text. `Copy` places it on the clipboard as tab-separated text, and `Save` writes a comma-separated (CSV) file. The columns are the diffraction lines checked at the start. Values that could not be determined are `NaN` (also the cell constants and pressure of a flexible crystal, and the FWHM and intensity of the `Simple` method).
 
 ### 2θ (°)
 
@@ -80,7 +80,7 @@ The pressure derived from each profile's cell constants using an [equation of st
 The results of Singh's uniaxial-stress / lattice-strain analysis. The trailing number of each profile name is interpreted as the azimuth angle \( \psi \) (degrees), and for each reflection the azimuth-versus-d relation is fitted by least squares (Levenberg–Marquardt). For each reflection it yields the stress-free lattice spacing `d0`, the maximum-strain azimuth `Ψmax`, and a stress-proportional quantity `t/6Ghkl` (the ratio of the differential stress \( t \) to the shear modulus \( G_{hkl} \)). The fitted curves are also drawn in the graph on the tab.
 
 !!! note "When Singh's equation applies"
-    If the name of the first profile ends in `whole`, the run enters "stress-analysis mode". In this mode the first profile is skipped, and the text after the last hyphen in each remaining profile name (for example `30` in `...-30`) is read as the azimuth in degrees. An ordinary run that is not in stress-analysis mode clears this tab.
+    If the name of the first profile ends in `whole`, the run enters "stress-analysis mode". In this mode the first profile is skipped, and the text after the last hyphen in each remaining profile name (for example `30` in `...-30`) is read as the azimuth in degrees. An ordinary run that is not in stress-analysis mode clears this tab. Even if the `whole` profile is not the first, stress-analysis mode is selected when the angle can be read from the names of all the other profiles.
 
 The azimuth-dependent lattice spacing expressed by Singh's equation is approximately
 

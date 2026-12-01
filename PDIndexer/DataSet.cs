@@ -22,6 +22,13 @@ public partial class DataSet
                 (Rows[i] as DataTablePeakFittingRow).Check = state;
         }
 
+        /// <summary>261201Cl 追加: 表と保存に出す観測値。チェックした面のうち Simple のものは位置だけ (半値幅・強度・誤差・残差は測っていないので NaN)、当てはめに失敗したものは全部 NaN</summary>
+        internal static (double X, double XErr, double FWHM, double Intensity, double R) Observed(Plane p)
+            => !p.IsFittingChecked ? (p.peakFunction.X, p.peakFunction.Xerr, p.peakFunction.Hk, p.observedIntensity, p.peakFunction.Residual)
+            : p.SerchOption == PeakFunctionForm.Simple ? (p.XObs, double.NaN, double.NaN, double.NaN, double.NaN)
+            : !p.peakFunction.Success ? (double.NaN, double.NaN, double.NaN, double.NaN, double.NaN)
+            : (p.peakFunction.X, p.peakFunction.Xerr, p.peakFunction.Hk, p.observedIntensity, p.peakFunction.Residual);
+
         internal void Add(Plane p)
         {
             var dr = NewDataTablePeakFittingRow();
@@ -39,10 +46,11 @@ public partial class DataSet
             r.HKL = p.strHKL ?? ""; //260712Cl null合体演算子
             r.Check = p.IsFittingChecked;
             r.CalcX = p.XCalc;
-            r.X = p.peakFunction.X;
-            r.XErr = p.peakFunction.Xerr;
-            r.FWHM = p.peakFunction.Hk;
-            r.R = p.peakFunction.Residual;
+            //r.X = p.peakFunction.X; // 261201Cl 変更前: Simple では、観測した位置ではなく計算した中心・初期の半値幅が出ていた
+            //r.XErr = p.peakFunction.Xerr;
+            //r.FWHM = p.peakFunction.Hk;
+            //r.R = p.peakFunction.Residual;
+            (r.X, r.XErr, r.FWHM, _, r.R) = Observed(p); // 261201Cl 変更
             r.Function = p.peakFunction.Option switch
             {
                 PeakFunctionForm.Simple => "Simple",

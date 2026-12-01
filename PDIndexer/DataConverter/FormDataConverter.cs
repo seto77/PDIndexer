@@ -16,6 +16,8 @@ public partial class FormDataConverter : FormBase //260604Cl Form→FormBase (F1
         InitializeComponent();
         EDXDetectorNumber = 1; // 261201Cl 変更: 欄を作ってから
         HelpPage = "2-pattern-profiles"; //260604Cl 追加: F1で該当オンラインマニュアルを開く
+        buttonCalibrationHistory.Text = FormCalibrationHistory.Title; // 261201Cl 追加
+        buttonCalibrationHistory.Visible = false; // 261201Cl 追加: nxs のときだけ出す (SetEdxSettings)
     }
 
     public HorizontalAxisProperty HorizontalAxisProperty
@@ -95,7 +97,7 @@ public partial class FormDataConverter : FormBase //260604Cl Form→FormBase (F1
         get => EDXControls.Select(c => c.EGC).ToArray();
         set
         {
-            for (int i = 0; i < EDXControls.Count && i < value.Length; i++)
+            for (int i = 0; value != null && i < EDXControls.Count && i < value.Length; i++) // 261201Cl null の条件を追加
                 EDXControls[i].EGC = value[i];
         }
     }
@@ -171,18 +173,51 @@ public partial class FormDataConverter : FormBase //260604Cl Form→FormBase (F1
         VisibleEDXSetting = WaveSource == WaveSource.Xray && WaveColor == WaveColor.FlatWhite;
     }
 
-    /// <summary>261201Cl 追加: nxs の設定を欄に入れる。channels は、ファイルにある検出器の番号。保存された値が無い検出器には、旧い設定 (legacy、並びの順) か既定値を使う</summary>
-    internal void SetEdxSettings(EdxSettings settings, int[] channels, double[][] legacy)
+    /// <summary>261201Cl 追加: nxs の設定を欄に入れる。channels は、ファイルにある検出器の番号。保存された値が無い検出器には既定値を使う</summary>
+    internal void SetEdxSettings(EdxSettings settings, int[] channels)
     {
         for (int i = 0; i < EDXControls.Count && i < channels.Length; i++)
         {
-            var saved = settings.Detectors.FirstOrDefault(d => d.Channel == channels[i]);
-            EDXControls[i].DetectorName = $"#{channels[i]}";
-            EDXControls[i].EGC = EdxReader.RepairEGC(saved?.EGC ?? (legacy != null && i < legacy.Length ? legacy[i] : null));
+            var saved = settings.Detectors.FirstOrDefault(d => d.Channel == channels[i])
+                ?? (channels[i] >= EdxReader.Unnumbered ? settings.Detectors.FirstOrDefault(d => d.Channel == EdxReader.Unnumbered + i) : null); // 261201Cl 追加: 番号の無い検出器を初めて読むときは、旧い設定 (並びの順) の値から始める
+            EDXControls[i].DetectorName = channels[i] < EdxReader.Unnumbered ? $"#{channels[i]}" : $"({i + 1})";
+            EDXControls[i].EGC = EdxReader.RepairEGC(saved?.EGC);
             EDXControls[i].Valid = channels.Length == 1 || (saved?.Valid ?? true);
         }
         LowEnergyCutoff = settings.CutoffEnabled;
         LowEnergyCutoffValue = settings.Cutoff;
+        (edxChannels, calibrationPath, calibrationHeading) = (channels, settings.CalibrationPath ?? "", settings.CalibrationHeading ?? "");
+        historyNumbers = settings.Detectors.Where(d => d.HistoryNumber > 0).ToDictionary(d => d.Channel, d => d.HistoryNumber);
+        buttonCalibrationHistory.Visible = channels.All(c => c < EdxReader.Unnumbered); // 履歴は検出器の番号で対応させるので、番号の無いファイルでは出さない
+    }
+
+    /// <summary>261201Cl 追加: いま欄に出している検出器の番号と、較正履歴のファイル・見出し (確定するまでの控え)</summary>
+    private int[] edxChannels = [];
+    private string calibrationPath = "", calibrationHeading = "";
+    /// <summary>261201Cl 追加: 検出器の番号と、較正履歴での番号 (dN の N) の対応</summary>
+    private Dictionary<int, int> historyNumbers = [];
+
+    /// <summary>261201Cl 追加: 較正履歴のボタンは nxs のときだけ出す</summary>
+    internal bool VisibleCalibrationHistory { set => buttonCalibrationHistory.Visible = value; }
+
+    /// <summary>261201Cl 追加: 較正履歴のファイルから係数を選ぶ。履歴の検出器 (dN) を対応させた行だけに入れる (この画面で OK を押すまで確定しない)</summary>
+    private void buttonCalibrationHistory_Click(object sender, System.EventArgs e)
+    {
+        var valid = edxChannels.Where((_, i) => edxChannels.Length == 1 || EDXControls[i].Valid).ToArray();
+        using var f = new FormCalibrationHistory(calibrationPath, calibrationHeading, edxChannels, valid, historyNumbers);
+        if (f.ShowDialog(this) == DialogResult.OK) ApplyCalibration(f.FilePath, f.Heading, f.Coefficients, f.Numbers);
+    }
+
+    /// <param name="coefficients">検出器の番号 (channelNN) から [a0, a1, a2]</param>
+    /// <param name="numbers">検出器の番号 (channelNN) から、履歴での番号 (dN の N)</param>
+    internal void ApplyCalibration(string path, string heading, IReadOnlyDictionary<int, double[]> coefficients, IReadOnlyDictionary<int, int> numbers)
+    {
+        (calibrationPath, calibrationHeading) = (path, heading);
+        foreach (var (channel, number) in numbers)
+            historyNumbers[channel] = number;
+        for (int i = 0; i < EDXControls.Count && i < edxChannels.Length; i++)
+            if (coefficients.TryGetValue(edxChannels[i], out var egc))
+                EDXControls[i].EGC = egc;
     }
 
     /// <summary>261201Cl 追加: 欄の値を、検出器の番号ごとに settings に入れる。ファイルに無い検出器の値は残す。1 台のときは有効/無効の欄が無いので、保存された値を変えない</summary>
@@ -192,11 +227,13 @@ public partial class FormDataConverter : FormBase //260604Cl Form→FormBase (F1
         for (int i = 0; i < EDXControls.Count && i < channels.Length; i++)
         {
             var valid = channels.Length > 1 ? EDXControls[i].Valid : !detectors.TryGetValue(channels[i], out var old) || old.Valid;
-            detectors[channels[i]] = new EdxDetectorSetting { Channel = channels[i], Valid = valid, EGC = EDXControls[i].EGC };
+            detectors[channels[i]] = new EdxDetectorSetting { Channel = channels[i], Valid = valid, EGC = EDXControls[i].EGC, HistoryNumber = historyNumbers.GetValueOrDefault(channels[i]) };
+            if (channels[i] >= EdxReader.Unnumbered) detectors.Remove(EdxReader.Unnumbered + i); // 261201Cl 追加: 旧い設定 (並びの順) の値は、最初に対応させた検出器だけに使う
         }
         settings.Detectors = [.. detectors.Values.OrderBy(d => d.Channel)];
         settings.CutoffEnabled = LowEnergyCutoff;
         settings.Cutoff = LowEnergyCutoffValue;
+        (settings.CalibrationPath, settings.CalibrationHeading) = (calibrationPath, calibrationHeading); // 261201Cl 追加
     }
 
     public void SetProperty(FileProperty property)

@@ -8,7 +8,7 @@
 Usa il pulsante `Analisi sequenziale` nella barra degli strumenti della finestra principale per aprire e chiudere questa finestra.
 
 !!! note "Condiviso con [Fitting dei picchi di diffrazione](6-fitting-diffraction-peaks.md)"
-    L'analisi sequenziale condivide la configurazione del fitting con la finestra `Adattamento picchi di diffrazione`. Apri prima la finestra `Adattamento picchi di diffrazione`, seleziona il cristallo di interesse e spunta le linee di diffrazione (picchi) da adattare. Se questi non sono preparati quando premi `Esegui`, un messaggio ti invita a farlo.
+    L'analisi sequenziale condivide la configurazione del fitting con la finestra `Adattamento picchi di diffrazione`. Apri prima la finestra `Adattamento picchi di diffrazione`, seleziona il cristallo di interesse e spunta le linee di diffrazione (picchi) da adattare. Se questi non sono preparati quando premi `Esegui`, un messaggio ti invita a farlo. L'analisi non può essere eseguita se l'asse dell'intensità è logaritmico o se la casella del cristallo selezionato non è spuntata. I profili ricevuti da IPAnalyzer durante l'analisi vengono letti al termine dell'analisi.
 
 ## Flusso di lavoro di base
 
@@ -35,7 +35,7 @@ I controlli attorno al pulsante `Esegui` governano l'intervallo di analisi e la 
 
 ## Schede di output
 
-Ogni scheda è una tabella per una grandezza di output. Ogni riga corrisponde a un profilo (il nome del profilo) e ogni colonna corrisponde a una linea di diffrazione selezionata (indice hkl, oppure `Peak No.` per un flexible crystal). Le tabelle sono conservate come testo separato da tabulazioni. `Copia` le copia negli appunti come testo separato da tabulazioni, mentre `Salva` scrive un file separato da virgole (CSV).
+Ogni scheda è una tabella per una grandezza di output. Ogni riga corrisponde a un profilo (il nome del profilo) e ogni colonna corrisponde a una linea di diffrazione selezionata (indice hkl, oppure `Peak No.` per un flexible crystal). Le tabelle sono conservate come testo separato da tabulazioni. `Copia` le copia negli appunti come testo separato da tabulazioni, mentre `Salva` scrive un file separato da virgole (CSV). Le colonne corrispondono alle linee di diffrazione spuntate all'avvio. I valori che non è stato possibile determinare sono indicati con `NaN`. Lo stesso vale per i parametri reticolari e la pressione di un flexible crystal e, in modalità `Ricerca semplice`, per la larghezza a metà altezza e l'intensità integrata.
 
 ### 2θ (°)
 
@@ -80,7 +80,7 @@ La pressione ricavata dai parametri di cella di ciascun profilo tramite un'[equa
 I risultati dell'analisi dello sforzo uniassiale / della deformazione reticolare di Singh. Il numero finale di ciascun nome di profilo è interpretato come l'angolo di azimut \( \psi \) (gradi) e, per ogni riflessione, la relazione azimut-d viene adattata ai minimi quadrati (Levenberg–Marquardt). Per ogni riflessione fornisce la distanza reticolare priva di sforzo `d0`, l'azimut di massima deformazione `Ψmax` e una grandezza proporzionale allo sforzo `t/6Ghkl` (il rapporto tra lo sforzo differenziale \( t \) e il modulo di taglio \( G_{hkl} \)). Le curve adattate sono inoltre disegnate nel grafico della scheda.
 
 !!! note "Quando si applica l'equazione di Singh"
-    Se il nome del primo profilo termina con `whole`, l'esecuzione entra in "modalità analisi degli sforzi". In questa modalità il primo profilo viene saltato e il testo dopo l'ultimo trattino nel nome di ciascuno dei profili rimanenti (ad esempio `30` in `...-30`) viene letto come azimut in gradi. Un'esecuzione ordinaria, non in modalità analisi degli sforzi, svuota questa scheda.
+    Se il nome del primo profilo termina con `whole`, l'esecuzione entra in "modalità analisi degli sforzi". In questa modalità il primo profilo viene saltato e il testo dopo l'ultimo trattino nel nome di ciascuno dei profili rimanenti (ad esempio `30` in `...-30`) viene letto come azimut in gradi. Un'esecuzione ordinaria, non in modalità analisi degli sforzi, svuota questa scheda. Anche se il profilo `whole` non è il primo, viene selezionata la modalità analisi degli sforzi se è possibile leggere l'angolo dal nome di ciascuno degli altri profili.
 
 La distanza reticolare dipendente dall'azimut espressa dall'equazione di Singh è approssimativamente
 

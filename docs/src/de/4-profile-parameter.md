@@ -18,8 +18,8 @@ Die Liste auf der linken Seite des Fensters zeigt dieselben Informationen wie di
 
 | Element | Beschreibung |
 | --- | --- |
-| `↑` `↓` (Aufwärts-/Abwärtspfeil-Schaltflächen) | Ändern die Reihenfolge der Profile in der Liste. |
-| `Löschen` | Löscht das ausgewählte Profil. |
+| `↑` `↓` (Aufwärts-/Abwärtspfeil-Schaltflächen) | Ändern die Reihenfolge der Profile in der Liste. Wählen Sie mit `Ctrl` oder `Shift` mehrere Zeilen aus, um sie gemeinsam zu verschieben. Dies ist auch mit `Alt` + `↑` / `↓` möglich. |
+| `Löschen` | Löscht das ausgewählte Profil. Wird das zu löschende Profil als Untergrund für andere Profile verwendet, wird die Untergrundsubtraktion für diese Profile nach Ihrer Bestätigung deaktiviert. |
 | `Alle löschen` | Löscht alle Profile. |
 
 Im Bereich `Grundeigenschaften` unterhalb der Liste bearbeiten Sie die grundlegenden Attribute des ausgewählten Profils.
@@ -45,7 +45,7 @@ Auf der Registerkarte `Profilverarbeitung` wenden Sie verschiedene numerische Ve
 
 $$ \Delta(2\theta) = a_0 + a_1 \tan\theta + a_2 \tan^2\theta $$
 
-Wenn das Profil ein internes Standardmaterial (eine Probe mit bekannten Gitterkonstanten) enthält, drücken Sie die Schaltfläche `Kalibrierung mit internem Standard` und folgen Sie den Meldungen; die Koeffizienten der quadratischen Funktion werden dann automatisch bestimmt. Im Kalibrierungsdialog werden beobachtete Peakpositionen den theoretischen Peakpositionen des Standards zugeordnet und die Koeffizienten angepasst.
+Wenn das Profil ein internes Standardmaterial (eine Probe mit bekannten Gitterkonstanten) enthält, drücken Sie die Schaltfläche `Kalibrierung mit internem Standard` und folgen Sie den Meldungen; die Koeffizienten der quadratischen Funktion werden dann automatisch bestimmt. Im Kalibrierungsdialog werden beobachtete Peakpositionen den theoretischen Peakpositionen des Standards zugeordnet und die Koeffizienten angepasst. Stellen Sie für die Kalibrierung die horizontale Achse auf 2θ in Grad bei der Wellenlänge der Messung ein. Die Koeffizienten bleiben unverändert, wenn weniger Reflexe markiert sind als Koeffizienten vorhanden sind, wenn das Residuum nicht kleiner wird oder wenn die bisherigen Koeffizienten ein kleineres Residuum ergeben. Da die Korrekturformel für Grad definiert ist, bleibt die 2θ-Achse bei eingeschalteter Korrektur auf Grad eingestellt. Auf andere Achsen als 2θ, etwa d, hat die Korrektur keine Wirkung.
 
 ![2θ-Kalibrierungsdialog](../assets/cap-de-auto/FormTwoThetaCalibration.png)
 
@@ -111,7 +111,7 @@ Sie können die Kontrollpunkte auch manuell ändern. Ziehen Sie die runden Kontr
 
 #### Reference
 
-Sie können ein anderes Profil als Untergrund für das ausgewählte Profil angeben. Das Aktivieren von `Untergrundprofil anzeigen` zeigt das als Untergrund verwendete Profil an.
+Sie können ein anderes Profil als Untergrund für das ausgewählte Profil angeben. Das Aktivieren von `Untergrundprofil anzeigen` zeigt das als Untergrund verwendete Profil an. Als Referenz können nur Profile aus der Liste verwendet werden. Beim Öffnen einer `pdi2`-Datei wird der Untergrund aus einem Referenzprofil deaktiviert. Wählen Sie das Referenzprofil erneut aus.
 
 !!! note
     Die Untergrundsubtraktion (Schritt 6) ist von der Massenanwendung ausgeschlossen, die mit der unten beschriebenen Schaltfläche `Auf alle Profile anwenden (ohne Untergrundeinstellung)` durchgeführt wird.
@@ -145,7 +145,7 @@ Auf der Registerkarte `Achseneinstellung` setzen Sie den ursprünglichen Typ der
 | `Einstellung der vertikalen Achse` | Einstellungen zur vertikalen Achse. |
 
 !!! note
-    Ein Klick auf `Ändern` schreibt den ursprünglichen Achsentyp, den Take-off-Winkel, die Wellenlänge und die Belichtungszeit in das Profil zurück. Anders als die rein anzeigebezogene Achsenumschaltung im Hauptfenster beeinflusst dies, wie die Daten selbst interpretiert werden. Da Wellenlänge und Take-off-Winkel die Berechnung der Beugungslinienpositionen direkt beeinflussen, stellen Sie die korrekten Werte ein. Eine beim Import falsch gewählte Eingabeeinheit lässt sich hier nicht korrigieren; öffnen Sie die Quelldatei erneut.
+    Ein Klick auf `Ändern` schreibt den ursprünglichen Achsentyp, den Take-off-Winkel, die Wellenlänge und die Belichtungszeit in das Profil zurück. Anders als die rein anzeigebezogene Achsenumschaltung im Hauptfenster beeinflusst dies, wie die Daten selbst interpretiert werden. Da Wellenlänge und Take-off-Winkel die Berechnung der Beugungslinienpositionen direkt beeinflussen, stellen Sie die korrekten Werte ein. Auch eine beim Import falsch gewählte Eingabeeinheit lässt sich hier korrigieren (die gemessenen X-Werte bleiben dabei unverändert).
 
 ---
 
@@ -153,7 +153,7 @@ Auf der Registerkarte `Achseneinstellung` setzen Sie den ursprünglichen Typ der
 
 Auf der Registerkarte `Profiloperator` führen Sie die Mittelung mehrerer Profile und arithmetische Operationen zwischen Profilen durch.
 
-Nachdem Sie die Zielprofile für die Berechnung und die gewünschte Operation angegeben haben, drücken Sie die Schaltfläche `Berechnen`; das Ergebnis wird als neues Profil hinzugefügt.
+Nachdem Sie die Zielprofile für die Berechnung und die gewünschte Operation angegeben haben, drücken Sie die Schaltfläche `Berechnen`; das Ergebnis wird als neues Profil hinzugefügt. Die Berechnungen verwenden die linearen Intensitäten, auch wenn die Intensitätsachse logarithmisch dargestellt wird. Fehlt bei einem der Profile eine Fehlerangabe oder liegt ein Punkt außerhalb des Messbereichs eines Profils, hat auch das Ergebnis an dieser Stelle keine Fehlerangabe (NaN).
 
 | Modus | Beschreibung |
 | --- | --- |

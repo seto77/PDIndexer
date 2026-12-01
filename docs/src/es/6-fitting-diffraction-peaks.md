@@ -70,7 +70,7 @@ Selecciona la función de pico utilizada para el ajuste.
 
 | Función de pico | Contenido |
 | --- | --- |
-| `Búsqueda simple` | No realiza ningún ajuste de función; reconoce el punto de mayor intensidad dentro de ±`Rango de búsqueda` de la posición calculada de la línea de difracción como posición del pico. |
+| `Búsqueda simple` | No realiza ningún ajuste de función; reconoce el punto de mayor intensidad dentro de ±`Rango de búsqueda` de la posición calculada de la línea de difracción como posición del pico. Solo se mide la posición del pico, por lo que la anchura a media altura (FWHM), la intensidad y los errores toman el valor NaN. Si la intensidad es constante en todo el rango de búsqueda, el pico se considera no medido. |
 | `Pseudo-Voigt simétrico` | Ajusta con una función pseudo-Voigt simétrica a izquierda y derecha. |
 | `Pearson VII simétrico` | Ajusta con una función Pearson VII simétrica a izquierda y derecha. |
 | `Pseudo-Voigt dividido` | Ajusta con una función pseudo-Voigt asimétrica (dividida) a izquierda y derecha. |
@@ -105,12 +105,12 @@ Una vez elegidos suficientes índices independientes para que el cálculo de mí
 !!! note "Acerca de la indicación NA"
     Cuando el número de reflexiones ajustadas es igual al número de parámetros de red independientes, los residuos no permiten obtener errores estándar, por lo que se muestra `NA` en los campos de error. Cuando hay demasiado pocas reflexiones independientes para resolver los parámetros de red, el programa conserva la forma original de la celda y solo cambia su escala global, y los errores se muestran como `NA`. Elegir suficientes reflexiones independientes permite calcular los errores.
 
-- `Aplicar al cristal`: Envía los parámetros de red refinados de vuelta al cristal seleccionado en el programa principal.
+- `Aplicar al cristal`: Envía los parámetros de red refinados de vuelta al cristal seleccionado en el programa principal. Si se modifica el perfil después del ajuste (desplazamiento, cambio del fondo, etc.), el ajuste se repite automáticamente.
 - `Copiar al portapapeles`: Copia los parámetros de red optimizados al portapapeles.
 
 ## Remove fitted peaks (Eliminar picos ajustados)
 
-Esto resta los picos ajustados del perfil y genera el perfil residual como un nuevo perfil. Introduzca el nombre de destino en `Nombre del nuevo perfil` y pulse `Eliminar picos ajustados` para realizar la resta. Es útil para comprobar el fondo o la separación de picos solapados.
+Esto resta los picos ajustados del perfil y genera el perfil residual como un nuevo perfil. Introduzca el nombre de destino en `Nombre del nuevo perfil` y pulse `Eliminar picos ajustados` para realizar la resta. Es útil para comprobar el fondo o la separación de picos solapados. Incluso cuando el eje de intensidad es logarítmico, los picos se vuelven a ajustar a las intensidades en escala lineal antes de restarlos. Si no se puede ajustar alguno de los picos, no se resta ninguno y se muestra un mensaje.
 
 ## Herramientas relacionadas (Send d-values)
 
