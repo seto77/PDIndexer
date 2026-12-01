@@ -18,8 +18,8 @@ The list on the left side of the window shows the same information as the Profil
 
 | Item | Description |
 | --- | --- |
-| `↑` `↓` (up/down arrow buttons) | Change the order of the profiles in the list. |
-| `Delete` | Deletes the selected profile. |
+| `↑` `↓` (up/down arrow buttons) | Change the order of the profiles in the list. Select several rows with `Ctrl` or `Shift` to move them together (`Alt` + `↑` / `↓` also works). |
+| `Delete` | Deletes the selected profile. If it is used as the background of other profiles, their background subtraction is turned off after a confirmation. |
 | `Delete all` | Deletes all profiles. |
 
 In the `Basic property` area below the list, you edit the basic attributes of the selected profile.
@@ -45,7 +45,7 @@ On the `Profile processing` tab you apply various numerical processing to the se
 
 $$ \Delta(2\theta) = a_0 + a_1 \tan\theta + a_2 \tan^2\theta $$
 
-If the profile contains an internal standard (a sample with known lattice constants), press the `Calibration using an internal standard` button and follow the messages; the coefficients of the quadratic function are then determined automatically. In the calibration dialog, observed peak positions are matched to the theoretical peak positions of the standard, and the coefficients are fitted.
+If the profile contains an internal standard (a sample with known lattice constants), press the `Calibration using an internal standard` button and follow the messages; the coefficients of the quadratic function are then determined automatically. In the calibration dialog, observed peak positions are matched to the theoretical peak positions of the standard, and the coefficients are fitted. For the calibration, the horizontal axis must be 2θ in degrees at the wavelength of the measurement. The coefficients are not changed when fewer reflections than coefficients are checked, when the residual does not become smaller, or when the coefficients in use give a smaller residual. The correction formula is defined in degrees, so the 2θ axis is kept in degrees while the correction is on. The correction has no effect on axes other than 2θ, such as d.
 
 ![2θ calibration dialog](../assets/cap-en-auto/FormTwoThetaCalibration.png)
 
@@ -111,7 +111,7 @@ You can also change the control points manually. Drag the round control points d
 
 #### Reference
 
-You can specify another profile as the background for the selected profile. Checking `Show background profile` displays the profile being used as the background.
+You can specify another profile as the background for the selected profile. Checking `Show background profile` displays the profile being used as the background. Only profiles in the list can be used as the reference. When a `pdi2` file is opened, a background of this type is turned off, so select the reference again.
 
 !!! note
     Background subtraction (step 6) is excluded from the bulk application performed by the `Apply for all profiles (without background setting)` button described below.
@@ -145,7 +145,7 @@ On the `Axis setting` tab you reset the source horizontal-axis type, wavelength,
 | `Vertical axis setting` | Settings related to the vertical axis. |
 
 !!! note
-    Clicking `Change` writes the source axis type, take-off angle, wavelength and exposure time back to the profile. Unlike the display-only axis switching in the main window, it affects how the data itself is interpreted. Since the wavelength and take-off angle directly influence the calculation of diffraction-line positions, set the correct values. A wrong input unit chosen at import cannot be corrected here; reopen the source file.
+    Clicking `Change` writes the source axis type, take-off angle, wavelength and exposure time back to the profile. Unlike the display-only axis switching in the main window, it affects how the data itself is interpreted. Since the wavelength and take-off angle directly influence the calculation of diffraction-line positions, set the correct values. A wrong unit chosen at import can also be corrected here (the measured X values themselves are not changed).
 
 ---
 
@@ -153,7 +153,7 @@ On the `Axis setting` tab you reset the source horizontal-axis type, wavelength,
 
 On the `Profile Operator` tab you perform averaging of multiple profiles and arithmetic operations between profiles.
 
-After specifying the target profiles for the calculation and the operation you want to perform, press the `Calculate` button; the result is added as a new profile.
+After specifying the target profiles for the calculation and the operation you want to perform, press the `Calculate` button; the result is added as a new profile. The operations use the linear intensity, even when the intensity is displayed on the logarithmic axis. Where one of the profiles has no error, or outside of its measured range, the result has no error (NaN) either.
 
 | Mode | Description |
 | --- | --- |

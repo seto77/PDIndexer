@@ -14,7 +14,7 @@ Ein Profil ist ein eindimensionaler Datensatz vom Typ „horizontale Achse vs. I
 - Flugzeit für die Neutronen-Flugzeitmethode (TOF)
 - In jedem Fall können die Daten intern auch nach Umrechnung in den Netzebenenabstand (d-Wert) \( d \) oder den Streuvektor \( q \) verarbeitet werden
 
-Die vertikale Achse ist die Beugungsintensität, die als `Rohe Counts` oder als durch die Belichtungszeit in Sekunden geteilte Counts (`Counts pro Schritt (CPS)`) auf einer linearen oder logarithmischen Skala dargestellt werden kann (siehe `Vertikale Achse` auf der Seite [Hauptfenster](1-main-window.md)).
+Die vertikale Achse ist die Beugungsintensität, die als `Rohe Counts` oder als durch die Belichtungszeit in Sekunden geteilte Counts (`Counts pro Schritt (CPS)`) auf einer linearen oder logarithmischen Skala dargestellt werden kann (siehe `Vertikale Achse` auf der Seite [Hauptfenster](1-main-window.md)). Die Energieachse für Neutronen ist derzeit nicht verfügbar, da die Umrechnung fehlerhaft ist. Verwenden Sie TOF oder d.
 
 ## Unterstützte Eingabeformate
 
@@ -81,15 +81,24 @@ Im Dialog werden die folgenden Punkte eingestellt.
 | `Dekonvolution` | Die Kα2-Entfernung wurde in das Formular [Profilparameter](4-profile-parameter.md) verschoben. Um sie zu entfernen, wählen Sie Kα1 als Röntgenquelle. |
 | `Niederenergie-Grenzwert` unter `Für SSD-Daten (*.rpf, *.npd, *.xbm, *.nxs)` | Verwirft die niederenergetische Seite des EDX-Spektrums unterhalb des rechts angegebenen Schwellenwerts (eV). |
 
-Wenn der Typ der horizontalen Achse energiedispersiv ist (weiße Röntgenstrahlung, EDX), geben Sie die Energiekalibrierungskoeffizienten von `E = a₀ + a₁ n + a₂ n²` (E: Energie in eV, n: Kanalnummer) ein, um Kanalnummern in Energie umzurechnen. Klicken Sie auf `OK`, um die Einstellungen anzuwenden und die Daten zu konvertieren, oder auf `Abbrechen`, um den Import abzubrechen.
+Wenn der Typ der horizontalen Achse energiedispersiv ist (weiße Röntgenstrahlung, EDX), geben Sie die Energiekalibrierungskoeffizienten von `E = a₀ + a₁ n + a₂ n²` (E: Energie in eV, n: Kanalnummer) ein, um Kanalnummern in Energie umzurechnen. Klicken Sie auf `OK`, um die Einstellungen anzuwenden und die Daten zu konvertieren, oder auf `Abbrechen`, um den Import abzubrechen. Bei `nxs` werden die Koeffizienten für jeden Detektor einzeln festgelegt. Die Koeffizienten und der Niederenergie-Grenzwert beziehen sich unabhängig von der angezeigten Einheit auf eV. Der Name jedes importierten Profils erhält die Detektornummer (z. B. `ch00`).
+
+Sie können die Koeffizienten für `nxs` auch aus einer Textdatei mit früheren Kalibrierungen übernehmen. Klicken Sie auf `Kalibrierverlauf…` und wählen Sie einen Eintrag aus. Die Datei hat das unten gezeigte Format. Dabei entspricht `d1` dem Detektor `ch00` und `d2` dem Detektor `ch01`. Text nach `#` oder `;` gilt als Kommentar. Kann auch nur eine Zeile nicht gelesen werden, wird die gesamte Datei verworfen.
+
+```text
+[May 2025]
+a0_d1 = 12.1395886
+a1_d1 = 66.6
+a2_d1 = -0.0005
+```
 
 ## Profile exportieren
 
 - `Datei` ▸ `Profil(e) speichern` — Speichert alle geladenen Profile im nativen `pdi2`-Format von PDIndexer. Achseneinstellungen und Verarbeitungsinformationen bleiben erhalten.
 - `Datei` ▸ `Ausgewählte Profil(e) exportieren` — Exportiert Profile in einem der folgenden Formate:
-  - `als CSV-Datei (kommagetrennte Werte)` — Speichert die angehakten Profile als kommagetrennte Werte (X, Y), entweder gemeinsam in einer Datei oder als eine Datei pro Profil. Nachdem Sie den Speicherort gewählt haben, antworten Sie mit `Ja`, um sie zusammenzuführen, oder mit `Nein`, um sie getrennt zu speichern. X ist die Koordinate der angezeigten horizontalen Achse. Als Dezimaltrennzeichen wird unabhängig von den Regionseinstellungen immer `.` verwendet.
+  - `als CSV-Datei (kommagetrennte Werte)` — Speichert die angehakten Profile als kommagetrennte Werte (X, Y), entweder gemeinsam in einer Datei oder als eine Datei pro Profil. Nachdem Sie den Speicherort gewählt haben, antworten Sie mit `Ja`, um sie zusammenzuführen, oder mit `Nein`, um sie getrennt zu speichern. X ist die Koordinate der angezeigten horizontalen Achse. Als Dezimaltrennzeichen wird unabhängig von den Regionseinstellungen immer `.` verwendet. Bei logarithmischer Intensitätsachse können Sie die linearen Intensitäten (Voreinstellung) oder die angezeigten Werte (log10) exportieren. Wenn Sie für jedes Profil eine eigene Datei speichern, werden Sie einmal gefragt, ob die bereits vorhandenen gleichnamigen Dateien überschrieben werden dürfen.
   - `als TSV-Datei (tabulatorgetrennte Werte)` — Speichert denselben Inhalt tabulatorgetrennt.
-  - `als GSAS-Datei` — Schreibt das ausgewählte Profil im GSAS-Datenformat (Rietveld). Der Export ist nur möglich, wenn die horizontale Achse 2θ oder Neutronen-TOF ist.
+  - `als GSAS-Datei` — Schreibt das ausgewählte Profil im GSAS-Datenformat (Rietveld). Der Export ist nur möglich, wenn die horizontale Achse 2θ oder Neutronen-TOF ist. Die Intensität wird auf linearer Skala und die TOF in µs ausgegeben. Liegen keine gemessenen Fehler vor und hat mindestens ein Punkt eine negative Intensität, wird die Datei nicht geschrieben.
 
 !!! note "Die Abbildung speichern"
     Um die gerenderte Abbildung statt der Profildaten zu speichern, verwenden Sie `Datei` ▸ `In Zwischenablage kopieren` oder `Datei` ▸ `Als Metafile speichern` (EMF). EMF ist ein Vektorformat, das in PowerPoint und Word importiert werden kann.

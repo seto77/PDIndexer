@@ -70,7 +70,7 @@ Selects the peak function used for fitting.
 
 | Peak function | Content |
 | --- | --- |
-| `Simple Search` | Performs no function fitting; it recognizes the strongest point within ±Search Range of the calculated diffraction-line position as the peak position. |
+| `Simple Search` | Performs no function fitting; it recognizes the strongest point within ±Search Range of the calculated diffraction-line position as the peak position. Only the position is measured, so the FWHM, the intensity and the errors are NaN. A flat range is treated as not measured. |
 | `Symmetric Pseudo Voigt` | Fits with a left-right symmetric pseudo-Voigt function. |
 | `Symmetric Pearson VII` | Fits with a left-right symmetric Pearson VII function. |
 | `Split Pseudo Voigt` | Fits with a left-right asymmetric (split) pseudo-Voigt function. |
@@ -105,12 +105,12 @@ Once enough independent indices are chosen for the least-squares calculation to 
 !!! note "About the NA display"
     When the number of fitted reflections equals the number of independent lattice constants, the residuals cannot provide standard errors, so `NA` is displayed in the error fields. When there are too few independent reflections to solve for the lattice constants, the program keeps the original cell shape and changes only its overall scale, and the errors are shown as `NA`. Choosing enough independent reflections allows the errors to be computed.
 
-- `Apply to the crystal`: Pushes the refined lattice constants back to the selected crystal in the main program.
+- `Apply to the crystal`: Pushes the refined lattice constants back to the selected crystal in the main program. If the profile is processed after the fit (shift, background, etc.), it is fitted again automatically.
 - `Copy to Clipboard`: Copies the optimized lattice constants to the clipboard.
 
 ## Remove fitted peaks
 
-This subtracts the fitted peaks from the profile and outputs the residual profile as a new profile. Enter the destination name in `New profile name` and press `Remove fitted peaks` to perform the subtraction. It is useful for checking the background or the separation of overlapping peaks.
+This subtracts the fitted peaks from the profile and outputs the residual profile as a new profile. Enter the destination name in `New profile name` and press `Remove fitted peaks` to perform the subtraction. It is useful for checking the background or the separation of overlapping peaks. On the logarithmic intensity axis, too, the peaks are fitted again to the linear intensity and then subtracted. If any of the peaks cannot be fitted, nothing is subtracted and a message is shown.
 
 ## Related tools (Send d-values)
 

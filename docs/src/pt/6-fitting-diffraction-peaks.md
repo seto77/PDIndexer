@@ -70,7 +70,7 @@ Seleciona a função de pico usada para o ajuste.
 
 | Função de pico | Conteúdo |
 | --- | --- |
-| `Pesquisa simples` | Não realiza ajuste de função; reconhece o ponto mais intenso dentro de ±Search Range em torno da posição calculada da linha de difração como a posição do pico. |
+| `Pesquisa simples` | Não realiza ajuste de função; reconhece o ponto mais intenso dentro de ±Search Range em torno da posição calculada da linha de difração como a posição do pico. Somente a posição do pico é medida, por isso a largura à meia altura (FWHM), a intensidade e os erros recebem o valor NaN. Se a intensidade for constante em todo o intervalo de pesquisa, o pico será considerado não medido. |
 | `Pseudo-Voigt simétrico` | Ajusta com uma função pseudo-Voigt simétrica à esquerda e à direita. |
 | `Pearson VII simétrico` | Ajusta com uma função Pearson VII simétrica à esquerda e à direita. |
 | `Pseudo-Voigt dividido` | Ajusta com uma função pseudo-Voigt assimétrica (dividida) à esquerda e à direita. |
@@ -105,12 +105,12 @@ Assim que índices independentes suficientes forem escolhidos para que o cálcul
 !!! note "Sobre a exibição de NA"
     Quando o número de reflexões ajustadas é igual ao número de parâmetros de rede independentes, os resíduos não permitem obter erros-padrão, e por isso `NA` é exibido nos campos de erro. Quando há reflexões independentes de menos para resolver os parâmetros de rede, o programa mantém a forma original da célula e altera apenas sua escala global, e os erros são mostrados como `NA`. Escolher reflexões independentes suficientes permite que os erros sejam calculados.
 
-- `Aplicar ao cristal`: Envia os parâmetros de rede refinados de volta ao cristal selecionado no programa principal.
+- `Aplicar ao cristal`: Envia os parâmetros de rede refinados de volta ao cristal selecionado no programa principal. Se o perfil for modificado após o ajuste (deslocamento, alteração do fundo etc.), o ajuste será repetido automaticamente.
 - `Copiar para a área de transferência`: Copia os parâmetros de rede otimizados para a área de transferência.
 
 ## Remove fitted peaks (Remover picos ajustados)
 
-Isto subtrai os picos ajustados do perfil e produz o perfil residual como um novo perfil. Digite o nome de destino em `Nome do novo perfil` e pressione `Remover picos ajustados` para realizar a subtração. É útil para verificar o fundo ou a separação de picos sobrepostos.
+Isto subtrai os picos ajustados do perfil e produz o perfil residual como um novo perfil. Digite o nome de destino em `Nome do novo perfil` e pressione `Remover picos ajustados` para realizar a subtração. É útil para verificar o fundo ou a separação de picos sobrepostos. Mesmo quando o eixo de intensidade é logarítmico, os picos são ajustados novamente às intensidades em escala linear antes da subtração. Se algum pico não puder ser ajustado, nenhum deles será subtraído e uma mensagem será exibida.
 
 ## Ferramentas relacionadas (Send d-values)
 

@@ -18,8 +18,8 @@ A lista no lado esquerdo da janela mostra as mesmas informações que a Lista de
 
 | Item | Descrição |
 | --- | --- |
-| `↑` `↓` (botões de seta para cima/baixo) | Alteram a ordem dos perfis na lista. |
-| `Excluir` | Exclui o perfil selecionado. |
+| `↑` `↓` (botões de seta para cima/baixo) | Alteram a ordem dos perfis na lista. Selecione várias linhas com `Ctrl` ou `Shift` para movê-las juntas. Você também pode movê-las com `Alt` + `↑` / `↓`. |
+| `Excluir` | Exclui o perfil selecionado. Se o perfil a ser excluído for usado como fundo de outros perfis, a subtração do fundo desses perfis será desativada após a confirmação. |
 | `Excluir tudo` | Exclui todos os perfis. |
 
 Na área `Propriedades básicas` abaixo da lista, você edita os atributos básicos do perfil selecionado.
@@ -45,7 +45,7 @@ Na aba `Processamento de perfil` você aplica diversos processamentos numéricos
 
 $$ \Delta(2\theta) = a_0 + a_1 \tan\theta + a_2 \tan^2\theta $$
 
-Se o perfil contiver um padrão interno (uma amostra com parâmetros de rede conhecidos), pressione o botão `Calibração usando um padrão interno` e siga as mensagens; os coeficientes da função quadrática são então determinados automaticamente. Na caixa de diálogo de calibração, as posições de pico observadas são correspondidas às posições de pico teóricas do padrão, e os coeficientes são ajustados.
+Se o perfil contiver um padrão interno (uma amostra com parâmetros de rede conhecidos), pressione o botão `Calibração usando um padrão interno` e siga as mensagens; os coeficientes da função quadrática são então determinados automaticamente. Na caixa de diálogo de calibração, as posições de pico observadas são correspondidas às posições de pico teóricas do padrão, e os coeficientes são ajustados. Para a calibração, defina o eixo horizontal como 2θ em graus para o comprimento de onda da medição. Os coeficientes permanecem inalterados se houver menos reflexões marcadas do que coeficientes, se o resíduo não diminuir ou se os coeficientes em uso derem um resíduo menor. Como a fórmula da correção é definida em graus, o eixo 2θ permanece em graus enquanto a correção estiver ativada. A correção não tem efeito em eixos diferentes de 2θ, como d.
 
 ![Caixa de diálogo de calibração de 2θ](../assets/cap-pt-auto/FormTwoThetaCalibration.png)
 
@@ -111,7 +111,7 @@ Você também pode alterar os pontos de controle manualmente. Arraste com o mous
 
 #### Reference
 
-Você pode especificar outro perfil como o fundo do perfil selecionado. Marcar `Mostrar perfil de fundo` exibe o perfil que está sendo usado como fundo.
+Você pode especificar outro perfil como o fundo do perfil selecionado. Marcar `Mostrar perfil de fundo` exibe o perfil que está sendo usado como fundo. Somente os perfis da lista podem ser usados como referência. Ao abrir um arquivo `pdi2`, o fundo obtido de um perfil de referência fica desativado. Selecione novamente o perfil de referência.
 
 !!! note
     A subtração de fundo (etapa 6) é excluída da aplicação em massa realizada pelo botão `Aplicar a todos os perfis (sem ajuste de fundo)` descrito abaixo.
@@ -145,7 +145,7 @@ Na aba `Ajuste de eixo` você redefine o tipo de eixo horizontal de origem, o co
 | `Configuração do eixo vertical` | Configurações relacionadas ao eixo vertical. |
 
 !!! note
-    Clicar em `Alterar` grava de volta no perfil o tipo de eixo de origem, o ângulo de saída, o comprimento de onda e o tempo de exposição. Diferentemente da troca de eixo apenas para exibição na janela principal, isso afeta como os próprios dados são interpretados. Como o comprimento de onda e o ângulo de saída influenciam diretamente o cálculo das posições das linhas de difração, defina os valores corretos. Uma unidade de entrada errada escolhida na importação não pode ser corrigida aqui; abra novamente o arquivo de origem.
+    Clicar em `Alterar` grava de volta no perfil o tipo de eixo de origem, o ângulo de saída, o comprimento de onda e o tempo de exposição. Diferentemente da troca de eixo apenas para exibição na janela principal, isso afeta como os próprios dados são interpretados. Como o comprimento de onda e o ângulo de saída influenciam diretamente o cálculo das posições das linhas de difração, defina os valores corretos. Você também pode corrigir aqui uma unidade de entrada escolhida por engano na importação (os valores medidos de X não mudam).
 
 ---
 
@@ -153,7 +153,7 @@ Na aba `Ajuste de eixo` você redefine o tipo de eixo horizontal de origem, o co
 
 Na aba `Operador de perfis` você realiza a média de múltiplos perfis e operações aritméticas entre perfis.
 
-Após especificar os perfis alvo do cálculo e a operação que deseja realizar, pressione o botão `Calcular`; o resultado é adicionado como um novo perfil.
+Após especificar os perfis alvo do cálculo e a operação que deseja realizar, pressione o botão `Calcular`; o resultado é adicionado como um novo perfil. As operações usam as intensidades em escala linear, mesmo quando o eixo de intensidade é logarítmico. Se faltar o erro em um dos perfis ou se um ponto estiver fora do intervalo medido de um deles, o erro do resultado também fica indeterminado (NaN) nesse ponto.
 
 | Modo | Descrição |
 | --- | --- |

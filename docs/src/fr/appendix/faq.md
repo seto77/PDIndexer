@@ -85,11 +85,11 @@ Si `Après lecture du profil, changer l'axe horizontal` est activé dans l'ongle
 ### Quelle est la différence entre l'onglet `Axe horizontal` de la fenêtre principale et `Réglage des axes` dans la fenêtre Paramètres du profil ?
 
 - L'onglet `Axe horizontal` (fenêtre principale) décide seulement **de la façon dont les données sont affichées** ; les données du profil elles-mêmes ne changent pas.
-- [`Réglage des axes`](../4-profile-parameter.md#axis-setting) (fenêtre `Paramètres du profil`) réécrit **les conditions dans lesquelles le profil a été mesuré** (type de rayonnement, longueur d'onde, angle de sortie, etc.). Si vous avez choisi un rayonnement ou une longueur d'onde incorrects à la lecture du fichier, corrigez-les ici. Si vous avez saisi des valeurs dans une **unité** incorrecte, relisez le fichier d'origine.
+- [`Réglage des axes`](../4-profile-parameter.md#axis-setting) (fenêtre `Paramètres du profil`) réécrit **les conditions dans lesquelles le profil a été mesuré** (type de rayonnement, longueur d'onde, angle de sortie, etc.). Si vous avez choisi un rayonnement ou une longueur d'onde incorrects à la lecture du fichier, corrigez-les ici. Si vous avez choisi la mauvaise **unité** pour les valeurs saisies, vous pouvez aussi la corriger ici (les valeurs de X mesurées restent inchangées).
 
 ### Les données à dispersion d'énergie (rayons X blancs) (`.npd` / `.nxs`) ont un axe horizontal incorrect, ou aucune raie de diffraction n'apparaît.
 
-Dans la boîte de dialogue affichée à la lecture du fichier, vérifiez que l'**unité d'énergie (eV / keV)**, le **2θ** et, pour `.nxs`, les **coefficients d'étalonnage canal-énergie** correspondent à la mesure. Les fichiers `.npd` utilisent la colonne d'énergie du fichier ; vérifiez donc aussi les valeurs et l'unité dans le fichier d'origine. Une unité incorrecte décale fortement les positions des pics.
+Dans la boîte de dialogue affichée à la lecture du fichier, vérifiez que l'**unité d'énergie (eV / keV)**, le **2θ** et, pour `.nxs`, les **coefficients d'étalonnage canal-énergie** correspondent à la mesure. Les fichiers `.npd` utilisent la colonne d'énergie du fichier ; vérifiez donc aussi les valeurs et l'unité dans le fichier d'origine. Une unité incorrecte décale fortement les positions des pics. Les coefficients pour `.nxs` se rapportent aux eV, quelle que soit l'unité affichée.
 
 ### PDIndexer peut-il lire les fichiers GSAS `.gsa` (2θ en centidegrés) ou des données sur un axe q (nombre d'onde) ?
 
@@ -134,11 +134,11 @@ Les pics de tous les cristaux cochés sont ajustés (avec la décomposition du d
 
 ### J'ai lancé une analyse de contrainte sur des profils découpés par azimut, mais l'onglet `Équation de Singh` est vide.
 
-Le mode analyse de contrainte n'est sélectionné que lorsque **le nom du premier profil de la liste des profils se termine par `whole`**. Pour le deuxième profil et les suivants, le texte **après le dernier trait d'union** du nom est lu comme l'azimut en degrés (par ex. `sample-30`). Vérifiez aussi qu'au moins quatre profils sont chargés et que la fenêtre d'ajustement des pics est ouverte. Lors d'une exécution ordinaire (hors mode contrainte), l'onglet `Équation de Singh` reste vide. Voir [Analyse séquentielle](../7-sequential-analysis.md) pour plus de détails.
+Le mode analyse de contrainte n'est sélectionné que lorsque **le nom du premier profil de la liste des profils se termine par `whole`**. Pour le deuxième profil et les suivants, le texte **après le dernier trait d'union** du nom est lu comme l'azimut en degrés (par ex. `sample-30`). Vérifiez aussi qu'au moins quatre profils sont chargés et que la fenêtre d'ajustement des pics est ouverte. Lors d'une exécution ordinaire (hors mode contrainte), l'onglet `Équation de Singh` reste vide. Voir [Analyse séquentielle](../7-sequential-analysis.md) pour plus de détails. Si le profil `whole` n'est pas le premier, le mode analyse de contrainte n'est sélectionné que si l'azimut peut être lu dans le nom de chacun des autres profils.
 
 ### Avec la virgule comme séparateur décimal, les colonnes du CSV de l'analyse séquentielle sont décalées.
 
-Le CSV de l'analyse séquentielle réutilise les nombres affichés à l'écran ; avec une virgule comme séparateur décimal (`1,5`), les décimales ne peuvent donc pas être distinguées des séparateurs de colonnes. Pour l'instant, utilisez `Copier` dans l'onglet de résultats pour copier le tableau en texte séparé par des tabulations, et collez-le dans votre tableur comme données séparées par des tabulations. L'exportation CSV des profils eux-mêmes (`Fichier` ▸ `Exporter le(s) profil(s) sélectionné(s)`) écrit toujours `.` comme séparateur décimal, quels que soient les paramètres régionaux.
+Dans la version actuelle, les fichiers CSV de l'analyse séquentielle et ceux des profils utilisent toujours `.` comme séparateur décimal, quels que soient les paramètres régionaux. Si les colonnes sont décalées, installez la dernière version.
 
 ### Dans quel langage les macros sont-elles écrites ? Comment écrire les chemins de fichier ?
 
@@ -151,6 +151,16 @@ Les macros sont écrites en **Python (IronPython)**. Écrivez les chemins Window
 Certaines équations d'état (EOS) n'ont pas de terme de température dans l'article d'origine (équations isothermes), et la température saisie n'est pas utilisée. Les EOS qui interpolent des tables de la littérature donnent des **pressions inexactes en dehors de la plage de température et de volume de la table**. Vérifiez la source et le domaine de validité de l'EOS dans [Équations d'état](../5-equation-of-states.md).
 
 ## Autres questions {#others}
+
+### Depuis la mise à jour, certaines valeurs ou certains comportements ont changé.
+
+La version pour .NET 11 (à partir de décembre 2026) corrige de nombreuses erreurs de calcul et de traitement des fichiers. Certaines valeurs et certains comportements ont donc changé. Les principaux changements sont indiqués ci-dessous.
+
+- Pour `.nxs`, les coefficients d'étalonnage et le seuil de coupure basse énergie sont définis **en eV**, quelle que soit l'unité affichée. Si vous avez saisi des coefficients correspondant à des keV dans une ancienne version, multipliez chacun des trois coefficients par 1000 (par exemple `0, 0.0666, 0` → `0, 66.6, 0`).
+- À l'ouverture d'un fichier `pdi2`, les points d'intensité nulle aux deux extrémités, les erreurs, la longueur d'onde et les réglages du fond continu sont lus tels qu'ils ont été enregistrés. Seul le fond continu issu d'un profil de référence est désactivé à l'ouverture.
+- Même lorsque l'axe d'intensité est logarithmique, les opérations sur les profils, la soustraction des pics et l'exportation utilisent les intensités en échelle linéaire.
+- `Simple Search` ne mesure que la position du pic. Les valeurs qui n'ont pas pu être déterminées lors de l'analyse séquentielle valent `NaN`.
+- Les corrections portent aussi sur les poids et les erreurs de l'affinement des paramètres de maille, les équations d'état, les intensités de diffraction des électrons, l'étalonnage de 2θ, les erreurs des opérations sur les profils et l'exportation au format GSAS.
 
 ### Que dois-je envoyer pour signaler un bogue ?
 

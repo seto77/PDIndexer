@@ -8,7 +8,7 @@ A `Análise sequencial` executa o mesmo ajuste de picos, um após o outro, em mu
 Use o botão `Análise sequencial` na barra de ferramentas da janela principal para abrir e fechar esta janela.
 
 !!! note "Compartilhado com [Ajuste de picos de difração](6-fitting-diffraction-peaks.md)"
-    A análise sequencial compartilha sua configuração de ajuste com a janela `Ajuste de picos de difração`. Abra primeiro a janela `Ajuste de picos de difração`, selecione o cristal alvo e marque as linhas de difração (picos) que deseja ajustar. Se estes não estiverem preparados quando você pressionar `Executar`, uma mensagem avisará para fazê-lo.
+    A análise sequencial compartilha sua configuração de ajuste com a janela `Ajuste de picos de difração`. Abra primeiro a janela `Ajuste de picos de difração`, selecione o cristal alvo e marque as linhas de difração (picos) que deseja ajustar. Se estes não estiverem preparados quando você pressionar `Executar`, uma mensagem avisará para fazê-lo. A análise não pode ser executada se o eixo de intensidade for logarítmico ou se a caixa do cristal selecionado não estiver marcada. Os perfis recebidos do IPAnalyzer durante a análise são lidos após o término da análise.
 
 ## Fluxo de trabalho básico
 
@@ -35,7 +35,7 @@ Os controles em torno do botão `Executar` governam o intervalo de análise e o 
 
 ## Abas de saída
 
-Cada aba é uma tabela para uma quantidade de saída. Cada linha corresponde a um perfil (o nome do perfil), e cada coluna corresponde a uma linha de difração selecionada (índice hkl, ou `Peak No.` para um flexible crystal). As tabelas são mantidas como texto separado por tabulações. `Copiar` coloca a tabela na área de transferência como texto separado por tabulações, e `Salvar` grava um arquivo separado por vírgulas (CSV).
+Cada aba é uma tabela para uma quantidade de saída. Cada linha corresponde a um perfil (o nome do perfil), e cada coluna corresponde a uma linha de difração selecionada (índice hkl, ou `Peak No.` para um flexible crystal). As tabelas são mantidas como texto separado por tabulações. `Copiar` coloca a tabela na área de transferência como texto separado por tabulações, e `Salvar` grava um arquivo separado por vírgulas (CSV). As colunas correspondem às linhas de difração marcadas no início da análise. Os valores que não puderam ser determinados recebem o valor `NaN`. Isso também se aplica aos parâmetros de rede e à pressão de um flexible crystal e, no modo `Pesquisa simples`, à largura à meia altura e à intensidade integrada.
 
 ### 2θ (°)
 
@@ -80,7 +80,7 @@ A pressão derivada das constantes de célula de cada perfil usando uma [equaç�
 Os resultados da análise de tensão uniaxial / deformação da rede de Singh. O número final de cada nome de perfil é interpretado como o ângulo azimutal \( \psi \) (graus), e, para cada reflexão, a relação entre azimute e d é ajustada por mínimos quadrados (Levenberg–Marquardt). Para cada reflexão, ela fornece o espaçamento de rede livre de tensão `d0`, o azimute de deformação máxima `Ψmax` e uma quantidade proporcional à tensão `t/6Ghkl` (a razão entre a tensão diferencial \( t \) e o módulo de cisalhamento \( G_{hkl} \)). As curvas ajustadas também são desenhadas no gráfico da aba.
 
 !!! note "Quando a equação de Singh se aplica"
-    Se o nome do primeiro perfil terminar em `whole`, a execução entra no "modo de análise de tensão". Nesse modo, o primeiro perfil é ignorado, e o texto após o último hífen do nome de cada um dos perfis restantes (por exemplo `30` em `...-30`) é lido como o azimute em graus. Uma execução comum, fora do modo de análise de tensão, limpa esta aba.
+    Se o nome do primeiro perfil terminar em `whole`, a execução entra no "modo de análise de tensão". Nesse modo, o primeiro perfil é ignorado, e o texto após o último hífen do nome de cada um dos perfis restantes (por exemplo `30` em `...-30`) é lido como o azimute em graus. Uma execução comum, fora do modo de análise de tensão, limpa esta aba. Mesmo que o perfil `whole` não seja o primeiro, o modo de análise de tensão é selecionado se for possível ler o ângulo no nome de cada um dos demais perfis.
 
 O espaçamento de rede dependente do azimute expresso pela equação de Singh é aproximadamente
 

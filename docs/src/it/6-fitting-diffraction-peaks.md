@@ -70,7 +70,7 @@ Seleziona la funzione di picco usata per il fitting.
 
 | Funzione di picco | Contenuto |
 | --- | --- |
-| `Ricerca semplice` | Non esegue alcun fitting di funzione; riconosce come posizione del picco il punto di intensità più elevata entro ±Search Range dalla posizione calcolata della linea di diffrazione. |
+| `Ricerca semplice` | Non esegue alcun fitting di funzione; riconosce come posizione del picco il punto di intensità più elevata entro ±Search Range dalla posizione calcolata della linea di diffrazione. Viene misurata solo la posizione del picco, quindi la larghezza a metà altezza (FWHM), l'intensità e gli errori assumono il valore NaN. Se l'intensità è costante nell'intero intervallo di ricerca, il picco è considerato non misurato. |
 | `Pseudo-Voigt simmetrica` | Esegue il fitting con una funzione pseudo-Voigt simmetrica destra-sinistra. |
 | `Pearson VII simmetrica` | Esegue il fitting con una funzione Pearson VII simmetrica destra-sinistra. |
 | `Pseudo-Voigt asimmetrica` | Esegue il fitting con una funzione pseudo-Voigt asimmetrica (split) destra-sinistra. |
@@ -105,12 +105,12 @@ Una volta scelti indici indipendenti in numero sufficiente affinché il calcolo 
 !!! note "Informazioni sulla visualizzazione NA"
     Quando il numero di riflessioni fittate è uguale al numero di parametri reticolari indipendenti, i residui non consentono di ricavare gli errori standard, quindi nei campi dell'errore viene visualizzato `NA`. Quando le riflessioni indipendenti sono troppo poche per risolvere i parametri reticolari, il programma mantiene la forma originale della cella e ne modifica solo la scala complessiva, e gli errori vengono mostrati come `NA`. Scegliere un numero sufficiente di riflessioni indipendenti consente di calcolare gli errori.
 
-- `Applica al cristallo`: Riporta i parametri reticolari raffinati sul cristallo selezionato nel programma principale.
+- `Applica al cristallo`: Riporta i parametri reticolari raffinati sul cristallo selezionato nel programma principale. Se il profilo viene modificato dopo il fitting (spostamento, modifica del fondo, ecc.), il fitting viene ripetuto automaticamente.
 - `Copia negli appunti`: Copia i parametri reticolari ottimizzati negli appunti.
 
 ## Remove fitted peaks
 
-Sottrae i picchi fittati dal profilo e restituisce il profilo residuo come nuovo profilo. Inserisci il nome di destinazione in `Nome del nuovo profilo` e premi `Rimuovi picchi fittati` per eseguire la sottrazione. È utile per verificare il fondo o la separazione di picchi sovrapposti.
+Sottrae i picchi fittati dal profilo e restituisce il profilo residuo come nuovo profilo. Inserisci il nome di destinazione in `Nome del nuovo profilo` e premi `Rimuovi picchi fittati` per eseguire la sottrazione. È utile per verificare il fondo o la separazione di picchi sovrapposti. Anche quando l'asse dell'intensità è logaritmico, prima della sottrazione viene ripetuto il fitting dei picchi sulle intensità in scala lineare. Se il fitting non riesce anche per un solo picco, non viene sottratto alcun picco e compare un messaggio.
 
 ## Strumenti correlati (Send d-values)
 

@@ -8,7 +8,7 @@
 Utilisez le bouton `Analyse séquentielle` de la barre d'outils de la fenêtre principale pour ouvrir et fermer cette fenêtre.
 
 !!! note "Partagé avec [Ajustement des pics de diffraction](6-fitting-diffraction-peaks.md)"
-    L'analyse séquentielle partage sa configuration d'ajustement avec la fenêtre `Ajustement des pics de diffraction`. Ouvrez d'abord la fenêtre `Ajustement des pics de diffraction`, sélectionnez le cristal cible et cochez les raies de diffraction (pics) que vous souhaitez ajuster. Si ces éléments ne sont pas préparés lorsque vous appuyez sur `Exécuter`, un message vous invite à le faire.
+    L'analyse séquentielle partage sa configuration d'ajustement avec la fenêtre `Ajustement des pics de diffraction`. Ouvrez d'abord la fenêtre `Ajustement des pics de diffraction`, sélectionnez le cristal cible et cochez les raies de diffraction (pics) que vous souhaitez ajuster. Si ces éléments ne sont pas préparés lorsque vous appuyez sur `Exécuter`, un message vous invite à le faire. L'analyse ne peut pas être exécutée si l'axe d'intensité est logarithmique ou si la case du cristal sélectionné n'est pas cochée. Les profils reçus d'IPAnalyzer pendant l'analyse sont lus une fois celle-ci terminée.
 
 ## Procédure de base
 
@@ -35,7 +35,7 @@ Les commandes autour du bouton `Exécuter` régissent la plage d'analyse et le t
 
 ## Onglets de sortie
 
-Chaque onglet est une table pour une grandeur de sortie. Chaque ligne correspond à un profil (le nom du profil), et chaque colonne correspond à une raie de diffraction sélectionnée (indice hkl, ou `Peak No.` pour un flexible crystal). Les tables sont conservées sous forme de texte séparé par des tabulations. `Copier` les place dans le presse-papiers sous forme de texte séparé par des tabulations, et `Enregistrer` écrit un fichier séparé par des virgules (CSV).
+Chaque onglet est une table pour une grandeur de sortie. Chaque ligne correspond à un profil (le nom du profil), et chaque colonne correspond à une raie de diffraction sélectionnée (indice hkl, ou `Peak No.` pour un flexible crystal). Les tables sont conservées sous forme de texte séparé par des tabulations. `Copier` les place dans le presse-papiers sous forme de texte séparé par des tabulations, et `Enregistrer` écrit un fichier séparé par des virgules (CSV). Les colonnes correspondent aux raies de diffraction cochées au début de l'analyse. Les valeurs qui n'ont pas pu être déterminées valent `NaN`. C'est aussi le cas des paramètres de maille et de la pression d'un flexible crystal, ainsi que de la largeur à mi-hauteur et de l'intensité intégrée en mode `Recherche simple`.
 
 ### 2θ (°)
 
@@ -80,7 +80,7 @@ La pression dérivée des paramètres de maille de chaque profil à l'aide d'une
 Les résultats de l'analyse de contrainte uniaxiale / de déformation du réseau de Singh. Le nombre final de chaque nom de profil est interprété comme l'angle d'azimut \( \psi \) (degrés), et pour chaque réflexion la relation azimut-d est ajustée par moindres carrés (Levenberg–Marquardt). Pour chaque réflexion, elle fournit la distance interréticulaire sans contrainte `d0`, l'azimut de déformation maximale `Ψmax` et une grandeur proportionnelle à la contrainte `t/6Ghkl` (le rapport de la contrainte différentielle \( t \) au module de cisaillement \( G_{hkl} \)). Les courbes ajustées sont également tracées dans le graphique de l'onglet.
 
 !!! note "Quand l'équation de Singh s'applique"
-    Si le nom du premier profil se termine par `whole`, l'exécution passe en « mode analyse de contrainte ». Dans ce mode, le premier profil est ignoré, et le texte situé après le dernier trait d'union de chaque nom de profil restant (par exemple `30` dans `...-30`) est lu comme l'azimut en degrés. Une exécution ordinaire, hors mode analyse de contrainte, vide cet onglet.
+    Si le nom du premier profil se termine par `whole`, l'exécution passe en « mode analyse de contrainte ». Dans ce mode, le premier profil est ignoré, et le texte situé après le dernier trait d'union de chaque nom de profil restant (par exemple `30` dans `...-30`) est lu comme l'azimut en degrés. Une exécution ordinaire, hors mode analyse de contrainte, vide cet onglet. Même si le profil `whole` n'est pas le premier, le mode analyse de contrainte est sélectionné si l'angle peut être lu dans le nom de chacun des autres profils.
 
 La distance interréticulaire dépendante de l'azimut exprimée par l'équation de Singh est approximativement
 

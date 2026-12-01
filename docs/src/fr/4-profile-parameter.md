@@ -18,8 +18,8 @@ La liste située à gauche de la fenêtre affiche les mêmes informations que la
 
 | Élément | Description |
 | --- | --- |
-| `↑` `↓` (boutons flèches haut/bas) | Modifient l'ordre des profils dans la liste. |
-| `Supprimer` | Supprime le profil sélectionné. |
+| `↑` `↓` (boutons flèches haut/bas) | Modifient l'ordre des profils dans la liste. Sélectionnez plusieurs lignes avec `Ctrl` ou `Shift` pour les déplacer ensemble. Vous pouvez aussi les déplacer avec `Alt` + `↑` / `↓`. |
+| `Supprimer` | Supprime le profil sélectionné. Si le profil à supprimer sert de fond continu à d'autres profils, la soustraction du fond est désactivée pour ces profils après confirmation. |
 | `Tout supprimer` | Supprime tous les profils. |
 
 Dans la zone `Propriétés de base` sous la liste, vous modifiez les attributs de base du profil sélectionné.
@@ -45,7 +45,7 @@ Dans l'onglet `Traitement des profils`, vous appliquez divers traitements numér
 
 $$ \Delta(2\theta) = a_0 + a_1 \tan\theta + a_2 \tan^2\theta $$
 
-Si le profil contient un étalon interne (un échantillon dont les paramètres de maille sont connus), appuyez sur le bouton `Étalonnage avec un étalon interne` et suivez les messages ; les coefficients de la fonction quadratique sont alors déterminés automatiquement. Dans la boîte de dialogue de calibration, les positions de pic observées sont mises en correspondance avec les positions de pic théoriques de l'étalon, et les coefficients sont ajustés.
+Si le profil contient un étalon interne (un échantillon dont les paramètres de maille sont connus), appuyez sur le bouton `Étalonnage avec un étalon interne` et suivez les messages ; les coefficients de la fonction quadratique sont alors déterminés automatiquement. Dans la boîte de dialogue de calibration, les positions de pic observées sont mises en correspondance avec les positions de pic théoriques de l'étalon, et les coefficients sont ajustés. Pour l'étalonnage, réglez l'axe horizontal sur 2θ en degrés à la longueur d'onde de la mesure. Les coefficients restent inchangés si le nombre de réflexions cochées est inférieur au nombre de coefficients, si le résidu ne diminue pas ou si les coefficients en cours donnent un résidu plus faible. La formule de correction est définie en degrés. L'axe 2θ reste donc en degrés tant que la correction est activée. La correction est sans effet sur les axes autres que 2θ, par exemple d.
 
 ![Boîte de dialogue de calibration 2θ](../assets/cap-fr-auto/FormTwoThetaCalibration.png)
 
@@ -111,7 +111,7 @@ Vous pouvez aussi modifier les points de contrôle manuellement. Faites glisser 
 
 #### Reference
 
-Vous pouvez spécifier un autre profil comme fond continu du profil sélectionné. Cocher `Afficher le profil de fond` affiche le profil utilisé comme fond continu.
+Vous pouvez spécifier un autre profil comme fond continu du profil sélectionné. Cocher `Afficher le profil de fond` affiche le profil utilisé comme fond continu. Seuls les profils de la liste peuvent servir de référence. À l'ouverture d'un fichier `pdi2`, le fond continu issu d'un profil de référence est désactivé. Sélectionnez de nouveau le profil de référence.
 
 !!! note
     La soustraction du fond continu (étape 6) est exclue de l'application groupée effectuée par le bouton `Appliquer à tous les profils (sans réglage du fond)` décrit ci-dessous.
@@ -145,7 +145,7 @@ Dans l'onglet `Réglage des axes`, vous redéfinissez le type d'axe horizontal s
 | `Réglage de l'axe vertical` | Réglages relatifs à l'axe vertical. |
 
 !!! note
-    Cliquer sur `Modifier` réécrit dans le profil le type d'axe source, l'angle de sortie, la longueur d'onde et le temps d'exposition. Contrairement au changement d'axe purement visuel de la fenêtre principale, il affecte la façon dont les données elles-mêmes sont interprétées. Comme la longueur d'onde et l'angle de sortie influencent directement le calcul des positions des raies de diffraction, réglez les valeurs correctes. Une unité d'entrée erronée choisie à l'importation ne peut pas être corrigée ici ; rouvrez le fichier source.
+    Cliquer sur `Modifier` réécrit dans le profil le type d'axe source, l'angle de sortie, la longueur d'onde et le temps d'exposition. Contrairement au changement d'axe purement visuel de la fenêtre principale, il affecte la façon dont les données elles-mêmes sont interprétées. Comme la longueur d'onde et l'angle de sortie influencent directement le calcul des positions des raies de diffraction, réglez les valeurs correctes. Vous pouvez aussi corriger ici une unité d'entrée mal choisie à l'importation (les valeurs de X mesurées restent inchangées).
 
 ---
 
@@ -153,7 +153,7 @@ Dans l'onglet `Réglage des axes`, vous redéfinissez le type d'axe horizontal s
 
 Dans l'onglet `Opérateur de profils`, vous effectuez le moyennage de plusieurs profils et des opérations arithmétiques entre profils.
 
-Après avoir spécifié les profils cibles du calcul et l'opération que vous souhaitez effectuer, appuyez sur le bouton `Calculer` ; le résultat est ajouté comme nouveau profil.
+Après avoir spécifié les profils cibles du calcul et l'opération que vous souhaitez effectuer, appuyez sur le bouton `Calculer` ; le résultat est ajouté comme nouveau profil. Les opérations utilisent les intensités en échelle linéaire, même lorsque l'axe d'intensité est logarithmique. Si l'erreur manque pour l'un des profils ou si un point se trouve hors de sa plage de mesure, l'erreur du résultat est elle aussi indéterminée (NaN) en ce point.
 
 | Mode | Description |
 | --- | --- |

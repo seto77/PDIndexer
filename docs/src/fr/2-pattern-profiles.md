@@ -14,7 +14,7 @@ Un profil est un jeu de données unidimensionnel « axe horizontal vs intensité
 - Le temps de vol pour la méthode neutrons à temps de vol (TOF)
 - Dans tous les cas, les données peuvent aussi être traitées en interne après conversion en distance interréticulaire \( d \) ou en vecteur de diffusion \( q \)
 
-L'axe vertical est l'intensité de diffraction, qui peut être affichée en coups bruts (`Coups bruts`) ou en coups divisés par le temps d'exposition en secondes (`Coups par pas (CPS)`), sur une échelle linéaire ou logarithmique (voir `Axe vertical` sur la page [Fenêtre principale](1-main-window.md)).
+L'axe vertical est l'intensité de diffraction, qui peut être affichée en coups bruts (`Coups bruts`) ou en coups divisés par le temps d'exposition en secondes (`Coups par pas (CPS)`), sur une échelle linéaire ou logarithmique (voir `Axe vertical` sur la page [Fenêtre principale](1-main-window.md)). L'axe d'énergie des neutrons est actuellement indisponible, car la conversion est incorrecte. Utilisez le TOF ou d.
 
 ## Formats d'entrée pris en charge
 
@@ -81,15 +81,24 @@ La boîte de dialogue règle les éléments suivants.
 | `Déconvolution` | La suppression de Kα2 a été déplacée vers le formulaire [Paramètres du profil](4-profile-parameter.md). Pour la supprimer, sélectionnez Kα1 comme source de rayons X. |
 | `Coupure basse énergie` sous `Pour les données SSD` | Élimine le côté basse énergie du spectre EDX en dessous du seuil (eV) à droite. |
 
-Lorsque le type d'axe horizontal est à dispersion d'énergie (rayons X blancs, EDX), saisissez les coefficients d'étalonnage en énergie de `E = a₀ + a₁ n + a₂ n²` (E : énergie en eV, n : numéro de canal) pour convertir les numéros de canal en énergie. Cliquez sur `OK` pour appliquer les réglages et convertir les données, ou sur `Annuler` pour interrompre l'importation.
+Lorsque le type d'axe horizontal est à dispersion d'énergie (rayons X blancs, EDX), saisissez les coefficients d'étalonnage en énergie de `E = a₀ + a₁ n + a₂ n²` (E : énergie en eV, n : numéro de canal) pour convertir les numéros de canal en énergie. Cliquez sur `OK` pour appliquer les réglages et convertir les données, ou sur `Annuler` pour interrompre l'importation. Pour `nxs`, les coefficients sont définis séparément pour chaque détecteur. Les coefficients et le seuil de coupure basse énergie se rapportent aux eV, quelle que soit l'unité affichée. Le numéro du détecteur (par exemple `ch00`) est ajouté au nom de chaque profil importé.
+
+Vous pouvez aussi reprendre les coefficients pour `nxs` dans un fichier texte contenant l'historique des étalonnages. Cliquez sur `Historique d’étalonnage…` et sélectionnez une entrée. Le format du fichier est indiqué ci-dessous. `d1` correspond à `ch00` et `d2` à `ch01`. Le texte qui suit `#` ou `;` est un commentaire. Si une seule ligne est illisible, le fichier entier est écarté.
+
+```text
+[May 2025]
+a0_d1 = 12.1395886
+a1_d1 = 66.6
+a2_d1 = -0.0005
+```
 
 ## Exporter les profils
 
 - `Fichier` ▸ `Enregistrer le(s) profil(s)` — Enregistre tous les profils chargés au format natif `pdi2` de PDIndexer. Les réglages d'axe et les informations de traitement sont préservés.
 - `Fichier` ▸ `Exporter le(s) profil(s) sélectionné(s)` — Exporte des profils dans l'un des formats suivants :
-  - `au format CSV (valeurs séparées par des virgules)` — Enregistre les profils cochés en valeurs séparées par des virgules (X, Y), soit ensemble dans un seul fichier, soit dans un fichier par profil. Après avoir choisi la destination, répondez `Oui` pour les fusionner ou `Non` pour les enregistrer séparément. X est la coordonnée de l'axe horizontal affiché. Les nombres utilisent toujours `.` comme séparateur décimal, quels que soient les paramètres régionaux.
+  - `au format CSV (valeurs séparées par des virgules)` — Enregistre les profils cochés en valeurs séparées par des virgules (X, Y), soit ensemble dans un seul fichier, soit dans un fichier par profil. Après avoir choisi la destination, répondez `Oui` pour les fusionner ou `Non` pour les enregistrer séparément. X est la coordonnée de l'axe horizontal affiché. Les nombres utilisent toujours `.` comme séparateur décimal, quels que soient les paramètres régionaux. Lorsque l'axe d'intensité est logarithmique, vous pouvez exporter les intensités en échelle linéaire (par défaut) ou les valeurs affichées (log10). Si vous enregistrez un fichier par profil, une seule confirmation vous est demandée avant d'écraser les fichiers de même nom.
   - `au format TSV (valeurs séparées par des tabulations)` — Enregistre le même contenu avec des tabulations comme séparateurs.
-  - `au format GSAS` — Écrit le profil sélectionné au format de données GSAS (Rietveld). L'exportation n'est possible que lorsque l'axe horizontal est 2θ ou le TOF neutronique.
+  - `au format GSAS` — Écrit le profil sélectionné au format de données GSAS (Rietveld). L'exportation n'est possible que lorsque l'axe horizontal est 2θ ou le TOF neutronique. L'intensité est écrite en échelle linéaire et le TOF en µs. En l'absence d'erreurs mesurées, le fichier n'est pas écrit si au moins un point a une intensité négative.
 
 !!! note "Enregistrer la figure"
     Pour enregistrer la figure rendue plutôt que les données de profil, utilisez `Fichier` ▸ `Copier dans le presse-papiers` ou `Fichier` ▸ `Enregistrer comme métafichier` (EMF). EMF est un format vectoriel qui peut être importé dans PowerPoint et Word.

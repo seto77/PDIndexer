@@ -70,7 +70,7 @@ Sélectionne la fonction de pic utilisée pour l'ajustement.
 
 | Fonction de pic | Contenu |
 | --- | --- |
-| `Recherche simple` | N'effectue aucun ajustement de fonction ; reconnaît le point le plus intense dans ±`Plage de recherche` autour de la position calculée de la raie de diffraction comme la position du pic. |
+| `Recherche simple` | N'effectue aucun ajustement de fonction ; reconnaît le point le plus intense dans ±`Plage de recherche` autour de la position calculée de la raie de diffraction comme la position du pic. Seule la position du pic est mesurée. La largeur à mi-hauteur, l'intensité et les erreurs valent donc NaN. Si l'intensité est constante sur toute la plage de recherche, le pic est considéré comme non mesuré. |
 | `Pseudo-Voigt symétrique` | Ajuste avec une fonction pseudo-Voigt symétrique gauche-droite. |
 | `Pearson VII symétrique` | Ajuste avec une fonction Pearson VII symétrique gauche-droite. |
 | `Pseudo-Voigt asymétrique` | Ajuste avec une fonction pseudo-Voigt asymétrique (split) gauche-droite. |
@@ -105,12 +105,12 @@ Dès qu'un nombre suffisant d'indices indépendants est choisi pour que le calcu
 !!! note "À propos de l'affichage NA"
     Lorsque le nombre de réflexions ajustées est égal au nombre de paramètres de maille indépendants, les résidus ne permettent pas d'obtenir les erreurs types, et `NA` est affiché dans les champs d'erreur. Lorsqu'il y a trop peu de réflexions indépendantes pour déterminer les paramètres de maille, le programme conserve la forme initiale de la maille et ne modifie que son échelle globale, et les erreurs sont affichées comme `NA`. Choisir suffisamment de réflexions indépendantes permet de calculer les erreurs.
 
-- `Appliquer au cristal`: Répercute les paramètres de maille affinés sur le cristal sélectionné dans le programme principal.
+- `Appliquer au cristal`: Répercute les paramètres de maille affinés sur le cristal sélectionné dans le programme principal. Si vous modifiez le profil après l'ajustement (décalage, modification du fond continu, etc.), l'ajustement est automatiquement repris.
 - `Copier dans le presse-papiers`: Copie les paramètres de maille optimisés dans le presse-papiers.
 
 ## Remove fitted peaks (suppression des pics ajustés)
 
-Ceci soustrait les pics ajustés du profil et produit le profil résiduel sous forme de nouveau profil. Saisissez le nom de destination dans `Nom du nouveau profil` et appuyez sur `Supprimer les pics ajustés` pour effectuer la soustraction. C'est utile pour vérifier le fond continu ou la séparation des pics qui se chevauchent.
+Ceci soustrait les pics ajustés du profil et produit le profil résiduel sous forme de nouveau profil. Saisissez le nom de destination dans `Nom du nouveau profil` et appuyez sur `Supprimer les pics ajustés` pour effectuer la soustraction. C'est utile pour vérifier le fond continu ou la séparation des pics qui se chevauchent. Même lorsque l'axe d'intensité est logarithmique, les pics sont de nouveau ajustés aux intensités en échelle linéaire avant d'être soustraits. Si l'un des pics ne peut pas être ajusté, aucun pic n'est soustrait et un message s'affiche.
 
 ## Outils associés (Send d-values)
 
