@@ -3259,7 +3259,8 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                 dp.AddRange(XYFile.ReadPdi2File(fileName, ext == "pdi" ? 1 : 2));
                 if (dp.Count is 0) //260317Cl == 0 → is 0
                     return;
-                for (int i = 0; i < dp.Count; i++)
+                //for (int i = 0; i < dp.Count; i++) // 261201Cl 変更前: 現行の pdi2 でも、波長の換算・背景の差し引きの解除・両端の強度 0 の点の削除をしていた (保存し直すと測定点と設定が失われた)
+                for (int i = 0; ext == "pdi" && i < dp.Count; i++) // 261201Cl 変更: 旧い形式 (pdi) だけにする。pdi2 は保存した内容のまま読み、両端の 0 は最初の表示範囲からだけ外す (この下)
                 {
                     if (dp[i].SrcProperty.WaveSource == WaveSource.Xray && dp[i].SrcProperty.WaveLength > 1)
                         dp[i].SrcProperty.WaveLength = UniversalConstants.Convert.EnergyToXrayWaveLength(dp[i].SrcProperty.WaveLength * 10000);
@@ -3375,6 +3376,27 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                     AddProfileToCheckedListBox(dp[i], checkBoxAll.Checked, false, false);
                 skipAxisPropertyChangedEvent = false;
                 AddProfileToCheckedListBox(dp[^1], checkBoxAll.Checked, true, false);
+
+                // 261201Cl 追加: pdi2 の両端に強度 0 の点が続くとき (積分の範囲に画素が無い所など)、点は残し、最初の表示範囲だけをその内側にする
+                if (ext == "pdi2")
+                {
+                    double x0 = double.PositiveInfinity, x1 = double.NegativeInfinity;
+                    bool hasZeroEnds = false;
+                    foreach (var pt in dataSet.DataTableProfile.Items.Select(d => d.Profile.Pt).Where(pt => pt.Count > 0)) // 一覧の全プロファイル (ほかのファイルの表示範囲を狭めない)
+                    {
+                        int first = pt.FindIndex(q => q.Y != 0), last = pt.FindLastIndex(q => q.Y != 0);
+                        if (first < 0) (first, last) = (0, pt.Count - 1);
+                        hasZeroEnds |= first > 0 || last < pt.Count - 1;
+                        x0 = Math.Min(x0, pt[first].X);
+                        x1 = Math.Max(x1, pt[last].X);
+                    }
+                    if (hasZeroEnds && x0 < x1)
+                    {
+                        LowerX = Math.Max(MinimalX, x0);
+                        UpperX = Math.Min(MaximalX, x1);
+                        Draw();
+                    }
+                }
 
                 Text = $"PDIndexer   {Version.VersionAndDate}   {dp[^1].Name}";
                 formFitting.ChangeHorizontalAxis();
