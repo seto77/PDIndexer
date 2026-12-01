@@ -1201,7 +1201,12 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         if (!clearRegistryToolStripMenuItem.Checked)//Flagが立っていなければレジストリに書き込み
             Registry(Reg.Mode.Write);
         else
+        {
             ClearRegistry();
+            if (RestartRequested) // 261201Cl 追加: 設定を消す印があっても、いま選んだ言語だけは次の起動に渡す
+                using (var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey("Software\\Crystallography\\PDIndexer"))
+                    Reg.RW(key, Reg.Mode.Write, () => Thread.CurrentThread.CurrentUICulture.Name);
+        }
     }
     #endregion
 
