@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Linq; // 261201Cl 追加
 using System.ComponentModel;
 using System.Data;
 using System.Drawing;
@@ -555,6 +556,69 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
 
         var p = new Profile();
 
+        // 261201Cl 変更: 演算の本体を calculateProfiles に分けた。対数表示のときは、一時的に全プロファイルをリニアに戻して演算する
+        //   (演算はリニアの強度で行い、結果は追加のときに画面の設定で対数に変換される。以前は対数の値どうしを演算していた)
+        // 元の状態へは、変換し直すのではなく、退避した各段のプロファイルの中身を書き戻す。背景に他のプロファイルを参照しているものは、変換の順によって
+        //   結果が変わるので、変換し直すと演算の前の表示と違ってしまう。参照は Profile の実体で行われるので、実体は替えずに中身 (Pt・Err) だけを戻す
+        var logProfiles = dataSetProfile.DataTableProfile.Items.Where(d => d.IsLogIntensity).ToArray();
+        static Profile[] stages(DiffractionProfile2 d) => [d.ConvertedProfile, d.InterpolatedProfile, d.SmoothedProfile, d.Kalpha2RemovedProfile, d.BackgroundProfile, d.Profile];
+        var saved = logProfiles.Select(d => (Profile: d, d.DstProperty, Stages: stages(d).Select(q => (Profile: q, Pt: q.Pt?.ToList(), Err: q.Err?.ToList())).ToArray())).ToArray();
+
+        bool success;
+        try
+        {
+            foreach (var d in logProfiles)
+                d.IsLogIntensity = false;
+            // 背景に他のプロファイルを参照しているときは、参照の鎖の長さ (最大で本数) だけ繰り返すと、参照先から順に変換したのと同じになる (循環した参照を除く)
+            var passes = logProfiles.Any(d => d.SubtractBackground && d.BgMode == BackgroundMode.ReferrenceProfile && d.BackgroundReferrenceProfile != null) ? logProfiles.Length : 1;
+            for (int n = 0; n < passes; n++)
+                foreach (var d in logProfiles)
+                    d.SetConvertedProfile(formMain.HorizontalAxisProperty);
+            success = calculateProfiles(p);
+        }
+        finally
+        {
+            foreach (var (d, dst, stage) in saved)
+            {
+                d.IsLogIntensity = true;
+                d.DstProperty = dst;
+                foreach (var (q, pt, err) in stage)
+                    (q.Pt, q.Err) = (pt, err);
+                (d.ConvertedProfile, d.InterpolatedProfile, d.SmoothedProfile) = (stage[0].Profile, stage[1].Profile, stage[2].Profile);
+                (d.Kalpha2RemovedProfile, d.BackgroundProfile, d.Profile) = (stage[3].Profile, stage[4].Profile, stage[5].Profile);
+            }
+        }
+        if (!success) return;
+
+        var output = new DiffractionProfile2
+        {
+            SourceProfile = p,
+            Name = textBoxOutputFilename.Text,
+            ColorARGB = c.ToArgb(),
+
+        };
+
+        //output.SrcProperty.WaveSource = formMain.WaveSource;
+        //output.SrcProperty.WaveColor = formMain.WaveColor;
+        //output.SrcProperty.AxisMode = formMain.AxisMode;
+        //output.SrcProperty.XrayElementNumber = formMain.XraySourceElementNumber;
+        //output.SrcProperty.XrayLine = formMain.XraySourceLine;
+        //output.SrcProperty.WaveLength = formMain.WaveLength;
+        //output.SrcProperty.EnergyTakeoffAngle = formMain.TakeoffAngle;
+        //output.SrcProperty.TofAngle = formMain.TakeoffAngle;
+        //output.SrcProperty.TofLength = formMain.TofLength;
+        output.SrcProperty = formMain.HorizontalAxisProperty;
+
+        formMain.AddProfileToCheckedListBox(output, true, true);
+
+        // 260712Cl 記法近代化: try/catch+Convert.ToInt32 → int.TryParse (例外を制御フローに使わない)
+        if (textBoxOutputFilename.Text.Length >= 2 && int.TryParse(textBoxOutputFilename.Text[^2..], out var seqNo)) //260712Cl 旧: out var n (同メソッド内の誤差計算ループの n と衝突するため改名)
+            textBoxOutputFilename.Text = $"{textBoxOutputFilename.Text[..^2]}{seqNo + 1:00}";
+    }
+
+    /// <summary>261201Cl 追加: buttonCalculate_Click から分けた演算の本体 (中身は変更なし)。演算できないときは false</summary>
+    private bool calculateProfiles(Profile p)
+    {
         if (radioButtonAverage.Checked && listBoxTwoProfiles1.SelectedIndices.Count >= 1)
         {
             var baseIndex = -1; // 261124Cl 変更: 旧 0 (点の無いプロファイルを基準に選ぶと Pt[^1] で例外)
@@ -570,7 +634,8 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
                     baseIndex = i;
                 }
             }
-            if (baseIndex < 0) return; // 261124Cl 追加: 選んだプロファイルがどれも空
+            //if (baseIndex < 0) return; // 261201Cl 変更前
+            if (baseIndex < 0) return false; // 261201Cl ← 261124Cl 追加: 選んだプロファイルがどれも空
             // 261124Cl 変更前: 各出力点ごとに GetValue と GetErr で入力列を線形探索していた (P 本 × N 点で最悪 O(PN²))。
             //   誤差は err != 0 で数えていたので NaN も足していた
             //p.Pt.Capacity = p.Err.Capacity = dp[baseIndex].Profile.Pt.Count; //260712Cl 初期容量指定 (数万点のList再割当てを抑制)
@@ -761,32 +826,9 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
                 }
         }
         else
-            return;
+            return false;
 
-        var output = new DiffractionProfile2
-        {
-            SourceProfile = p,
-            Name = textBoxOutputFilename.Text,
-            ColorARGB = c.ToArgb(),
-
-        };
-
-        //output.SrcProperty.WaveSource = formMain.WaveSource;
-        //output.SrcProperty.WaveColor = formMain.WaveColor;
-        //output.SrcProperty.AxisMode = formMain.AxisMode;
-        //output.SrcProperty.XrayElementNumber = formMain.XraySourceElementNumber;
-        //output.SrcProperty.XrayLine = formMain.XraySourceLine;
-        //output.SrcProperty.WaveLength = formMain.WaveLength;
-        //output.SrcProperty.EnergyTakeoffAngle = formMain.TakeoffAngle;
-        //output.SrcProperty.TofAngle = formMain.TakeoffAngle;
-        //output.SrcProperty.TofLength = formMain.TofLength;
-        output.SrcProperty = formMain.HorizontalAxisProperty;
-
-        formMain.AddProfileToCheckedListBox(output, true, true);
-
-        // 260712Cl 記法近代化: try/catch+Convert.ToInt32 → int.TryParse (例外を制御フローに使わない)
-        if (textBoxOutputFilename.Text.Length >= 2 && int.TryParse(textBoxOutputFilename.Text[^2..], out var seqNo)) //260712Cl 旧: out var n (同メソッド内の誤差計算ループの n と衝突するため改名)
-            textBoxOutputFilename.Text = $"{textBoxOutputFilename.Text[..^2]}{seqNo + 1:00}";
+        return true;
     }
 
     #region マスク関連

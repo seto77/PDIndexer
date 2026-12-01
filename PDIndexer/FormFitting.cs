@@ -1627,6 +1627,11 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
                                 p.Pt[k] -= new PointD(0, pvp.GetValue(p.Pt[k].X, false));
                 }
 
+        // 261201Cl 追加: 対数表示ではピークを対数の強度に当てはめているので、引いた残りも対数の値。SourceProfile にはリニアの強度を入れる
+        //   (追加のときに画面の設定で対数に変換されるので、表示は上で引いた残りと同じになる。以前は対数の値をリニアの強度として入れていた)
+        if (formMain.IsLogIntensity)
+            for (int k = 0; k < p.Pt.Count; k++)
+                p.Pt[k] = new PointD(p.Pt[k].X, Math.Pow(10, p.Pt[k].Y));
 
         var output = new DiffractionProfile2
         {

@@ -3843,6 +3843,10 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                 if (AxisMode == HorizontalAxis.WaveNumber && horizontalAxisUserControl.WaveNumberUnit != dp.SrcProperty.WaveNumberUnit)
                     horizontalAxisUserControl.WaveNumberUnit = dp.SrcProperty.WaveNumberUnit;
             }
+            // 261201Cl 追加: 縦軸の設定 (CPS・対数) はプロファイルごとのフラグなので、追加のときも画面の設定を入れる。
+            //   以前はラジオボタンを切り替えた時にしか入れず、対数表示でも新しいデータがリニアで描かれた (pdi に保存された対数の印もそのまま効いた)
+            dp.IsCPS = radioButtonCountsPerStep.Checked;
+            dp.IsLogIntensity = radioButtonLogarithm.Checked;
             dp.SetConvertedProfile(HorizontalAxisProperty);
 
             //マルチパターンモードかつChangeColorモードのときは
@@ -3885,6 +3889,10 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                     WaveLength = dp.SrcProperty.WaveLength;
                 TakeoffAngle = dp.SrcProperty.EnergyTakeoffAngle;
             }
+            // 261201Cl 追加: 縦軸の設定 (CPS・対数) はプロファイルごとのフラグなので、追加のときも画面の設定を入れる。
+            //   以前はラジオボタンを切り替えた時にしか入れず、対数表示でも新しいデータがリニアで描かれた (pdi に保存された対数の印もそのまま効いた)
+            dp.IsCPS = radioButtonCountsPerStep.Checked;
+            dp.IsLogIntensity = radioButtonLogarithm.Checked;
             dp.SetConvertedProfile(HorizontalAxisProperty);
 
             //マルチパターンモードかつChangeColorモードのときは
@@ -4789,6 +4797,9 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         radioButtonMultiProfileMode_CheckChanged(new object(), new EventArgs());
     }
 
+    /// <summary>261201Cl 追加: 縦軸を対数で表示しているかどうか</summary>
+    public bool IsLogIntensity => radioButtonLogarithm.Checked;
+
     private void radioButtonRawCounts_CheckedChanged(object sender, EventArgs e)
     {
 
@@ -4808,6 +4819,8 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         Draw();
 
         formFitting.ChangeHorizontalAxis();
+        if (formFitting.Visible) // 261201Cl 追加: 横軸の変更と同じく当てはめ直す (以前は、縦軸を切り替えても前の縦軸でのピーク関数が残っていた)
+            formFitting.Fitting();
     }
 
     #endregion
