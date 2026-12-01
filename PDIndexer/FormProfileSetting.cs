@@ -344,21 +344,78 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
     }
 
 
-    private void buttonUpper_Click(object sender, EventArgs e)
-    {
-        int n = bindingSourceProfile.Position;
-        if (n < 1) return;
-        dataSetProfile.DataTableProfile.MoveItem(n, n - 1);
-        bindingSourceProfile.Position = n - 1;
-    }
+    #region 261201Cl 変更前 (1 行ずつ)
+    //private void buttonUpper_Click(object sender, EventArgs e)
+    //{
+    //    int n = bindingSourceProfile.Position;
+    //    if (n < 1) return;
+    //    dataSetProfile.DataTableProfile.MoveItem(n, n - 1);
+    //    bindingSourceProfile.Position = n - 1;
+    //}
 
-    private void buttonLower_Click(object sender, EventArgs e)
-    {
-        int n = bindingSourceProfile.Position;
-        if (n < 0 || n >= dataSetProfile.DataTableProfile.Items.Count - 1) return;
-        dataSetProfile.DataTableProfile.MoveItem(n, n + 1);
-        bindingSourceProfile.Position = n + 1;
+    //private void buttonLower_Click(object sender, EventArgs e)
+    //{
+    //    int n = bindingSourceProfile.Position;
+    //    if (n < 0 || n >= dataSetProfile.DataTableProfile.Items.Count - 1) return;
+    //    dataSetProfile.DataTableProfile.MoveItem(n, n + 1);
+    //    bindingSourceProfile.Position = n + 1;
 
+    //}
+    #endregion
+
+    private void buttonUpper_Click(object sender, EventArgs e) => MoveSelectedProfiles(-1);
+    private void buttonLower_Click(object sender, EventArgs e) => MoveSelectedProfiles(1);
+
+    /// <summary>261201Cl 追加: 一覧で選んでいるプロファイル (複数可。Ctrl・Shift で選ぶ) を、まとめて 1 つ上 (-1) か下 (1) に動かす。続いて選んだものは 1 かたまりで動き、端に着いたかたまりだけが止まる。
+    /// 行の中身 (チェック・プロファイル・色) の実体を運ぶので、背景の参照は変わらない</summary>
+    internal void MoveSelectedProfiles(int direction)
+    {
+        var table = dataSetProfile.DataTableProfile;
+        if (bindingSourceProfile.Position < 0 || formMain.formSequentialAnalysis is { Running: true }) return;
+        var selected = dataGridViewProfile.SelectedRows.Cast<DataGridViewRow>().Select(r => ((DataRowView)r.DataBoundItem).Row[1]).Append(formMain.CurrentProfile).ToHashSet(ReferenceEqualityComparer.Instance);
+        if (dataGridViewProfile.SelectedRows.Count == 0) selected = new HashSet<object>(ReferenceEqualityComparer.Instance) { formMain.CurrentProfile };
+        else if (!dataGridViewProfile.SelectedRows.Cast<DataGridViewRow>().Any(r => ReferenceEquals(((DataRowView)r.DataBoundItem).Row[1], formMain.CurrentProfile))) selected.Remove(formMain.CurrentProfile); // Ctrl+クリックで外した現在の行は動かさない
+
+        var items = table.Rows.Cast<DataRow>().Select(r => r.ItemArray).ToArray();
+        var order = Enumerable.Range(0, items.Length).ToArray();
+        bool isSelected(int k) => selected.Contains(items[order[k]][1]);
+        if (direction < 0)
+        {
+            for (int k = 1; k < order.Length; k++)
+                if (isSelected(k) && !isSelected(k - 1))
+                    (order[k - 1], order[k]) = (order[k], order[k - 1]);
+        }
+        else
+            for (int k = order.Length - 2; k >= 0; k--)
+                if (isSelected(k) && !isSelected(k + 1))
+                    (order[k + 1], order[k]) = (order[k], order[k + 1]);
+        if (order.SequenceEqual(Enumerable.Range(0, items.Length))) return;
+
+        var current = formMain.CurrentProfile;
+        object[] left = [.. listBoxTwoProfiles1.SelectedIndices.Cast<int>().Select(k => items[k][1])], right = [.. listBoxTwoProfiles2.SelectedIndices.Cast<int>().Select(k => items[k][1])]; // 演算の欄で選んでいるもの
+        skipEvent = true;
+        bindingSourceProfile.RaiseListChangedEvents = false;
+        try
+        {
+            for (int k = 0; k < order.Length; k++)
+                if (order[k] != k)
+                    for (int c = 0; c < items[order[k]].Length; c++)
+                        table.Rows[k][c] = items[order[k]][c];
+        }
+        finally { bindingSourceProfile.RaiseListChangedEvents = true; }
+        bindingSourceProfile.ResetBindings(false);
+        int indexOf(object dp) => Enumerable.Range(0, table.Rows.Count).First(k => ReferenceEquals(table.Rows[k][1], dp));
+        bindingSourceProfile.Position = formMain.SelectedProfileIndex = indexOf(current);
+        dataGridViewProfile.ClearSelection();
+        foreach (DataGridViewRow r in dataGridViewProfile.Rows)
+            r.Selected = selected.Contains(((DataRowView)r.DataBoundItem).Row[1]);
+        foreach (var dp in left) listBoxTwoProfiles1.SetSelected(indexOf(dp), true);
+        foreach (var dp in right) listBoxTwoProfiles2.SetSelected(indexOf(dp), true);
+        skipEvent = false;
+
+        bindingSource_CurrentChanged(this, EventArgs.Empty); // 背景の参照先の欄などを、いまの並びに合わせる
+        formMain.SetDrawRangeLimit();
+        formMain.Draw();
     }
 
     /// <summary>261201Cl 追加: 元の横軸の欄に、選んだときに出した値</summary>
@@ -417,6 +474,11 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
     private void dataGridViewProfile_CellClick(object sender, DataGridViewCellEventArgs e)
     {
         textBoxComment.Enabled = e.RowIndex >= 0;//コメント欄を有効にするかどうか
+        if ((ModifierKeys & (Keys.Control | Keys.Shift)) != 0) // 261201Cl 追加: 複数を選ぶクリックでは、チェックを変えない
+        {
+            formMain.SelectedProfileIndex = bindingSourceProfile.Position;
+            return;
+        }
         formMain.dataGridViewProfiles_CellClick(sender, e);
     }
 
@@ -1069,6 +1131,16 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
     private void buttonTwoThetaOffsetReset_Click(object sender, EventArgs e)
         => TwoThetaOffsetCoeff0 = TwoThetaOffsetCoeff1 = TwoThetaOffsetCoeff2 = 0;
 
-    private void dataGridViewProfile_KeyDown(object sender, KeyEventArgs e) => formMain.dataGridViewProfiles_KeyDown(sender, e);
+    //private void dataGridViewProfile_KeyDown(object sender, KeyEventArgs e) => formMain.dataGridViewProfiles_KeyDown(sender, e); // 261201Cl 変更前
+    private void dataGridViewProfile_KeyDown(object sender, KeyEventArgs e) // 261201Cl 変更: 複数の選択 (Shift+上下、Ctrl+A) は一覧に任せ、Alt+上下で選んだものを動かす
+    {
+        if (e.Alt && e.KeyCode is Keys.Up or Keys.Down)
+        {
+            MoveSelectedProfiles(e.KeyCode == Keys.Up ? -1 : 1);
+            e.Handled = true;
+        }
+        else if (!(e.Shift && e.KeyCode is Keys.Up or Keys.Down || e.Control && e.KeyCode == Keys.A))
+            formMain.dataGridViewProfiles_KeyDown(sender, e);
+    }
 
 }
