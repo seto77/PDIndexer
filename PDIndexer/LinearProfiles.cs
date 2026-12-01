@@ -91,6 +91,17 @@ internal static class LinearProfiles
         return list;
     }
 
+    /// <summary>d の背景の参照を順にたどって、d 自身に戻るとき、d を参照しているものを返す (循環していなければ null)</summary>
+    internal static DiffractionProfile2 LoopedBy(IReadOnlyList<DiffractionProfile2> all, DiffractionProfile2 d)
+    {
+        var owners = Owners(all);
+        var visited = new HashSet<DiffractionProfile2>(ReferenceEqualityComparer.Instance);
+        for (var q = d; UsesReference(q) && visited.Add(q) && owners.TryGetValue(q.BackgroundReferrenceProfile, out var next); q = next)
+            if (ReferenceEquals(next, d))
+                return q;
+        return null;
+    }
+
     /// <summary>背景として source を、直接に参照しているもの</summary>
     internal static List<DiffractionProfile2> Referrers(IReadOnlyList<DiffractionProfile2> all, DiffractionProfile2 source)
         => [.. all.Where(d => !ReferenceEquals(d, source) && UsesReference(d) && ReferenceEquals(d.BackgroundReferrenceProfile, source.Profile))];

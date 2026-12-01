@@ -178,8 +178,9 @@ public partial class FormDataConverter : FormBase //260604Cl Form→FormBase (F1
     {
         for (int i = 0; i < EDXControls.Count && i < channels.Length; i++)
         {
-            var saved = settings.Detectors.FirstOrDefault(d => d.Channel == channels[i]);
-            EDXControls[i].DetectorName = channels[i] < EdxReader.Unnumbered ? $"#{channels[i]}" : $"#{channels[i] - EdxReader.Unnumbered + 1}";
+            var saved = settings.Detectors.FirstOrDefault(d => d.Channel == channels[i])
+                ?? (channels[i] >= EdxReader.Unnumbered ? settings.Detectors.FirstOrDefault(d => d.Channel == EdxReader.Unnumbered + i) : null); // 261201Cl 追加: 番号の無い検出器を初めて読むときは、旧い設定 (並びの順) の値から始める
+            EDXControls[i].DetectorName = channels[i] < EdxReader.Unnumbered ? $"#{channels[i]}" : $"({i + 1})";
             EDXControls[i].EGC = EdxReader.RepairEGC(saved?.EGC);
             EDXControls[i].Valid = channels.Length == 1 || (saved?.Valid ?? true);
         }

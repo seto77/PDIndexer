@@ -337,9 +337,25 @@ public partial class FormSequentialAnalysis : FormBase //260604Cl Form→FormBas
     /// <summary>261201Cl 追加: 解析の途中か (途中では、監視フォルダーの読み込みを待たせる)</summary>
     internal bool Running => running;
 
+    /// <summary>261201Cl 追加: 解析の途中で、格子を開始時のものに戻す (途中で Windows が終了するとき、結晶リストを保存する前に呼ぶ)。解析していないときは null</summary>
+    internal Action RestoreCell;
+
     private void buttonExecute_Click(object sender, EventArgs e)
     {
         if (running) return; // 261201Cl 追加: 解析の途中 (Application.DoEvents) の再実行を防ぐ
+        // 261201Cl 変更: 本体を分けた。結果を保存し終わるまでを解析の途中として扱い、その間に届いた測定などは、終わってから受け取る
+        try { Execute(); }
+        finally
+        {
+            running = false;
+            RestoreCell = null;
+            if (formMain is { IsHandleCreated: true, IsDisposed: false })
+                formMain.BeginInvoke(formMain.ProcessClipboardQueue);
+        }
+    }
+
+    private void Execute()
+    {
         if (formMain == null || formMain.formFitting == null || formMain.formFitting.Visible == false)
         {
             MessageBox.Show(PdiText.OpenFittingForm); //260625Cl 多言語化(旧 日英混在 + Difraction typo を英語 canonical 化)
@@ -482,6 +498,8 @@ public partial class FormSequentialAnalysis : FormBase //260604Cl Form→FormBas
         }
 
         running = true;
+        RestoreCell = () => initCell.SetTo(crystal);
+        var seriesName = SeriesName(); // 261201Cl 追加: 自動保存の名前は、開始時の一覧から決める
         try
         {
             if (eos != null) formMain.toolStripButtonEquationOfState.Checked = true;
@@ -610,26 +628,28 @@ public partial class FormSequentialAnalysis : FormBase //260604Cl Form→FormBas
             finally // 戻す途中で例外になっても、画面は使えるようにする
             {
                 (formMain.Enabled, formMain.SkipDrawing, formMain.formFitting.SkipFitting, formMain.formProfile.Enabled) = (initEnabled, initSkipDrawing, initSkipFitting, initProfileEnabled);
-                running = false;
                 if (!completed)
                     toolStripStatusLabel1.Text = "Aborted";
             }
             formMain.formFitting.ChangeCrystalFromMainForm(); // 元の測定と格子で、当てはめ直す
             formMain.Draw();
-            formMain.BeginInvoke(formMain.ProcessClipboardQueue); // 261201Cl 追加: 解析の間に届いた測定などを、結果を書き終えてから受け取る
         }
 
+        try // 261201Cl 追加: ほかのアプリがクリップボードを使っていても、自動保存は行う
+        {
         Clipboard.SetDataObject(
             $"2theta\r\n{textBox2theta.Text}\r\n\r\n" +
             $"d-spacing\r\n{textBoxDspacing.Text}\r\n\r\n" +
             $"FWHM\r\n{textBoxFWHM.Text}\r\n\r\n" +
             $"Intensity\r\n{textBoxIntensity.Text}\r\n\r\n"
             );
+        }
+        catch (System.Runtime.InteropServices.ExternalException) { }
 
         if (stressMode)
             RefineSinghEquation([.. columns.Select(c => c.Header)], results);
 
-        AutoSave();
+        AutoSave(seriesName);
 
         toolStripStatusLabel1.Text = $"100 % Completed!  Elapsed time: {sw.ElapsedMilliseconds / 1000.0:f1} sec";
         Completed = true; // 261201Cl 追加
@@ -649,7 +669,28 @@ public partial class FormSequentialAnalysis : FormBase //260604Cl Form→FormBas
     #endregion
 
     #region AutoSave
-    public void AutoSave()
+    /// <summary>261201Cl 追加 (AutoSave から分けた): 一覧の名前に共通する先頭の部分</summary>
+    private string SeriesName()
+    {
+        var names = new string[formMain.dataSet.DataTableProfile.Rows.Count];
+        for (int i = 0; i < names.Length; i++)
+            names[i] = formMain.dataSet.DataTableProfile.Rows[i][1].ToString().Replace(" ", "");
+        var name = "";
+        var minLength = names.Min(n => n.Length); //260712Cl ループ不変のためホイスト
+        for (int i = 0; i < minLength; i++)
+        {
+            name += names[0][i];
+            if (names.Any(n => !n.StartsWith(name, StringComparison.Ordinal))) //260712Cl IronPython拡張→BCL
+                break;
+        }
+        name = name == "" ? name : name[..^1]; // 261201Cl: 名前が空のものがあるときの例外を防ぐ
+        if (name.EndsWith('-') || name.EndsWith('#')) //260712Cl IronPython拡張→BCL
+            name = name[..^1];
+        return name;
+    }
+
+    //public void AutoSave() // 261201Cl 変更前: 保存先を選んでいる間に一覧が替わると、別の測定の名前で保存した
+    public void AutoSave(string name = null)
     {
         if (!checkBoxAutoSaveCell.Checked &&
             !checkBoxAutoSaveD.Checked &&
@@ -668,20 +709,7 @@ public partial class FormSequentialAnalysis : FormBase //260604Cl Form→FormBas
         }
         var path = textBoxDirectory.Text + "\\";
 
-        var names = new string[formMain.dataSet.DataTableProfile.Rows.Count];
-        for (int i = 0; i < names.Length; i++)
-            names[i] = formMain.dataSet.DataTableProfile.Rows[i][1].ToString().Replace(" ", "");
-        var name = "";
-        var minLength = names.Min(n => n.Length); //260712Cl ループ不変のためホイスト
-        for (int i = 0; i < minLength; i++)
-        {
-            name += names[0][i];
-            if (names.Any(n => !n.StartsWith(name, StringComparison.Ordinal))) //260712Cl IronPython拡張→BCL
-                break;
-        }
-        name = name[..^1];
-        if (name.EndsWith('-') || name.EndsWith('#')) //260712Cl IronPython拡張→BCL
-            name = name[..^1];
+        name ??= SeriesName(); // 261201Cl 変更: 名前を決めるところを分けた
 
         static void save(string filename, string contents)
         {

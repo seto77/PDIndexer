@@ -168,6 +168,7 @@ public partial class FormCrystal : FormBase //260604Cl Form→FormBase (F1ヘル
         checkBoxVariableRatioOfIntensity.Enabled = checkBoxCalculateIntensity.Checked && checkBoxCalculateIntensity.Enabled;
         formMain.InitializeCrystalPlane();
         formMain.Draw();
+        formMain.formFitting?.ChangeCrystalFromMainForm(); // 261201Cl 追加: 面の一覧が作り直されたので、当てはめの画面 (出ていれば) も合わせる
     }
 
     private void checkBoxCalculateIntensity_CheckedChanged(object sender, EventArgs e)
@@ -175,12 +176,14 @@ public partial class FormCrystal : FormBase //260604Cl Form→FormBase (F1ヘル
         checkBoxVariableRatioOfIntensity.Enabled = checkBoxCalculateIntensity.Checked;
         formMain.InitializeCrystalPlane();
         formMain.Draw();
+        formMain.formFitting?.ChangeCrystalFromMainForm(); // 261201Cl 追加: 面の一覧が作り直されたので、当てはめの画面 (出ていれば) も合わせる
     }
 
     private void checkBoxVariableRatioOfIntensity_CheckedChanged(object sender, EventArgs e)
     {
         formMain.InitializeCrystalPlane();
         formMain.Draw();
+        formMain.formFitting?.ChangeCrystalFromMainForm(); // 261201Cl 追加: 面の一覧が作り直されたので、当てはめの画面 (出ていれば) も合わせる
     }
 
     private void checkBoxShowPeakUnderProfile_CheckedChanged(object sender, EventArgs e)
@@ -193,6 +196,7 @@ public partial class FormCrystal : FormBase //260604Cl Form→FormBase (F1ヘル
             formMain.BottomMargin = 0;
         formMain.InitializeCrystalPlane();
         formMain.Draw();
+        formMain.formFitting?.ChangeCrystalFromMainForm(); // 261201Cl 追加: 面の一覧が作り直されたので、当てはめの画面 (出ていれば) も合わせる
     }
 
     private void checkBoxCombineSameDspacingPeaks_CheckedChanged(object sender, EventArgs e)
@@ -200,12 +204,14 @@ public partial class FormCrystal : FormBase //260604Cl Form→FormBase (F1ヘル
         flowLayoutPanel1.Enabled = checkBoxCombineSameDspacingPeaks.Checked;
         formMain.InitializeCrystalPlane();
         formMain.Draw();
+        formMain.formFitting?.ChangeCrystalFromMainForm(); // 261201Cl 追加: 面の一覧が作り直されたので、当てはめの画面 (出ていれば) も合わせる
     }
 
     private void radioButtonOnlySelectedCrystal_CheckedChanged(object sender, EventArgs e)
     {
         formMain.InitializeCrystalPlane();
         formMain.Draw();
+        formMain.formFitting?.ChangeCrystalFromMainForm(); // 261201Cl 追加: 面の一覧が作り直されたので、当てはめの画面 (出ていれば) も合わせる
     }
 
     private void checkBoxInvisibleWeakPeak_CheckedChanged(object sender, EventArgs e)
@@ -213,6 +219,7 @@ public partial class FormCrystal : FormBase //260604Cl Form→FormBase (F1ヘル
         numericBoxThresholdIntesity.Enabled = checkBoxInvisibleWeakPeak.Checked;
         formMain.InitializeCrystalPlane();
         formMain.Draw();
+        formMain.formFitting?.ChangeCrystalFromMainForm(); // 261201Cl 追加: 面の一覧が作り直されたので、当てはめの画面 (出ていれば) も合わせる
     }
 
     #region 結晶の順番変更

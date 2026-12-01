@@ -39,10 +39,16 @@ internal static class EdxReader
         _ => 1,
     };
 
-    /// <summary>番号の付いていない検出器の、1 つ目の番号</summary>
+    /// <summary>番号の付いていない検出器の設定に使う番号の始まり。Unnumbered + 並びの順は、旧い設定から移したもの。パスから作る番号 (ChannelOf) は、その後</summary>
     internal const int Unnumbered = 100000;
-    /// <summary>検出器の名前 (プロファイルの名前に付ける)</summary>
-    internal static string DetectorName(int channel) => channel < Unnumbered ? $"ch{channel:00}" : $"histogram {channel - Unnumbered + 1}";
+    /// <summary>番号の付いていない検出器の、パスから作る番号 (FNV-1a の下 24 ビット)</summary>
+    internal static int ChannelOf(string path)
+    {
+        uint h = 2166136261;
+        foreach (var c in path)
+            h = (h ^ c) * 16777619;
+        return Unnumbered + 1000 + (int)(h & 0xFFFFFF);
+    }
 
     /// <summary>全フレームの和 (int のままでは桁あふれするので long)</summary>
     internal static long[] SumFrames(int[,] data)
@@ -70,7 +76,7 @@ internal static class EdxReader
     }
 
     /// <summary>検出器のヒストグラムを、検出器の番号 (パスの channelNN) の順に返す。番号の付いたものがあれば、それだけを使う (ほかの装置の histogram は使わない)。
-    /// 番号の付いたものが 1 つも無いファイルでは、並びの順に Unnumbered から振る (番号の付いた検出器の係数と混ぜない)。番号が重複する・読めない形のものがあるときは、黙って別の検出器に割り当てずに例外にする</summary>
+    /// 番号の付いたものが 1 つも無いファイルでは、パスから作った番号 (Unnumbered より上) にする (番号の付いた検出器や、別の検出器の係数と混ぜない)。番号が重複する・読めない形のものがあるときは、黙って別の検出器に割り当てずに例外にする</summary>
     internal static (int Channel, HDF.H5DatasetAdv Dataset)[] FindHistograms(HDF nxs)
     {
         static bool readable(HDF.H5DatasetAdv d) => d.DataType == typeof(int) && d.Space.Dimensions.Length == 2 && d.Space.Dimensions.All(n => n > 0);
@@ -79,7 +85,7 @@ internal static class EdxReader
             .Select(t => (Channel: int.TryParse(t.Match.Groups[1].Value, out var n) ? n : -1, t.Dataset)).Where(t => t.Channel >= 0).OrderBy(t => t.Channel).ToArray();
         if (numbered.Length == 0)
             //return [.. datasets.Where(readable).Select((e, i) => (i, e))]; // 261201Cl 変更前: 番号の付いた ch00 などの係数が使われ、書き換わった
-            return [.. datasets.Where(readable).Select((e, i) => (Unnumbered + i, e))]; // 261201Cl 変更
+            return [.. datasets.Where(readable).Select(e => (ChannelOf(e.Path), e))]; // 261201Cl 変更
         // 番号の付いた histogram を持つ装置が複数あるときは、xspress3 だけを使う (ほかの装置の番号と混ぜない)
         static string device((int, HDF.H5DatasetAdv Dataset) t) => t.Dataset.Path[..t.Dataset.Path.LastIndexOf("/channel", System.StringComparison.Ordinal)];
         var devices = numbered.Select(device).Distinct().ToArray();

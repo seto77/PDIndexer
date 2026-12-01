@@ -247,6 +247,7 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
             setShiftOption(dp);
             setCommentOption(dp);
 
+            formMain.KeepDegreesFor([dp]); // 261201Cl 追加
             dp.SetConvertedProfile(formMain.HorizontalAxisProperty);
             UpdateDependents(dp); // 261201Cl 追加: 背景としてこのプロファイルを参照しているもの (以前は、変える前の背景を引いたまま残った)
             checkBoxRemoveKalpha2.ForeColor = dp.Kalpha2RemovalSkipped ? Color.Red : SystemColors.ControlText; // 261124Cl 追加: この横軸では Kα2 を除去できないことを示す
@@ -269,6 +270,7 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
             setShiftOption(dp);
             //dp.SetConvertedProfile(formMain.HorizontalAxisProperty); // 261124Cl 追加: setShiftOption から移した変換 (従来と同じく各プロファイル 1 回) // 261201Cl 変更前
         }
+        formMain.KeepDegreesFor(dataSetProfile.DataTableProfile.Items); // 261201Cl 追加
         foreach (var dp in LinearProfiles.InReferenceOrder(dataSetProfile.DataTableProfile.Items)) // 261201Cl 変更: 背景に参照されているものを先に変換する
             dp.SetConvertedProfile(formMain.HorizontalAxisProperty);
         formMain.formFitting.RefitIfChanged(); // 261201Cl 追加
@@ -335,8 +337,7 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
                 || dataSetProfile.DataTableProfile.Items.Any(d => ReferenceEquals(d.Profile, dp.BackgroundReferrenceProfile))); // 261201Cl 条件を追加: 一覧に無い参照は引かない
         dp.BackgroundReferrenceScale = numericBoxBackgroundReferrenceScale.Value;
         // 261201Cl 追加: 参照が循環するとき (参照先の背景が、直接または間接に、このプロファイルを参照している) は引かない
-        if (dp.SubtractBackground && dp.BgMode == BackgroundMode.ReferrenceProfile && dp.BackgroundReferrenceProfile != null
-            && LinearProfiles.Dependents(dataSetProfile.DataTableProfile.Items, dp).FirstOrDefault(d => ReferenceEquals(d.Profile, dp.BackgroundReferrenceProfile)) is { } looped)
+        if (LinearProfiles.LoopedBy(dataSetProfile.DataTableProfile.Items, dp) is { } looped)
         {
             dp.SubtractBackground = false;
             var skip = skipEvent;
@@ -466,6 +467,7 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
     internal void ApplyTwoThetaOffset(DiffractionProfile2 dp, bool does, double c0, double c1, double c2)
     {
         (dp.DoesTwoThetaOffset, dp.TwoThetaOffsetCoeff0, dp.TwoThetaOffsetCoeff1, dp.TwoThetaOffsetCoeff2) = (does, c0, c1, c2);
+        formMain.KeepDegreesFor([dp]); // 261201Cl 追加
         dp.SetConvertedProfile(formMain.HorizontalAxisProperty);
         foreach (var d in LinearProfiles.Dependents(dataSetProfile.DataTableProfile.Items, dp))
             d.SetConvertedProfile(formMain.HorizontalAxisProperty);
@@ -833,6 +835,7 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
             var sum = new double[xs.Length];
             var errSq = new double[xs.Length];
             var errN = new int[xs.Length];
+            static bool inRange(Profile q, double x) => q.Pt.Count > 0 && x >= q.Pt[0].X && x <= q.Pt[^1].X; // 261201Cl 追加: 測った範囲の外では、共有の補間が端の誤差を返す
             for (int i = 0; i < dp.Length; i++)
             {
                 var (values, errors) = dp[i].Profile.GetValuesAndErrors(xs);
@@ -842,7 +845,7 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
                 {
                     sum[j] += values[j] / dp.Length;
                     //if (double.IsFinite(errors[j]) && errors[j] != 0) // NaN の σ (測っていない点) は数えない // 261201Cl 変更前: 実測の 0 も数えず、欠測が混じると、測ったものだけの誤差になっていた
-                    if (hasErr && double.IsFinite(errors[j]) && errors[j] >= 0) // 261201Cl 変更
+                    if (hasErr && double.IsFinite(errors[j]) && errors[j] >= 0 && inRange(dp[i].Profile, xs[j])) // 261201Cl 変更
                     {
                         errSq[j] += errors[j] * errors[j];
                         errN[j]++;
@@ -925,7 +928,7 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
             bool isAddition = radioButtonAddition.Checked, isSubtraction = radioButtonSubtraction.Checked,
                 isMultiplication = radioButtonMutiplication.Checked, isDivision = radioButtonDivision.Checked;
             bool hasErr = dp[1].Profile.Err.Count == dp[1].Profile.Pt.Count && dp[1].Profile.Err.Count > 0; // 261201Cl 追加
-            double getErr(double x) => hasErr ? dp[1].Profile.GetErr(x) : double.NaN; // 261201Cl 追加
+            double getErr(double x) => hasErr && x >= dp[1].Profile.Pt[0].X && x <= dp[1].Profile.Pt[^1].X ? dp[1].Profile.GetErr(x) : double.NaN; // 261201Cl 追加 (測った範囲の外も、誤差なしとする)
             for (int j = 0; j < p.Pt.Count; j++)
                 if (isAddition)//足し算
                 {

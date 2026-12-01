@@ -128,6 +128,7 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
         if (TargetCrystal == null)
             return "";
         RefitIfChanged(); // 261201Cl 追加
+        var valid = IsFittedTarget; // 261201Cl 追加: いまの測定に当てはめた結果か (測定が無いときなどは、前の測定の観測値を書かない)
 
         var sb = new StringBuilder();
         //sb.Append("Checked\thkl\tCalculated X\tFunction\tObserved X\tObserved X err (1sigma)\tObserved FWHM\tObserved Intensity\tRwp (%)\r\n"); // 261124Cl 変更前
@@ -152,7 +153,7 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
                 //if (!double.IsNaN(p.XObs)) // 261201Cl 変更前: 測れなかった行は改行も書かず、次の行とつながった
                 //    sb.Append($"{func}\t{p.XObs}\t{p.peakFunction.Xerr}\t{p.peakFunction.Hk}\t{p.observedIntensity}\t{p.peakFunction.Residual * 100}\r\n");
                 // 261201Cl 変更: どの行も 9 列。測れなかった値と、チェックしていない行の観測値 (前の測定のもの) は NaN
-                var o = p.IsFittingChecked ? DataSet.DataTablePeakFittingDataTable.Observed(p) : (X: double.NaN, XErr: double.NaN, FWHM: double.NaN, Intensity: double.NaN, R: double.NaN);
+                var o = p.IsFittingChecked && valid ? DataSet.DataTablePeakFittingDataTable.Observed(p) : (X: double.NaN, XErr: double.NaN, FWHM: double.NaN, Intensity: double.NaN, R: double.NaN);
                 sb.Append($"{func}\t{o.X}\t{o.XErr}\t{o.FWHM}\t{o.Intensity}\t{o.R * 100}\r\n");
             }
         }
@@ -522,11 +523,13 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
         }
         foreach (var p in formMain.dataSet.DataTableCrystal.CheckedItems.SelectMany(c => c.Plane).Where(p => p.IsFittingChecked))
         {
+            h.Add(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(p)); // 面の一覧が作り直されると、観測値は初期値に戻る
             h.Add(p.d);
             h.Add(p.SerchOption);
             h.Add(p.SerchRange);
             h.Add(p.FWHM);
         }
+        h.Add(formMain.HorizontalAxisProperty); // 波長などが変わると、同じ位置でも d が変わる
         h.Add(SerchRangeFactor);
         h.Add(checkBoxPatternDecomposition.Checked);
         h.Add(radioButtonEachCrystal.Checked);
@@ -1705,6 +1708,7 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
         if (TargetCrystal == null || !formMain.dataSet.DataTableCrystal.CheckedItems.Contains(TargetCrystal))
             return;
         RefitIfChanged(); // 261201Cl 追加
+        if (!IsFittedTarget) return; // 261201Cl 追加
 
         //formMain.formCellFinder.dataSet1.Tables[0].Rows.Clear(); // 261201Cl 変更前: 送るものが無くても、両方の表を先に消していた (Simple だけのときは、原子位置探索の手入力が消えた)
         //formMain.formAtomicPositionFinder.dataSet.DataTableDiffractionData.Rows.Clear();

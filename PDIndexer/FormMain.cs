@@ -605,25 +605,30 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
     /// <summary>261201Cl 追加: 逐次解析の間に届いたもの (解析の対象が途中で入れ替わらないように、終わってから処理する)</summary>
     private readonly Queue<(byte[] Bytes, byte[] MacroTrigger)> clipboardQueue = new();
 
-    /// <summary>261201Cl 追加: 逐次解析の間に届いたものを処理する (解析が終わったときに呼ぶ)</summary>
+    private bool receiving; // 261201Cl 追加: 届いたものを処理している途中か (途中で次が届いても、混ざらないように順に処理する)
+
+    /// <summary>261201Cl 追加: 届いたものを、届いた順に 1 つずつ処理する。逐次解析の間は処理しない (解析が終わったときに呼ばれる)</summary>
     internal void ProcessClipboardQueue()
     {
-        while (clipboardQueue.Count > 0 && formSequentialAnalysis is not { Running: true })
+        while (clipboardQueue.Count > 0 && !receiving && formSequentialAnalysis is not { Running: true } && !IsDisposed)
         {
             var (bytes, macroTrigger) = clipboardQueue.Dequeue();
-            try { ReceiveClipboard(bytes, macroTrigger); }
+            receiving = macroTrigger == null; // マクロは長く動くことがあるので、その間に届いたものも受け取る
+            try { ApplyClipboard(bytes, macroTrigger); }
             catch { MessageBox.Show(PdiText.ClipboardFail); }
+            finally { receiving = false; }
         }
     }
 
     /// <summary>261201Cl 追加 (WndProc から分けた): クリップボードで届いた、プロファイル・結晶 (bytes) かマクロの実行の指示 (macroTrigger) を処理する</summary>
     private void ReceiveClipboard(byte[] bytes, byte[] macroTrigger)
     {
-        if (formSequentialAnalysis is { Running: true })
-        {
-            clipboardQueue.Enqueue((bytes, macroTrigger));
-            return;
-        }
+        clipboardQueue.Enqueue((bytes, macroTrigger));
+        ProcessClipboardQueue();
+    }
+
+    private void ApplyClipboard(byte[] bytes, byte[] macroTrigger)
+    {
         if (bytes != null)
         {
             //先頭バイトで判定
@@ -1211,6 +1216,18 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
 
     private void FormMain_FormClosing(object sender, FormClosingEventArgs e)
     {
+        // 261201Cl 追加: 逐次解析の途中では閉じない (途中の格子が結晶リストに保存される)。Windows の終了のときは、格子を開始時のものに戻してから続ける
+        if (formSequentialAnalysis is { Running: true })
+        {
+            if (e.CloseReason is not (CloseReason.WindowsShutDown or CloseReason.TaskManagerClosing))
+            {
+                e.Cancel = true;
+                ShowStatus(Crystallography.Localization.Loc(en: "PDIndexer cannot be closed during the sequential analysis.", ja: "逐次解析の途中では、終了できません。"));
+                return;
+            }
+            formSequentialAnalysis.RestoreCell?.Invoke();
+        }
+
         // 261124Cl 追加: 結晶リストの自動保存を先頭に移し、失敗したら利用者に選ばせる (従来は失敗しても黙って終了し、編集した結晶リストを失った)。
         //   プロファイルを消す前でないと終了を取り消せないので、ここで行う
         if (automaticallySaveTheCrystalListToolStripMenuItem.Checked
@@ -3361,6 +3378,7 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
     private readonly List<string> readWarnings = []; // 261201Cl 追加: 読み込みで知らせること (まとめて読んだ後、所要時間と一緒に出す)
 
     private readonly HashSet<DiffractionProfile2> newProfiles = new(ReferenceEqualityComparer.Instance); // 261201Cl 追加: いま読んでいるもの (表示範囲を決めるため)
+    private bool drawPending; // 261201Cl 追加: 一覧に加えたが、まだ表示に反映していないものがあるか
     private bool readingMany; // 261201Cl 追加: 複数のファイルを続けて読んでいる途中か
 
     /// <summary>261201Cl 追加: 読み込みで知らせることを、状態欄に出す (続けて読んでいるときは、全部読んだ後にも残す)</summary>
@@ -3381,6 +3399,14 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         {
             readingMany = false;
             newProfiles.Clear();
+            if (axisStale) // まとめて読んでいる間に横軸が替わったときは、前からあるものも換算し直す
+                horizontalAxisUserControl_AxisPropertyChanged();
+            if (drawPending) // 最後のファイルを読めなかったときも、それまでに読んだものを表示する
+            {
+                SetDrawRangeLimit();
+                ResetDrawRange();
+                UpdateAfterAdding();
+            }
         }
     }
 
@@ -3415,17 +3441,7 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         }
         SkipDrawing = skipAxisPropertyChangedEvent = false;
 
-        var count = dataSet.DataTableProfile.Rows.Count; // 261201Cl 追加
         readProfile(fileNames[^1], showFormDataConverter);
-        if (axisStale) // 261201Cl 追加: まとめて読んでいる間に横軸が替わったときは、前からあるものも換算し直す
-            horizontalAxisUserControl_AxisPropertyChanged();
-        else if (!showFormDataConverter && dataSet.DataTableProfile.Rows.Count == count) // 261201Cl 追加: 最後のファイルを読めなかったときも、それまでに読んだものを表示する
-        {
-            SetDrawRangeLimit();
-            ResetDrawRange();
-            InitializeCrystalPlane();
-            Draw();
-        }
 
         if (fileNames.Length > 1)
             bindingSourceProfile.Position -= fileNames.Length - 1;
@@ -3634,7 +3650,7 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                             if (pts.Count == 0) continue;
                             dp.Add(new DiffractionProfile2
                             {
-                                Name = $"{Path.GetFileNameWithoutExtension(fileName)} - {EdxReader.DetectorName(histograms[n].Channel)}",
+                                Name = $"{Path.GetFileNameWithoutExtension(fileName)} - {(histograms[n].Channel < EdxReader.Unnumbered ? $"ch{histograms[n].Channel:00}" : $"histogram {n + 1}")}",
                                 SourceProfile = new Profile { Pt = pts },
                             });
                         }
@@ -4153,6 +4169,17 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
 
     #region プロファイルのチェックボックスへの追加
 
+    /// <summary>261201Cl 追加 (AddProfileToCheckedListBox から分けた): プロファイルを加えた後の表示の更新</summary>
+    private void UpdateAfterAdding()
+    {
+        drawPending = false;
+        InitializeCrystalPlane(); //描画する結晶面の設定
+        Draw();                     //プロファイル描画
+        SetFormEOS();           //EOS画面の描画
+        formFitting.ChangeCrystalFromMainForm();//formFittingの更新
+        SetFormCrystal(false);
+    }
+
     /// <summary>
     /// 新しいDiffractionProfileをチェックリストボックスに加える
     /// </summary>
@@ -4209,14 +4236,7 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                     horizontalAxisUserControl.TofTimeUnit = dp.SrcProperty.TofTimeUnit;
             }
             // 261201Cl 追加: 2θ の補正は度の式なので、補正のある測定が (加えるものか、一覧に) あるときは、横軸を度にする
-            if (AxisMode == HorizontalAxis.Angle && horizontalAxisUserControl.TwoThetaUnit != AngleUnitEnum.Degree
-                && (HasTwoThetaOffset(dp) || radioButtonMultiProfileMode.Checked && dataSet.DataTableProfile.Items.Any(HasTwoThetaOffset)))
-            {
-                horizontalAxisUserControl.TwoThetaUnit = AngleUnitEnum.Degree;
-                WarnRead(Crystallography.Localization.Loc(
-                    en: "The axis was set to degrees, because a profile has a 2θ calibration (which is defined in degrees).",
-                    ja: "2θ の補正 (度で決められています) のある測定があるので、横軸を度にしました。"));
-            }
+            KeepDegreesFor(radioButtonMultiProfileMode.Checked ? dataSet.DataTableProfile.Items.Append(dp) : [dp]);
             }
             finally { followingAxis = false; }
             if (axisStale && !skipAxisPropertyChangedEvent && radioButtonMultiProfileMode.Checked) // 261201Cl 追加: 換算を止めている間に横軸が替わっていたら、前からあるものを先に換算し直す
@@ -4245,15 +4265,12 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
             if (changePos)
                 bindingSourceProfile.Position = dataSet.DataTableProfile.Items.Count - 1;
 
+            drawPending = !isDrawn; // 261201Cl 追加
             if (isDrawn)
             {
                 SetDrawRangeLimit();//描画範囲の上限、下限を設定
                 ResetDrawRange(); //描画範囲をリセット
-                InitializeCrystalPlane(); //描画する結晶面の設定	
-                Draw();                     //プロファイル描画
-                SetFormEOS();           //EOS画面の描画
-                formFitting.ChangeCrystalFromMainForm();//formFittingの更新
-                SetFormCrystal(false);
+                UpdateAfterAdding(); // 261201Cl 変更: まとめ読みの後始末と共通にした
             }
         }
         else
@@ -4496,7 +4513,7 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
 
         if (bindingSourceCrystal.List.Count > 0)
             bindingSourceCrystal.Position = 0;
-        InitializeCrystalPlane(); //描画する結晶面の設定					
+        InitializeCrystalPlane(); //描画する結晶面の設定				
         Draw();                     //プロファイル描画
     }
 
@@ -5037,7 +5054,8 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
             // 261124Cl 変更: 定波長の FXYE は 2θ をセンチ度で書く。表示中の 2θ の単位からセンチ度へ換算する。2θ・TOF 以外の横軸では書き出さない
             double div;
             if (AxisMode == HorizontalAxis.NeutronTOF)
-                div = 1;
+                //div = 1; // 261201Cl 変更前: ns で表示していると、1000 倍の値を書いていた
+                div = AxisProperty.TofTimeUnit == TimeUnitEnum.NanoSecond ? 1E-3 : 1; // 261201Cl 変更: TOF は µs で書く
             else if (AxisMode == HorizontalAxis.Angle)
                 div = AxisProperty.TwoThetaUnit switch
                 {
@@ -5174,6 +5192,16 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         en: "The energy axis for neutrons is not available now, because the conversion is not correct. Please use TOF or d.",
         ja: "中性子のエネルギー軸は、換算が正しくないため、いまは使えません。TOF か d を使ってください。");
     internal void WarnNeutronEnergy() => MessageBox.Show(this, NeutronEnergyText, "PDIndexer", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+
+    /// <summary>261201Cl 追加: 2θ の補正のある測定があるときは、横軸の 2θ を度にする (補正の式は度のもの)</summary>
+    internal void KeepDegreesFor(IEnumerable<DiffractionProfile2> profiles)
+    {
+        if (AxisMode != HorizontalAxis.Angle || horizontalAxisUserControl.TwoThetaUnit == AngleUnitEnum.Degree || !profiles.Any(HasTwoThetaOffset)) return;
+        horizontalAxisUserControl.TwoThetaUnit = AngleUnitEnum.Degree;
+        WarnRead(Crystallography.Localization.Loc(
+            en: "The axis was set to degrees, because a profile has a 2θ calibration (which is defined in degrees).",
+            ja: "2θ の補正 (度で決められています) のある測定があるので、横軸を度にしました。"));
+    }
 
     private static bool HasTwoThetaOffset(DiffractionProfile2 d) => d.DoesTwoThetaOffset && (d.TwoThetaOffsetCoeff0 != 0 || d.TwoThetaOffsetCoeff1 != 0 || d.TwoThetaOffsetCoeff2 != 0);
 
