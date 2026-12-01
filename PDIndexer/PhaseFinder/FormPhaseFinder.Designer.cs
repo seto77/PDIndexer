@@ -393,7 +393,7 @@ namespace PDIndexer
             buttonClearManual.Name = "buttonClearManual";
             buttonClearManual.Size = new Size(75, 25);
             buttonClearManual.TabIndex = 2;
-            buttonClearManual.Text = "全て削除";
+            buttonClearManual.Text = "すべて削除";
             buttonClearManual.UseVisualStyleBackColor = true;
             buttonClearManual.Click += buttonClearManual_Click;
             //
