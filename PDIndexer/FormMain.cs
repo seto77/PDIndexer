@@ -3540,6 +3540,7 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                         formDataConverter.AxisMode = HorizontalAxis.EnergyXray;
                     if (accepted) formDataConverter.GetEdxSettings(EdxSettings, channels);
                     (formDataConverter.LowEnergyCutoff, formDataConverter.LowEnergyCutoffValue) = otherCutoff; // nxs の閾値を、次に読む別の形式に使わない
+                    formDataConverter.VisibleCalibrationHistory = false;
                 }
                 if (accepted)
                 {

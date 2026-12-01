@@ -16,6 +16,8 @@ public partial class FormDataConverter : FormBase //260604Cl Form→FormBase (F1
         InitializeComponent();
         EDXDetectorNumber = 1; // 261201Cl 変更: 欄を作ってから
         HelpPage = "2-pattern-profiles"; //260604Cl 追加: F1で該当オンラインマニュアルを開く
+        buttonCalibrationHistory.Text = FormCalibrationHistory.Title; // 261201Cl 追加
+        buttonCalibrationHistory.Visible = false; // 261201Cl 追加: nxs のときだけ出す (SetEdxSettings)
     }
 
     public HorizontalAxisProperty HorizontalAxisProperty
@@ -183,6 +185,31 @@ public partial class FormDataConverter : FormBase //260604Cl Form→FormBase (F1
         }
         LowEnergyCutoff = settings.CutoffEnabled;
         LowEnergyCutoffValue = settings.Cutoff;
+        (edxChannels, calibrationPath, calibrationHeading) = (channels, settings.CalibrationPath ?? "", settings.CalibrationHeading ?? "");
+        buttonCalibrationHistory.Visible = true;
+    }
+
+    /// <summary>261201Cl 追加: いま欄に出している検出器の番号と、較正履歴のファイル・見出し (確定するまでの控え)</summary>
+    private int[] edxChannels = [];
+    private string calibrationPath = "", calibrationHeading = "";
+
+    /// <summary>261201Cl 追加: 較正履歴のボタンは nxs のときだけ出す</summary>
+    internal bool VisibleCalibrationHistory { set => buttonCalibrationHistory.Visible = value; }
+
+    /// <summary>261201Cl 追加: 較正履歴のファイルから係数を選ぶ。ファイルにある検出器の、番号の合う行だけに入れる (この画面で OK を押すまで確定しない)</summary>
+    private void buttonCalibrationHistory_Click(object sender, System.EventArgs e)
+    {
+        var valid = edxChannels.Where((_, i) => edxChannels.Length == 1 || EDXControls[i].Valid).ToArray();
+        using var f = new FormCalibrationHistory(calibrationPath, calibrationHeading, edxChannels, valid);
+        if (f.ShowDialog(this) == DialogResult.OK) ApplyCalibration(f.FilePath, f.Heading, f.Coefficients);
+    }
+
+    internal void ApplyCalibration(string path, string heading, IReadOnlyDictionary<int, double[]> coefficients)
+    {
+        (calibrationPath, calibrationHeading) = (path, heading);
+        for (int i = 0; i < EDXControls.Count && i < edxChannels.Length; i++)
+            if (coefficients.TryGetValue(edxChannels[i], out var egc))
+                EDXControls[i].EGC = egc;
     }
 
     /// <summary>261201Cl 追加: 欄の値を、検出器の番号ごとに settings に入れる。ファイルに無い検出器の値は残す。1 台のときは有効/無効の欄が無いので、保存された値を変えない</summary>
@@ -197,6 +224,7 @@ public partial class FormDataConverter : FormBase //260604Cl Form→FormBase (F1
         settings.Detectors = [.. detectors.Values.OrderBy(d => d.Channel)];
         settings.CutoffEnabled = LowEnergyCutoff;
         settings.Cutoff = LowEnergyCutoffValue;
+        (settings.CalibrationPath, settings.CalibrationHeading) = (calibrationPath, calibrationHeading); // 261201Cl 追加
     }
 
     public void SetProperty(FileProperty property)
