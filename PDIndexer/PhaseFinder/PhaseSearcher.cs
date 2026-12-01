@@ -8,14 +8,16 @@ using System.Threading.Tasks;
 
 namespace PDIndexer;
 
-/// <summary>261201Cl 追加 (試作): 「結晶相検索」の検索の条件。観測した d (nm)、許容差と伸縮は比率。
-/// Ranked は、登録の強い線ほど一致の重みを大きくするか (登録の順位は Cu Kα の X 線の強度なので、角度分散の X 線のときだけ)</summary>
-internal record FindRequest(double[] D, double Tolerance, double Stretch, byte[] Required, byte[] Excluded, bool Ranked = true);
+/// <summary>261201Cl 追加 (試作): 「結晶相検索」の検索の条件。観測した d (nm)、許容差と伸縮は比率、Range は測定の範囲の d (nm)。
+/// Ranked は、登録の強い線ほど一致の重みを大きくするか (登録の強さは X 線のものなので、角度分散の X 線のときだけ)。Cod は、COD の登録も検索するか</summary>
+internal record FindRequest(double[] D, double Tolerance, double Stretch, byte[] Required, byte[] Excluded, bool Ranked = true, (double Min, double Max)? Range = null, bool Cod = false);
 
 /// <summary>261201Cl 追加 (試作): 候補の 1 つの相。名前と空間群 (番号) が同じ登録をまとめたもの。Members は順位の順 (先頭が、この相を代表する登録)</summary>
 internal class FindPhase
 {
     public string Name;
+    /// <summary>同じ相とみなすための鍵 (名前と空間群)</summary>
+    public string Key;
     public List<FindCandidate> Members = [];
     /// <summary>ほかの候補に比べて見込みが小さいので、普段は表に出さない</summary>
     public bool Minor;
@@ -40,26 +42,49 @@ internal class FindCandidate
     public double Score;
 }
 
-/// <summary>261201Cl 追加 (試作): 位置の照合による検索 (画面に依存しない)。登録の d は各結晶の強い線 最大 16 本</summary>
+/// <summary>261201Cl 追加 (試作): 結晶相検索 (画面に依存しない)。登録の線 (PowderLines) を、観測したピークの位置・実測のプロファイルと照合する</summary>
 internal class PhaseSearcher
 {
-    /// <summary>D は d の大きい順、Rank はその線の強さの順位 (0 が最強)</summary>
-    private record Entry(float[] D, byte[] Rank, byte[] Elements, string Name, short Sym, string Key);
+    /// <summary>登録 1 件。D・I は線の符号 (PowderLines)。線が無いとき (古い形式) は、Old に d (nm) の大きい順、Rank にその強さの順位 (0 が最強)</summary>
+    private class Entry
+    {
+        public ushort[] D;
+        public byte[] I;
+        public float[] Old;
+        public byte[] Rank, Elements;
+        public string Name, Key;
+        public short Sym;
+    }
     private readonly Entry[] entries;
     /// <summary>登録の中身 (直列化したもの)。作った時点の参照を持つので、後で一覧の行が消えたり替わったりしても、別の結晶を指さない</summary>
     private readonly byte[][] data;
+    private const int OldMax = 1000, KeepMax = 30000;
+    /// <summary>この番号から後は COD の登録</summary>
+    public int CodStart { get; }
+    public bool HasCod => CodStart < data.Length;
 
-    public PhaseSearcher(byte[][] data, CancellationToken token)
+    /// <summary>lines は線の符号 (登録と同じ順)。null の所・足りない所は、登録の d (強い 16 本) で絞ってから、線をその場で計算する。codStart 番から後は COD の登録 (負なら無い)</summary>
+    public PhaseSearcher(byte[][] data, (ushort[] D, byte[] I)[] lines, CancellationToken token, int codStart = -1)
     {
         this.data = data;
+        CodStart = codStart < 0 ? data.Length : codStart;
+        var keys = new ConcurrentDictionary<string, string>(); // 同じ鍵の文字列を、1 つだけ持つ
         entries = new Entry[data.Length];
         Parallel.For(0, data.Length, new ParallelOptions { CancellationToken = token }, i =>
         {
             var c = Get(i);
-            if (c?.d == null || c.d.Length == 0) return;
-            var el = (c.atoms ?? []).Select(a => a.AtomNo == 255 ? (byte)1 : a.AtomNo).Distinct().OrderBy(z => z).ToArray(); // 255 は重水素
+            var (d, strength) = lines != null && i < lines.Length ? lines[i] : (null, null);
+            if (c == null || d == null && (c.d == null || c.d.Length == 0)) return;
+            var e = entries[i] = new Entry
+            {
+                D = d, I = strength, Name = c.name ?? "", Sym = c.sym,
+                Elements = [.. (c.atoms ?? []).Select(a => a.AtomNo == 255 ? (byte)1 : a.AtomNo).Distinct().OrderBy(z => z)], // 255 は重水素
+                Key = PhaseKey(c.name, c.sym),
+            };
+            e.Key = keys.GetOrAdd(e.Key, e.Key);
+            if (d != null) return;
             var order = Enumerable.Range(0, c.d.Length).OrderByDescending(k => c.d[k]).ToArray(); // c.d は、計算強度の強い順
-            entries[i] = new Entry([.. order.Select(k => c.d[k])], [.. order.Select(k => (byte)k)], el, c.name ?? "", c.sym, $"{NameKey(c.name ?? "")}|{SymmetryStatic.Symmetries[c.sym].SpaceGroupNumber}");
+            (e.Old, e.Rank) = ([.. order.Select(k => c.d[k])], [.. order.Select(k => (byte)k)]);
         });
     }
 
@@ -70,93 +95,161 @@ internal class PhaseSearcher
         return System.Text.RegularExpressions.Regex.IsMatch(name, "[a-z]{3}") ? name.ToLowerInvariant() : name;
     }
 
+    /// <summary>同じ相とみなすための鍵: 名前と空間群の番号</summary>
+    public static string PhaseKey(string name, int sym) => $"{NameKey(name ?? "")}|{SymmetryStatic.Symmetries[sym].SpaceGroupNumber}";
+
     public Crystal2 Get(int index) => Crystal2.Deserialize(data[index]);
 
-    /// <summary>位置の照合。2 本以上 (検索に用いたピークが 1 本だけなら 1 本) 合った登録を、相にまとめて返す。Total は登録の数、Passed は元素の条件を通った登録の数</summary>
-    public (List<FindPhase> Phases, int Passed, int Total) Find(FindRequest q, IProgress<double> progress, CancellationToken token)
+    private static bool Pass(Entry e, FindRequest q)
     {
-        var obs = q.D.Where(d => double.IsFinite(d) && d > 0).OrderByDescending(d => d).ToArray();
-        if (obs.Length == 0 || !(q.Tolerance > 0)) return ([], 0, 0);
-        int need = Math.Min(2, obs.Length), done = 0, passed = 0;
-        var hits = new FindCandidate[entries.Length];
-        Parallel.For(0, entries.Length, new ParallelOptions { CancellationToken = token }, i =>
-        {
-            if (Interlocked.Increment(ref done) % 1000 == 0) progress?.Report((double)done / entries.Length);
-            var e = entries[i];
-            if (e == null || e.Elements.Length == 0 && (q.Required.Length > 0 || q.Excluded.Length > 0)) return;
-            foreach (var z in q.Required) if (Array.IndexOf(e.Elements, z) < 0) return;
-            foreach (var z in e.Elements) if (Array.IndexOf(q.Excluded, z) >= 0) return;
-            Interlocked.Increment(ref passed);
-
-            var best = Match(obs, e.D, 1, q.Tolerance);
-            double scale = 1;
-            if (q.Stretch > 0)
-            {// 伸縮: 観測と登録の組が許容差に入る倍率の区間の端を試す (区間の重なりはどれかの端を含むので、本数の最大を落とさない)。最後に、合った組の最小二乗で倍率を整える
-                foreach (var o in obs)
-                    foreach (var d in e.D)
-                    {
-                        double a = o / d, s1 = Math.Max(1 - q.Stretch, a / (1 + q.Tolerance)), s2 = Math.Min(1 + q.Stretch, a / (1 - q.Tolerance));
-                        if (s1 > s2) continue;
-                        var (m1, m2) = (Match(obs, e.D, s1, q.Tolerance), Match(obs, e.D, s2, q.Tolerance));
-                        if (Better(m1, best)) (best, scale) = (m1, s1);
-                        if (Better(m2, best)) (best, scale) = (m2, s2);
-                    }
-                if (best.K >= need)
-                    for (int n = 0; n < 3; n++)
-                    {
-                        var s = Refine(obs, e.D, scale, q.Tolerance, q.Stretch);
-                        var m = Match(obs, e.D, s, q.Tolerance);
-                        if (!Better(m, best)) break;
-                        (best, scale) = (m, s);
-                    }
-            }
-            if (best.K < need) return;
-            double weight = 0;
-            Span<bool> used = stackalloc bool[e.D.Length]; // 登録の 1 本は、1 回だけ使う
-            foreach (var o in obs)
-            {
-                int line = -1;
-                for (int j = 0; j < e.D.Length; j++)
-                    if (!used[j] && Math.Abs(o / (e.D[j] * scale) - 1) <= q.Tolerance * (1 + 1e-9) && (line < 0 || e.Rank[j] < e.Rank[line])) line = j;
-                if (line < 0) continue;
-                used[line] = true;
-                weight += 1 / (1 + e.Rank[line] / 4.0);
-            }
-            hits[i] = new FindCandidate { Index = i, Name = e.Name, Sym = e.Sym, Matched = best.K, Used = obs.Length, Deviation = Math.Sqrt(best.Q / best.K), Scale = scale, Weight = weight / obs.Length };
-        });
-        token.ThrowIfCancellationRequested();
-
-        var found = hits.Where(h => h != null).ToList();
-        return (Group(found, q, null), passed, found.Count);
+        if (e == null || e.Elements.Length == 0 && (q.Required.Length > 0 || q.Excluded.Length > 0)) return false;
+        foreach (var z in q.Required) if (Array.IndexOf(e.Elements, z) < 0) return false;
+        foreach (var z in e.Elements) if (Array.IndexOf(q.Excluded, z) >= 0) return false;
+        return true;
     }
 
-    /// <summary>点数を付けて、名前と空間群が同じ登録を 1 つの相にまとめる。相の順位は、その中で一番上の登録の順位
+    /// <summary>検索。verifier があれば (単色 X 線の 2θ)、すべての登録の線を実測のプロファイルと照合する。無ければ位置だけ。
+    /// Total は候補の登録の数、Passed は元素の条件を通った登録の数、Verified は照合したか</summary>
+    public (List<FindPhase> Phases, int Passed, int Total, bool Verified) Find(FindRequest q, ProfileVerifier verifier, IProgress<double> progress, CancellationToken token)
+    {
+        var obs = q.D.Where(d => double.IsFinite(d) && d > 0).OrderByDescending(d => d).ToArray();
+        if (obs.Length == 0 || !(q.Tolerance > 0)) return ([], 0, 0, false);
+        int done = 0, passed = 0, count = q.Cod ? entries.Length : CodStart;
+        var hits = new FindCandidate[count];
+        var byPosition = verifier == null;
+        // 倍率 (符号の差) を、許容誤差の幅ごとに試す
+        double step = PowderLines.Step * Math.Log(1 + q.Tolerance);
+        int steps = (int)Math.Ceiling(PowderLines.Step * Math.Log(1 + q.Stretch) / step - 1e-9);
+        FindCandidate evaluate(int i, ushort[] d, byte[] intensity)
+        {
+            FindCandidate best = null;
+            for (int z = 0; z <= 2 * steps; z++)
+            {
+                var offset = (z % 2 == 0 ? -(z / 2) : (z + 1) / 2) * step; // 0, +1, −1, +2, −2, … (同じ点数なら、伸縮の小さい方)
+                var r = verifier.Evaluate(d, intensity, offset, steps > 0);
+                if (!(r.Agreement > 0)) continue;
+                var score = (double)r.Matched / obs.Length + 2 * r.Agreement - 0.25 * r.Deviation;
+                if (best != null && score <= best.Score) continue;
+                best = new FindCandidate { Index = i, Name = entries[i].Name, Sym = entries[i].Sym, Matched = r.Matched, Used = obs.Length, Deviation = r.Deviation * q.Tolerance, Scale = steps > 0 ? Math.Exp((offset + r.Ratio) / PowderLines.Step) : 1, Agreement = r.Agreement, Score = score };
+            }
+            return best;
+        }
+        Parallel.For(0, count, new ParallelOptions { CancellationToken = token }, i =>
+        {
+            if (Interlocked.Increment(ref done) % 1000 == 0) progress?.Report((double)done / count);
+            var e = entries[i];
+            if (!Pass(e, q)) return;
+            Interlocked.Increment(ref passed);
+            hits[i] = !byPosition && e.D != null ? evaluate(i, e.D, e.I) : FindByPosition(i, e, obs, q);
+        });
+        token.ThrowIfCancellationRequested();
+        if (!byPosition)
+        {// 線を持っていない登録: 位置の上位だけ、線を計算して照合する
+            var old = Enumerable.Range(0, hits.Length).Where(i => hits[i] != null && entries[i].D == null).OrderByDescending(i => PositionScore(hits[i], q)).ToArray();
+            foreach (var i in old.Skip(OldMax)) hits[i] = null;
+            Parallel.ForEach(old.Take(OldMax), new ParallelOptions { CancellationToken = token }, i =>
+            {
+                var (d, s) = OldLines(i);
+                hits[i] = d == null ? null : evaluate(i, d, s);
+            });
+            token.ThrowIfCancellationRequested();
+            if (!hits.Any(h => h != null)) return Find(q, null, progress, token); // どの候補も計算できない・合わないときは、位置だけ
+        }
+        var found = hits.Where(h => h != null).ToList();
+        foreach (var c in found) if (byPosition) c.Score = PositionScore(c, q);
+        return (Group(found, q, !byPosition), passed, found.Count, !byPosition);
+    }
+
+    private readonly ConcurrentDictionary<int, (ushort[] D, byte[] I)> oldLines = [];
+    private (ushort[] D, byte[] I) OldLines(int index) => oldLines.GetOrAdd(index, i => PowderLines.Make(Get(i)));
+
+    /// <summary>位置だけの点数: 一致した割合 − ずれ + 登録の強い線に当たる度合い。登録の強さの順位を使えないときは、本数の多い順・ずれの小さい順</summary>
+    private static double PositionScore(FindCandidate c, FindRequest q)
+        => q.Ranked ? (double)c.Matched / c.Used - 0.25 * c.Deviation / q.Tolerance + 0.5 * c.Weight : c.Matched - Math.Min(0.5, 0.4 * c.Deviation / q.Tolerance);
+
+    /// <summary>位置の照合。使う線は、登録の、測定の範囲で強い 16 本 (線を持たない登録では、登録の d)。2 本以上 (検索に用いたピークが 1 本だけなら 1 本) 合えば返す</summary>
+    private FindCandidate FindByPosition(int index, Entry e, double[] obs, FindRequest q)
+    {
+        int need = Math.Min(2, obs.Length);
+        var (lines, ranks) = e.D != null ? Strong(e.D, e.I, q.Range, q.Stretch) : (e.Old, e.Rank);
+        if (lines.Length == 0) return null;
+        var best = Match(obs, lines, 1, q.Tolerance);
+        double scale = 1;
+        if (q.Stretch > 0)
+        {// 伸縮: 観測と登録の組が許容差に入る倍率の区間の端を試す (区間の重なりはどれかの端を含むので、本数の最大を落とさない)。最後に、合った組の最小二乗で倍率を整える
+            foreach (var o in obs)
+                foreach (var d in lines)
+                {
+                    double a = o / d, s1 = Math.Max(1 - q.Stretch, a / (1 + q.Tolerance)), s2 = Math.Min(1 + q.Stretch, a / (1 - q.Tolerance));
+                    if (s1 > s2) continue;
+                    var (m1, m2) = (Match(obs, lines, s1, q.Tolerance), Match(obs, lines, s2, q.Tolerance));
+                    if (Better(m1, best)) (best, scale) = (m1, s1);
+                    if (Better(m2, best)) (best, scale) = (m2, s2);
+                }
+            if (best.K >= need)
+                for (int n = 0; n < 3; n++)
+                {
+                    var s = Refine(obs, lines, scale, q.Tolerance, q.Stretch);
+                    var m = Match(obs, lines, s, q.Tolerance);
+                    if (!Better(m, best)) break;
+                    (best, scale) = (m, s);
+                }
+        }
+        if (best.K < need) return null;
+        double weight = 0;
+        Span<bool> used = stackalloc bool[lines.Length]; // 登録の 1 本は、1 回だけ使う
+        foreach (var o in obs)
+        {
+            int line = -1;
+            for (int j = 0; j < lines.Length; j++)
+                if (!used[j] && Math.Abs(o / (lines[j] * scale) - 1) <= q.Tolerance * (1 + 1e-9) && (line < 0 || ranks[j] < ranks[line])) line = j;
+            if (line < 0) continue;
+            used[line] = true;
+            weight += 1 / (1 + ranks[line] / 4.0);
+        }
+        return new FindCandidate { Index = index, Name = e.Name, Sym = e.Sym, Matched = best.K, Used = obs.Length, Deviation = Math.Sqrt(best.Q / best.K), Scale = scale, Weight = weight / obs.Length };
+    }
+
+    /// <summary>測定の範囲で強い 16 本の d (nm、大きい順) と、強さの順位</summary>
+    private static (float[] D, byte[] Rank) Strong(ushort[] d, byte[] intensity, (double Min, double Max)? range, double stretch)
+    {
+        var (min, max) = range ?? (0, double.PositiveInfinity);
+        var strong = Enumerable.Range(0, d.Length).Select(j => (D: PowderLines.Spacing(d[j]), I: intensity[j])).Where(z => z.D * (1 + stretch) >= min && z.D * (1 - stretch) <= max)
+            .OrderBy(z => z.I).Take(16).Select((z, k) => (z.D, Rank: (byte)k)).OrderByDescending(z => z.D).ToArray(); // 符号の小さい方が強い
+        return ([.. strong.Select(z => (float)z.D)], [.. strong.Select(z => z.Rank)]);
+    }
+
+    /// <summary>高さを比べられないとき (EDX など) に、既知の相で説明できるピーク: 測定の範囲で強い 16 本のどれかと、位置が合うもの</summary>
+    public static double[] ExplainedByPosition(double[] d, IEnumerable<(ushort[] D, byte[] I)> known, FindRequest q)
+    {
+        var lines = known.Where(k => k.D != null).SelectMany(k => Strong(k.D, k.I, q.Range, 0).D).ToArray();
+        return [.. d.Where(o => lines.Any(l => Math.Abs(o / l - 1) <= q.Tolerance))];
+    }
+
+    /// <summary>名前と空間群が同じ登録を 1 つの相にまとめる。相の順位は、その中で一番上の登録の順位
     /// 261201Cl 変更 (作者): 以前は、元素と格子の近さまで同じものだけをまとめていたので、組成や温度の違う登録が何行も並んだ</summary>
-    private List<FindPhase> Group(IEnumerable<FindCandidate> candidates, FindRequest q, List<FindPhase> before)
+    private List<FindPhase> Group(List<FindCandidate> candidates, FindRequest q, bool verified)
     {
         var list = new List<FindPhase>();
         var phases = new Dictionary<string, FindPhase>();
-        bool verified = before != null;
-        // 点数 = 一致した割合 − ずれ + (照合したら、整合度。していなければ、登録の強い線に当たる度合い)。係数は、模擬の混合物で決めた (設計 §18)
-        // 登録の強さの順位を使えないときは、本数の多い順・ずれの小さい順のまま
-        foreach (var c in candidates)
-            c.Score = !verified && !q.Ranked ? c.Matched - Math.Min(0.5, 0.4 * c.Deviation / q.Tolerance)
-                : (double)c.Matched / c.Used - 0.25 * c.Deviation / q.Tolerance + (verified ? double.IsNaN(c.Agreement) ? 0 : 2 * c.Agreement : 0.5 * c.Weight);
-        foreach (var c in candidates.OrderByDescending(c => c.Score).ThenByDescending(c => c.Matched).ThenBy(c => Math.Abs(c.Scale - 1)).ThenBy(c => c.Index))
+        foreach (var c in candidates.OrderByDescending(c => c.Score).ThenByDescending(c => c.Matched).ThenBy(c => Math.Abs(c.Scale - 1)).ThenBy(c => c.Index).Take(KeepMax))
         {
             var key = entries[c.Index].Key;
             if (!phases.TryGetValue(key, out var phase))
-                list.Add(phases[key] = phase = new FindPhase { Name = c.Name });
+                list.Add(phases[key] = phase = new FindPhase { Name = c.Name, Key = key });
             phase.Members.Add(c);
         }
+        if (list.Count == 0) return list;
         if (verified)
-        {// 見込みの小さい相: 整合度が最良の 1/8 未満で、総合でも位置だけでも上位でないもの (微量な相を落とさないように、緩くしている)
-            var top = before.Take(10).Select(p => entries[p.Members[0].Index].Key).ToHashSet();
-            double best = candidates.Max(m => double.IsNaN(m.Agreement) ? 0 : m.Agreement);
+        {// 見込みの小さい相: 整合度が最良の 1/8 未満で、総合 20 位・位置 10 位にも入らないもの (微量な相を落とさないように、緩くしている)
+            var top = new HashSet<string>();
+            foreach (var c in candidates.OrderByDescending(c => (double)c.Matched / c.Used - 0.25 * c.Deviation / q.Tolerance))
+                if (top.Add(entries[c.Index].Key) && top.Count == 10) break;
+            double best = candidates.Max(m => m.Agreement);
             for (int i = 20; i < list.Count; i++)
                 list[i].Minor = !list[i].Members.Any(m => m.Agreement >= best / 8) && !top.Contains(entries[list[i].Members[0].Index].Key);
         }
-        else if (candidates.FirstOrDefault()?.Used > 3)
+        else if (candidates[0].Used > 3)
         {// 照合していなければ、一致が最多の半分未満 (ピークが 3 本以下のときは隠さない)
             int most = list.Max(p => p.Members.Max(m => m.Matched));
             foreach (var p in list) p.Minor = !p.Members.Any(m => m.Matched * 2 >= most);
@@ -165,40 +258,27 @@ internal class PhaseSearcher
     }
 
     private readonly ConcurrentDictionary<(double Wave, WaveSource Source, double MinD), ConcurrentDictionary<int, (double D, double I)[]>> lineCaches = [];
-    private const int VerifyMax = 1000, MaxCaches = 4;
+    private const int MaxCaches = 4;
 
-    /// <summary>線の位置と強度 (測定の範囲、その波長)。一度計算したものは使い回す。計算できなければ null</summary>
-    public (double D, double I)[] Lines(int index, double wave, WaveSource source, double minD) => lineCaches.GetOrAdd((wave, source, minD), _ => []).GetOrAdd(index, k =>
+    /// <summary>線の位置と強度 (構造から計算。測定の範囲、その波長)。一度計算したものは使い回す。計算できなければ null。候補を描くときと、採用した相を差し引くときに使う</summary>
+    public (double D, double I)[] Lines(int index, double wave, WaveSource source, double minD)
+    {
+        if (!lineCaches.ContainsKey((wave, source, minD)) && lineCaches.Count >= MaxCaches) lineCaches.Clear();
+        return lineCaches.GetOrAdd((wave, source, minD), _ => []).GetOrAdd(index, k => Lines(Get(k), wave, source, minD));
+    }
+
+    public static (double D, double I)[] Lines(Crystal2 c, double wave, WaveSource source, double minD) => Lines(Crystal2.GetCrystal(c), wave, source, minD);
+
+    /// <summary>cry の面の一覧は、計算したものに替わる</summary>
+    public static (double D, double I)[] Lines(Crystal cry, double wave, WaveSource source, double minD)
     {
         try
         {
-            var cry = Crystal2.GetCrystal(Get(k));
             cry.SetPlanes(1000, minD, true, true, false, true, HorizontalAxis.d, 1e-4, wave);
             cry.SetPeakIntensity(source, WaveColor.Monochrome, wave, null);
             return [.. cry.Plane.Where(p => p.Intensity > 0.002 && double.IsFinite(p.Intensity)).Select(p => (p.d, p.Intensity))];
         }
         catch { return null; }
-    });
-
-    /// <summary>位置の照合の上位を、プロファイルと照合して、並べ直す</summary>
-    public List<FindPhase> Verify(List<FindPhase> phases, FindRequest q, ProfileVerifier verifier, WaveSource source, IProgress<double> progress, CancellationToken token)
-    {
-        var minD = verifier.MinD / (1 + q.Stretch);
-        if (!lineCaches.ContainsKey((verifier.Wave, source, minD)) && lineCaches.Count >= MaxCaches) lineCaches.Clear();
-        var all = phases.SelectMany(p => p.Members).OrderByDescending(c => c.Score).ToArray();
-        int done = 0, n = Math.Min(all.Length, VerifyMax);
-        var agreements = new double[n];
-        Array.Fill(agreements, double.NaN);
-        Parallel.For(0, n, new ParallelOptions { CancellationToken = token }, i =>
-        {
-            if (Lines(all[i].Index, verifier.Wave, source, minD) is { Length: > 0 } lines)
-                agreements[i] = verifier.Agree(lines, all[i].Scale).Agreement;
-            if (Interlocked.Increment(ref done) % 20 == 0) progress?.Report((double)done / n);
-        });
-        token.ThrowIfCancellationRequested();
-        if (!agreements.Any(a => a > 0)) return phases; // どの候補も計算できない・差が付かないときは、位置の順位のまま
-        for (int i = 0; i < n; i++) all[i].Agreement = agreements[i];
-        return Group(all, q, phases);
     }
 
     private static bool Better((int K, double Q) a, (int K, double Q) b) => a.K > b.K || a.K == b.K && a.Q < b.Q - 1e-12;

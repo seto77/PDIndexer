@@ -29,7 +29,10 @@ public partial class FormPhaseFinder : FormBase
     private class FindResult
     {
         public string Signature;
+        /// <summary>検索の条件 (D は、既知の相のピークを除いた残り)</summary>
         public FindRequest Request;
+        /// <summary>チェックした結晶で説明できるので、検索に使わなかったピークの d (nm)</summary>
+        public double[] Explained = [];
         public List<FindPhase> Phases;
         public int Passed, Total;
         /// <summary>プロファイルと照合したときの、照合の器と線源 (照合していなければ null)</summary>
@@ -50,6 +53,10 @@ public partial class FormPhaseFinder : FormBase
         public bool Manual;
         /// <summary>自動で検出した d (nm)。null は未検出</summary>
         public double[] Auto;
+        /// <summary>自動で検出した d (強い順)。Auto より多い (既知の相のピークを除いた後の補充に使う)</summary>
+        public double[] Pool;
+        /// <summary>一度は検索したか (その後は、条件を変えるたびに自動で検索し直す)</summary>
+        public bool Searched;
         /// <summary>自分で選んだ d (nm)</summary>
         public List<double> Hand = [];
         public int HandSelected = -1;
@@ -71,6 +78,15 @@ public partial class FormPhaseFinder : FormBase
     private FormPeriodicTable periodicTable;
     private CancellationTokenSource searching;
     private bool skipEvent, replacing, detailsOpen, syncing;
+    /// <summary>いま走っている検索が、自動の検索し直しか (画面の操作を止めず、前の結果も出したままにする)</summary>
+    private bool updating;
+    /// <summary>自動の検索し直しが、続けて 1 秒を超えた回数 (2 回で、自動では検索しなくなる。「検索」を押せば戻る)</summary>
+    private int slow;
+    /// <summary>自動の検索し直しを予約した (または走らせた) 条件</summary>
+    private string scheduled;
+    /// <summary>「チェックした結晶のピークを除く」を、自分で切り替えたか</summary>
+    private bool knownTouched;
+    private int knownShown = -1;
     private readonly Dictionary<(int Index, double Scale), Crystal> addedCrystals = [];
     private int detailsHeight;
     private string added = "";
@@ -132,6 +148,11 @@ public partial class FormPhaseFinder : FormBase
         ColumnStretch.ToolTipText = "Scaling of the candidate lattice to fit the observation";
         ColumnAgreement.HeaderText = "Agreement";
         ColumnAgreement.ToolTipText = "0 to 100. How much of the heights of the peaks used in the search the phase covers,\nminus the expected lines that are missing in the profile.\nLines hidden by other peaks are not penalized.\nIt is neither a probability nor a phase fraction, and cannot be compared between profiles.";
+        checkBoxLive.Text = "Search again whenever something changes";
+        toolTip.SetToolTip(checkBoxLive, "After the first search, search again automatically whenever\r\nthe peaks, elements, etc. are changed. When a search takes\r\nmore than 1 s, it is not repeated automatically (press 'Search').");
+        checkBoxCod.Text = "Search COD, too";
+        toolTip.SetToolTip(checkBoxCod, "Search COD (about 500,000 entries) in addition to AMCSD\r\n(minerals etc.). The first use takes time to download and\r\nload it. It is shared with the 'Crystal parameter' window.");
+        toolTip.SetToolTip(checkBoxKnown, "Do not use the peaks explained by the crystals checked in\r\nthe crystal list (phases already added, pressure standards,\r\netc.), and look for the next phase with the other peaks.\r\nThe marks of the excluded peaks become hollow.");
         checkBoxVerify.Text = "Compare the lines of candidates with the profile";
         toolTip.SetToolTip(checkBoxVerify, "Calculate the diffraction lines and intensities of the\r\ncandidates, and rank them by whether the expected lines\r\nare in the profile (only for profiles measured in 2θ\r\nwith monochromatic X-rays). Turn it off when the intensities are\r\nnot reliable, e.g. strong preferred orientation.");
         linkLabelMore.Text = "More";
@@ -168,6 +189,8 @@ public partial class FormPhaseFinder : FormBase
         else
         {
             Cancel();
+            timerLive.Stop();
+            scheduled = null;
             Picking = replacing = false;
             Select(null);
             if (periodicTable is { Visible: true }) periodicTable.Visible = false;
@@ -247,6 +270,7 @@ public partial class FormPhaseFinder : FormBase
                 (s.Auto, s.AutoResult) = (null, null);
                 changed = true;
             }
+            if (knownShown != KnownState()) changed = true; // 結晶リストのチェックや格子が変わった
             if (Picking && !formMain.IsProfileShown(target)) // 見えていない曲線には拾わせない
             {
                 Picking = false;
@@ -303,7 +327,7 @@ public partial class FormPhaseFinder : FormBase
         }
         else
             return false; // 右ドラッグの拡大と中ドラッグの移動は、メイン画面が行う
-        Select(null, false);
+        if (!LiveReady) Select(null, false);
         added = message = "";
         UpdateView();
         formMain.Draw();
@@ -361,10 +385,13 @@ public partial class FormPhaseFinder : FormBase
             }
         }
 
-        // 検索に用いるピーク: 曲線の少し上に、塗りつぶした円 (手動選択で選んでいるものは、外側に輪を付ける)
+        // 検索に用いるピーク: 曲線の少し上に、塗りつぶした円 (手動選択で選んでいるものは、外側に輪を付ける)。チェックした結晶で説明できるので除いたものは、白抜き
         var pt = target.Profile.Pt;
         var offset = formMain.ProfileOffset(target);
-        foreach (var (d, i) in Peaks.Select((d, i) => (d, i)))
+        var result = Result is { } res && (res.Signature == Signature() || Waiting) ? res : null;
+        bool near(double p, double q) => Math.Abs(p / q - 1) < 1e-9;
+        var marks = State.Manual || result == null ? Peaks : [.. Peaks.Concat(result.Request.D.Where(d => !Peaks.Any(p => near(p, d))))];
+        foreach (var (d, i) in marks.Select((d, i) => (d, i)))
         {
             var x = HorizontalAxisConverter.ConvertFromD(d, axis);
             if (!double.IsFinite(x) || x <= formMain.LowerX || x >= formMain.UpperX || pt.Count == 0) continue;
@@ -372,7 +399,14 @@ public partial class FormPhaseFinder : FormBase
             var y = k < 0 ? pt[^1].Y : k == 0 ? pt[0].Y : pt[k - 1].Y + (pt[k].Y - pt[k - 1].Y) * (x - pt[k - 1].X) / (pt[k].X - pt[k - 1].X);
             var p = formMain.ConvToPicBoxCoord(x, y + offset);
             float cy = Math.Max(Picking ? BannerHeight + 8 : 8, Math.Min(p.Y, bottom) - 10);
-            g.FillEllipse(Brushes.Firebrick, p.X - 4.5F, cy - 4.5F, 9, 9);
+            if (result != null && result.Explained.Any(e => near(e, d)))
+            {
+                using var hollow = new Pen(Color.Firebrick, 1.5F);
+                g.FillEllipse(Brushes.White, p.X - 4, cy - 4, 8, 8);
+                g.DrawEllipse(hollow, p.X - 4, cy - 4, 8, 8);
+            }
+            else
+                g.FillEllipse(Brushes.Firebrick, p.X - 4.5F, cy - 4.5F, 9, 9);
             if (State.Manual && i == State.HandSelected)
             {
                 using var ring = new Pen(Color.Firebrick, 1.5F);
@@ -484,7 +518,7 @@ public partial class FormPhaseFinder : FormBase
 
     private void conditionChanged()
     {
-        Select(null, false);
+        if (!LiveReady) Select(null, false);
         added = message = "";
         UpdateView();
         formMain.Draw();
@@ -529,6 +563,8 @@ public partial class FormPhaseFinder : FormBase
     {
         if (skipEvent) return;
         if (sender == checkBoxVerify) Select(null);
+        if (sender == checkBoxKnown) knownTouched = true;
+        if (sender == checkBoxLive) slow = 0;
         if (sender == comboBoxSensitivity && State != null)
             (State.Auto, State.AutoResult) = (null, null);
         replacing = false;
@@ -537,12 +573,30 @@ public partial class FormPhaseFinder : FormBase
     #endregion
 
     #region 検索
-    private string Signature() => string.Join(" ", Peaks.Select(d => d.ToString("R"))) + $"|{Tolerance}|{Stretch}|{string.Join(",", Required)}|{string.Join(",", Excluded)}|{checkBoxVerify.Checked}";
+    private string Signature() => string.Join(" ", Peaks.Select(d => d.ToString("R"))) + $"|{Tolerance}|{Stretch}|{string.Join(",", Required)}|{string.Join(",", Excluded)}|{checkBoxVerify.Checked}|{checkBoxCod.Checked}|{KnownState()}";
+
+    /// <summary>結晶リストでチェックした結晶 (原子があって、線の強度を計算できるもの)</summary>
+    private Crystal[] CheckedCrystals => [.. formMain.dataSet.DataTableCrystal.CheckedItems.Where(c => c?.Atoms is { Length: > 0 })];
+
+    private static int KnownKey(Crystal c)
+    {
+        var h = new HashCode();
+        h.Add(c.A); h.Add(c.B); h.Add(c.C); h.Add(c.Alpha); h.Add(c.Beta); h.Add(c.Gamma); h.Add(c.SymmetrySeriesNumber);
+        foreach (var a in c.Atoms) { h.Add(a.AtomicNumber); h.Add(a.X); h.Add(a.Y); h.Add(a.Z); h.Add(a.Occ); }
+        return h.ToHashCode();
+    }
+
+    /// <summary>チェックした結晶の状態 (除かないときは 0、チェックした結晶が無ければ 1)</summary>
+    private int KnownState() => !checkBoxKnown.Checked ? 0 : CheckedCrystals is { Length: > 0 } known ? known.Aggregate(17, (h, c) => HashCode.Combine(h, KnownKey(c))) : 1;
+
+    private readonly Dictionary<(int Key, double Wave, double MinD), (double D, double I)[]> knownLines = [];
+    private readonly Dictionary<int, (ushort[] D, byte[] I)> knownCodes = [];
 
     private void Cancel()
     {
         searching?.Cancel();
         searching = null;
+        updating = false;
     }
 
     private void buttonStop_Click(object sender, EventArgs e)
@@ -559,57 +613,124 @@ public partial class FormPhaseFinder : FormBase
         buttonFind_Click(sender, e);
     }
 
+    #region 条件を変えるたびに自動で検索
+    /// <summary>条件が変わったら、自動で検索し直すか (検索の用意ができていて、一度は検索した、または手動で選んだピークがある)</summary>
+    private bool LiveReady => checkBoxLive.Checked && finder != null && (!checkBoxCod.Checked || finder.HasCod) && slow < 2 && Visible && !replacing && State is { } s && (s.Manual ? s.Hand.Count > 0 : s.Searched)
+        && periodicTable is not { Visible: true } && formMain.formSequentialAnalysis is not { Running: true };
+
+    /// <summary>自動の検索し直しを待っているか (その間は、前の結果を出したままにする)</summary>
+    private bool Waiting => LiveReady && (searching == null || updating) && (updating || timerLive.Enabled);
+
+    private async void timerLive_Tick(object sender, EventArgs e)
+    {
+        timerLive.Stop();
+        if (LiveReady && (searching == null || updating)) await Search(true);
+    }
+    #endregion
+
     private async void buttonFind_Click(object sender, EventArgs e)
     {
-        if (State is not { } s || searching != null) return;
-        Picking = replacing = false;
-        added = message = "";
-        Select(null, false);
+        if (searching != null && !updating) return;
+        slow = 0;
+        await Search(false);
+    }
+
+    /// <summary>live は、条件が変わったので自動で検索し直すとき (画面の状態を変えず、前の結果も新しい結果が出るまで残す)</summary>
+    private async Task Search(bool live)
+    {
+        if (State is not { } s) return;
+        Cancel();
+        timerLive.Stop();
+        if (!live)
+        {
+            Picking = replacing = false;
+            added = message = "";
+            Select(null, false);
+        }
         var cts = searching = new CancellationTokenSource();
+        updating = live;
         bool manual = s.Manual;
+        var watch = System.Diagnostics.Stopwatch.StartNew();
         progressBar.Style = ProgressBarStyle.Marquee;
-        UpdateView();
-        formMain.Draw();
+        if (!live)
+        {
+            UpdateView();
+            formMain.Draw();
+        }
         try
         {
+            async Task<double[]> detect(int sensitivity)
+            {// 強い順
+                var (pt, axis, max, sigma) = (LinearPoints(), formMain.HorizontalAxisProperty, sensitivities[sensitivity].Max, sensitivities[sensitivity].Sigma);
+                var found = await Task.Run(() => PeakDetector.Detect(pt, 3 * max, sigma));
+                return [.. found.Select(x => HorizontalAxisConverter.ConvertToD(x, axis)).Where(d => double.IsFinite(d) && d > 0)];
+            }
+            var max = manual ? int.MaxValue : sensitivities[comboBoxSensitivity.SelectedIndex].Max;
             if (!manual && s.Auto == null)
             {
-                var (pt, axis, sensitivity) = (LinearPoints(), formMain.HorizontalAxisProperty, comboBoxSensitivity.SelectedIndex);
-                var (max, sigma) = sensitivities[sensitivity];
-                var found = await Task.Run(() => PeakDetector.Detect(pt, max, sigma));
+                var sensitivity = comboBoxSensitivity.SelectedIndex;
+                var found = await detect(sensitivity);
                 if (cts.IsCancellationRequested) return;
-                s.Auto = [.. found.Select(x => HorizontalAxisConverter.ConvertToD(x, axis)).Where(d => double.IsFinite(d) && d > 0).OrderByDescending(d => d)];
-                s.Sensitivity = sensitivity;
+                (s.Pool, s.Auto, s.Sensitivity) = (found, [.. found.Take(max).OrderByDescending(d => d)], sensitivity);
                 formMain.Draw();
             }
+            if (!manual) s.Searched = true;
             if (Peaks.Length == 0)
             {
                 message = L.Loc(en: "No peak was found. Raise the sensitivity, or use 'Manual'.", ja: "ピークが見つかりません。「検出感度」を上げるか、「手動選択」で選んでください。");
                 return;
             }
-            var request = new FindRequest(Peaks, Tolerance, Stretch, Required, Excluded, MonochromaticXray);
-            string signature = Signature();
-            if (finder == null)
+            if (finder == null || checkBoxCod.Checked && !finder.HasCod)
             {
                 var prepared = await PrepareFinder(cts.Token);
                 if (cts.IsCancellationRequested) return;
-                finder ??= prepared;
+                finder = prepared;
                 UpdateView();
             }
-            var progress = new Progress<double>(v => { if (searching == cts) { progressBar.Style = ProgressBarStyle.Continuous; progressBar.Value = Math.Clamp((int)(v * 100), 0, 100); } });
-            var (phases, passed, total) = await Task.Run(() => finder.Find(request, progress, cts.Token));
+            string signature = Signature();
+            var known = checkBoxKnown.Checked ? CheckedCrystals : [];
+            var basis = known.Length == 0 ? [] : s.Auto != null ? s.Pool : await detect(1);
             if (cts.IsCancellationRequested) return;
-            var result = new FindResult { Signature = signature, Request = request, Phases = phases, Passed = passed, Total = total };
-            if (checkBoxVerify.Checked && phases.Count > 0 && AnglePoints() is { Length: > 50 } points)
-            {// プロファイルとの照合 (2θ で測定した単色のプロファイルだけ)
-                var source = target.SrcProperty.WaveSource;
-                var wave = target.SrcProperty.WaveLength;
-                var masks = MaskedAngles();
-                var (verifier, verified) = await Task.Run(() => { var v = new ProfileVerifier(points, wave, request.D, request.Tolerance, masks); return (v, v.Usable ? finder.Verify(phases, request, v, source, progress, cts.Token) : null); });
-                if (cts.IsCancellationRequested) return;
-                if (verified != null && verified != phases) (result.Phases, result.Verifier, result.Source) = (verified, verifier, source);
+            var all = known.Length > 0 && !manual ? s.Pool : Peaks; // 既知の相のピークを除いたら、次に強いピークで補う
+            var request = new FindRequest(all, Tolerance, Stretch, Required, Excluded, MonochromaticXray, SpacingRange(), checkBoxCod.Checked);
+            var progress = new Progress<double>(v => { if (searching == cts && !live) { progressBar.Style = ProgressBarStyle.Continuous; progressBar.Value = Math.Clamp((int)(v * 100), 0, 100); } });
+            var points = checkBoxVerify.Checked ? AnglePoints() : null; // プロファイルとの照合 (単色の X 線で、2θ で測定したプロファイルだけ)
+            var source = target.SrcProperty.WaveSource;
+            var wave = target.SrcProperty.WaveLength;
+            var masks = MaskedAngles();
+            var keys = known.Select(c => PhaseSearcher.PhaseKey(c.Name, c.SymmetrySeriesNumber)).ToHashSet();
+            var copies = known.Select(c => (Key: KnownKey(c), Copy: new Crystal(c))).ToArray(); // 計算は別のスレッドなので、写しを渡す
+            var search = finder;
+            var result = await Task.Run(() =>
+            {
+                var v = points is { Length: > 50 } ? new ProfileVerifier(points, wave, request.D, request.Tolerance, masks) : null;
+                if (v is { Usable: false }) v = null;
+                double[] explained = [];
+                if (copies.Length > 0)
+                {
+                    explained = v != null ? v.Subtract(copies.Select(c => get(knownLines, (c.Key, wave, v.MinD), () => PhaseSearcher.Lines(c.Copy, wave, source, v.MinD))).ToArray(), basis)
+                        : PhaseSearcher.ExplainedByPosition(all, copies.Select(c => get(knownCodes, c.Key, () => PowderLines.Make(c.Copy))).ToArray(), request);
+                    var left = all.Where(d => !explained.Any(e => Math.Abs(e / d - 1) < 1e-9)).Take(max).OrderByDescending(d => d).ToArray();
+                    request = request with { D = left };
+                    v?.Keep(left);
+                }
+                var (phases, passed, total, verified) = search.Find(request, v, progress, cts.Token);
+                foreach (var p in phases) p.Minor |= keys.Contains(p.Key); // 既に分かっている相は、次の相の候補としては、普段は出さない
+                return new FindResult { Signature = signature, Request = request, Explained = explained, Phases = phases, Passed = passed, Total = total, Verifier = verified ? v : null, Source = source };
+            });
+            if (cts.IsCancellationRequested) return;
+            if (live) slow = watch.ElapsedMilliseconds > 1000 ? slow + 1 : 0;
+            var old = manual ? s.HandResult : s.AutoResult;
+            if (live && old != null)
+            {// 開いていた相と、選んでいた候補は、新しい結果でも保つ
+                foreach (var p in result.Phases)
+                    if (old.Expanded.Any(o => o.Key == p.Key)) result.Expanded.Add(p);
+                result.ShowMinor = old.ShowMinor;
             }
+            var phase = selected == null ? null : old?.Phases.FirstOrDefault(p => p.Members.Contains(selected));
             if (manual) s.HandResult = result; else s.AutoResult = result;
+            if (phase != null && result.Phases.FirstOrDefault(p => p.Key == phase.Key) is { } same)
+                Select((dataGridViewResult.SelectedRows.Count == 1 && dataGridViewResult.SelectedRows[0].Tag is ResultRow { Child: true } ? same.Members.FirstOrDefault(m => m.Index == selected.Index) : same.Members[0]), false);
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) { if (searching == cts) message = ex.Message; }
@@ -618,8 +739,19 @@ public partial class FormPhaseFinder : FormBase
             if (searching == cts) // 取り消された古い検索は、いまの画面に触らない
             {
                 searching = null;
+                updating = false;
                 UpdateView();
                 formMain.Draw();
+            }
+        }
+
+        static TValue get<TKey, TValue>(Dictionary<TKey, TValue> cache, TKey key, Func<TValue> make)
+        {
+            lock (cache)
+            {
+                if (cache.TryGetValue(key, out var v)) return v;
+                if (cache.Count > 100) cache.Clear();
+                return cache[key] = make();
             }
         }
     }
@@ -634,6 +766,18 @@ public partial class FormPhaseFinder : FormBase
         if (!MonochromaticXray) return null;
         var axis = formMain.HorizontalAxisProperty;
         return [.. LinearPoints().Select(p => new PointD(ToAngle(p.X, axis), p.Y)).Where(p => double.IsFinite(p.X)).OrderBy(p => p.X).DistinctBy(p => p.X)];
+    }
+
+    /// <summary>測定の範囲の d (nm)</summary>
+    private (double Min, double Max)? SpacingRange()
+    {
+        var pt = target.Profile.Pt;
+        if (pt.Count == 0) return null;
+        var axis = formMain.HorizontalAxisProperty;
+        double a = HorizontalAxisConverter.ConvertToD(pt[0].X, axis), b = HorizontalAxisConverter.ConvertToD(pt[^1].X, axis);
+        if (!(a > 0)) a = double.PositiveInfinity; // 2θ = 0 など
+        if (!(b > 0)) b = double.PositiveInfinity;
+        return (Math.Min(a, b), Math.Max(a, b));
     }
 
     private double ToAngle(double x, HorizontalAxisProperty axis) => 2 * Math.Asin(target.SrcProperty.WaveLength / 2 / HorizontalAxisConverter.ConvertToD(x, axis)) * 180 / Math.PI;
@@ -662,7 +806,7 @@ public partial class FormPhaseFinder : FormBase
         if (row >= 0 && row < dataGridViewResult.Rows.Count) dataGridViewResult.FirstDisplayedScrollingRowIndex = row;
     }
 
-    /// <summary>AMCSD を読み込み (まだなら)、検索用の索引を作る。AMCSD は「結晶パラメーター」の画面と共用する</summary>
+    /// <summary>AMCSD (と、指定されていれば COD) を読み込み (まだなら)、検索の用意をする。データベースは「結晶パラメーター」の画面と共用する</summary>
     private async Task<PhaseSearcher> PrepareFinder(CancellationToken token)
     {
         var db = formMain.formCrystal.crystalDatabaseControl;
@@ -681,8 +825,29 @@ public partial class FormPhaseFinder : FormBase
             finally { db.ProgressChanged -= changed; }
             if (!hasAmcsd()) throw new InvalidOperationException(L.Loc(en: "AMCSD could not be loaded.", ja: "AMCSD を読み込めませんでした。"));
         }
-        var data = Enumerable.Range(0, db.Table.Count).Where(i => db.Table.GetDataType(i) == (byte)Crystal2.DataType.AMCSD).Select(i => (byte[])db.Table.Rows[i][0]).ToArray();
-        return await Task.Run(() => new PhaseSearcher(data, token), token);
+        byte[][] rows(Crystal2.DataType type) => [.. Enumerable.Range(0, db.Table.Count).Where(i => db.Table.GetDataType(i) == (byte)type).Select(i => (byte[])db.Table.Rows[i][0])];
+        byte[][] cod = [];
+        if (checkBoxCod.Checked)
+        {
+            cod = rows(Crystal2.DataType.COD);
+            if (cod.Length == 0)
+            {
+                db.COD_Checked = false; // 前の読み込みが失敗していたときも、読み直す
+                db.COD_Checked = true; // 読み込みが始まる (手元に無ければ、取得するか尋ねる)
+                while (!db.Enabled) await Task.Delay(100, token);
+                cod = rows(Crystal2.DataType.COD);
+            }
+            if (cod.Length == 0)
+            {
+                skipEvent = true;
+                checkBoxCod.Checked = false;
+                skipEvent = false;
+                throw new InvalidOperationException(L.Loc(en: "COD could not be loaded.", ja: "COD を読み込めませんでした。"));
+            }
+        }
+        var amcsd = rows(Crystal2.DataType.AMCSD);
+        var progress = new Progress<double>(v => { if (searching != null && finder == null) { progressBar.Style = ProgressBarStyle.Continuous; progressBar.Value = Math.Clamp((int)(v * 100), 0, 100); } });
+        return await Task.Run(() => new PhaseSearcher([.. amcsd, .. cod], PowderLines.MakeAll(amcsd, progress, token), token, amcsd.Length), token);
     }
     #endregion
 
@@ -823,7 +988,7 @@ public partial class FormPhaseFinder : FormBase
             return;
         }
         var c2 = finder.Get(c.Index);
-        previewLines = [.. c2.d.Select(d => ((double)d, 0.2, LineState.Undecided))]; // 先に登録の 16 本を出し、計算できたら強度つきの線に替える
+        previewLines = [.. (c2.d ?? []).Select(d => ((double)d, 0.2, LineState.Undecided))]; // 先に登録の 16 本を出し、計算できたら強度つきの線に替える
         if (draw) formMain.Draw();
         double dMin = Peaks.DefaultIfEmpty(0.1).Min() * 0.9 / c.Scale, wave = formMain.WaveLength;
         var (waveSource, color) = (formMain.WaveSource, formMain.WaveColor);
@@ -867,6 +1032,12 @@ public partial class FormPhaseFinder : FormBase
         }
         Select(null, false);
         formMain.formCrystal.AddCrystal(cry);
+        if (!knownTouched) // 追加した相のピークを除いて、次の相を探せるように
+        {
+            skipEvent = true;
+            checkBoxKnown.Checked = true;
+            skipEvent = false;
+        }
         added = c.Name;
         skipEvent = true;
         dataGridViewResult.ClearSelection();
@@ -888,13 +1059,37 @@ public partial class FormPhaseFinder : FormBase
         b.ForeColor = next ? SystemColors.ControlLightLight : SystemColors.ControlText;
     }
 
+    /// <summary>表に出している結果 (同じなら、表を作り直さない)</summary>
+    private FindResult tableResult;
+    private bool tableValid;
+    private int? tableLimit;
+    private bool? tableMinor;
+
     private void UpdateView(bool rows = true)
     {
         if (formMain == null || IsDisposed) return;
         var (s, r, peaks, busy) = (State, Result, Peaks, searching != null);
         bool has = s != null, stale = r != null && r.Signature != Signature(), editing = periodicTable is { Visible: true };
-        bool valid = r != null && !stale && !busy && !editing;
+        busy &= !updating;
+        // 条件が変わっていれば、少し待って自動で検索し直す
+        if (LiveReady && !busy && (r == null || stale))
+        {
+            if (scheduled != Signature())
+            {
+                scheduled = Signature();
+                timerLive.Stop();
+                timerLive.Start();
+            }
+        }
+        else
+        {
+            timerLive.Stop();
+            scheduled = null;
+        }
+        bool waiting = Waiting && (r == null || stale);
+        bool valid = r != null && !busy && !editing && (!stale || waiting);
         bool zero = valid && r.Phases.Count == 0;
+        knownShown = KnownState();
         if (selected != null && (!valid || !r.Phases.Any(p => p.Members.Contains(selected))))
         {// 表から消えた候補は、仮表示も追加もできない
             Select(null, false);
@@ -924,6 +1119,10 @@ public partial class FormPhaseFinder : FormBase
         buttonClearManual.Visible = has && s.Hand.Count > 0 && !Picking;
         buttonPick.Enabled = !busy && shown && !editing;
         buttonClearManual.Enabled = !busy;
+        int known = has ? CheckedCrystals.Length : 0;
+        checkBoxKnown.Visible = known > 0;
+        checkBoxKnown.Enabled = !busy;
+        checkBoxKnown.Text = L.Loc(en: $"Exclude peaks of the checked crystals ({known})", ja: $"チェックした結晶 ({known}) のピークを除く");
 
         buttonElements.Enabled = has && !busy && !Picking;
         labelElements.Text = ElementSummary();
@@ -939,11 +1138,14 @@ public partial class FormPhaseFinder : FormBase
         if (comboBoxStretch.SelectedIndex != 0) differ.Add(L.Loc(en: $"scaling {comboBoxStretch.Text}", ja: $"伸縮 {comboBoxStretch.Text}"));
         if (comboBoxSensitivity.SelectedIndex != 1) differ.Add(L.Loc(en: $"sensitivity {comboBoxSensitivity.Text}", ja: $"感度 {comboBoxSensitivity.Text}"));
         if (!checkBoxVerify.Checked) differ.Add(L.Loc(en: "no comparison with the profile", ja: "照合なし"));
+        if (!checkBoxLive.Checked) differ.Add(L.Loc(en: "no automatic search", ja: "自動の検索なし"));
+        if (checkBoxCod.Checked) differ.Add(L.Loc(en: "with COD", ja: "COD も検索"));
         labelDetails.Text = differ.Count == 0 ? L.Loc(en: "default", ja: "既定") : string.Join(L.Loc(en: ", ", ja: "、"), differ);
 
         int n = r?.Phases.Count ?? 0, m = r?.Request.D.Length ?? 0;
         var list = r?.Shown ?? [];
-        labelResult.Text = !has ? "" : busy ? (finder == null ? L.Loc(en: "Preparing the database", ja: "データベースを準備中") : L.Loc(en: "Searching", ja: "検索中")) : r == null ? ""
+        labelResult.Text = !has ? "" : busy ? (finder == null || checkBoxCod.Checked && !finder.HasCod ? L.Loc(en: "Preparing the database", ja: "データベースを準備中") : L.Loc(en: "Searching", ja: "検索中")) : r == null ? ""
+            : waiting ? L.Loc(en: "Updating", ja: "更新中")
             : stale ? L.Loc(en: "The conditions have changed", ja: "条件が変わりました")
             : n == 0 ? L.Loc(en: $"No candidates, {count(m)}", ja: $"候補なし、ピーク {m} 本")
             : list.Count > r.Limit ? L.Loc(en: $"Top {r.Limit} of {list.Count} phases, {count(m)}", ja: $"候補 {list.Count} 相のうち上位 {r.Limit} 相、ピーク {m} 本")
@@ -953,8 +1155,9 @@ public partial class FormPhaseFinder : FormBase
         linkLabelMinor.Text = minor == 0 ? "" : r.ShowMinor ? L.Loc(en: "Hide less likely ones", ja: "見込みの小さい相を隠す") : L.Loc(en: $"Show {minor} less likely", ja: $"ほかの {minor} 相も表示");
         linkLabelMore.Visible = valid && list.Count > r.Limit;
         progressBar.Visible = busy;
-        if (rows)
+        if (rows && (r != tableResult || valid != tableValid || r?.Limit != tableLimit || r?.ShowMinor != tableMinor))
         {
+            (tableResult, tableValid, tableLimit, tableMinor) = (r, valid, r?.Limit, r?.ShowMinor);
             dataGridViewResult.Rows.Clear();
             if (valid)
                 dataGridViewResult.Rows.AddRange([.. list.Take(r.Limit).SelectMany(p => r.Expanded.Contains(p) ? p.Members.Select(m => new ResultRow(p, m, true)).Prepend(new ResultRow(p, p.Members[0], false)) : [new ResultRow(p, p.Members[0], false)]).Select(MakeRow)]);
@@ -967,6 +1170,7 @@ public partial class FormPhaseFinder : FormBase
                 if (!syncing) formMain.Draw();
             }
         }
+        else if (rows && selected == null && dataGridViewResult.SelectedRows.Count > 0) dataGridViewResult.ClearSelection();
         ColumnStretch.Visible = r != null && r.Request.Stretch > 0;
         ColumnAgreement.Visible = r?.Verifier != null;
 
@@ -979,7 +1183,7 @@ public partial class FormPhaseFinder : FormBase
         buttonAdd.Enabled = CanAdd(selected);
 
         SetNext(buttonPick, has && s.Manual && s.Hand.Count == 0 && !busy);
-        SetNext(buttonFind, buttonFind.Enabled && (r == null || stale));
+        SetNext(buttonFind, buttonFind.Enabled && (r == null || stale) && !waiting);
         SetNext(buttonRetry, canRetry);
         SetNext(buttonAdd, buttonAdd.Enabled);
 
@@ -990,13 +1194,14 @@ public partial class FormPhaseFinder : FormBase
             : message != "" ? message
             : Picking ? L.Loc(en: "Ctrl+click (or double-click) peaks of the profile to add them. Press Esc to finish.", ja: "プロファイルのピークを Ctrl+クリック (またはダブルクリック) で追加します。Esc で終了します。")
             : replacing ? L.Loc(en: "Your manual selection will be replaced with the automatic peaks.", ja: "現在の手動選択を、自動検出の結果に置き換えます。")
-            : added != "" ? L.Loc(en: $"{added} was added to the crystal list.", ja: $"{added} を結晶リストに追加しました。")
+            : added != "" ? (valid && r.Explained.Length > 0 ? L.Loc(en: $"{added} was added to the crystal list. The candidates are for the peaks other than those with hollow marks.", ja: $"{added} を結晶リストに追加しました。候補は、白抜きの印のピークを除いて検索したものです。") : L.Loc(en: $"{added} was added to the crystal list.", ja: $"{added} を結晶リストに追加しました。"))
             : !shown ? L.Loc(en: "This profile is not shown. Check it in the profile list.", ja: "このプロファイルは表示されていません。プロファイルリストでチェックしてください。")
             : s.Manual && s.Hand.Count == 0 ? L.Loc(en: "Press 'Pick on profile', or select 'Automatic'.", ja: "「プロファイル上で選ぶ」を押すか、「自動検出」を選んでください。")
-            : stale ? L.Loc(en: "The conditions have changed. Press 'Search' again.", ja: "条件が変わりました。もう一度「検索」を押してください。")
+            : stale && !waiting ? L.Loc(en: "The conditions have changed. Press 'Search' again.", ja: "条件が変わりました。もう一度「検索」を押してください。")
             : selected != null && !buttonAdd.Enabled ? L.Loc(en: $"{selected.Name} is already in the crystal list.", ja: $"{selected.Name} は、結晶リストに追加済みです。")
             : selected != null ? L.Loc(en: $"The diffraction lines of {selected.Name}{(scaled == "" ? "" : $" (lattice scaled by {scaled})")} are shown. Press 'Add to crystal list' to keep it.", ja: $"{selected.Name} の回折線を{(scaled == "" ? "" : $"、格子を {scaled} 伸縮して")}表示しています。残すには「結晶リストに追加」を押してください。")
-            : zero ? (r.Passed == 0 ? L.Loc(en: "No crystal satisfies the specified elements. Please review them.", ja: "元素の指定に合う結晶がありません。指定を見直してください。")
+            : zero ? (m == 0 ? L.Loc(en: "All the peaks are explained by the crystals checked in the crystal list.", ja: "すべてのピークが、結晶リストでチェックした結晶で説明できます。")
+                : r.Passed == 0 ? L.Loc(en: "No crystal satisfies the specified elements. Please review them.", ja: "元素の指定に合う結晶がありません。指定を見直してください。")
                 : m > 1 ? L.Loc(en: "No candidate matches two or more peaks.", ja: "2 本以上のピークが一致する候補はありません。") : L.Loc(en: "No candidate matches the peak.", ja: "ピークが一致する候補はありません。"))
             : r != null ? L.Loc(en: "Select a candidate to show its diffraction lines on the profile. ▸ opens the entries of the phase.", ja: "候補を選ぶと、プロファイルに回折線を表示します。▸ を押すと、その相の登録を開きます。")
             : s.Manual ? L.Loc(en: "Press 'Search' to find candidates by the positions of the selected peaks.", ja: "「検索」を押すと、選んだピークの位置から候補を検索します。")

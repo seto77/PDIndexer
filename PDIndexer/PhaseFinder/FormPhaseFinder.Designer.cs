@@ -82,6 +82,10 @@ namespace PDIndexer
             labelPreview = new Label();
             buttonAdd = new Button();
             labelGuide = new Label();
+            checkBoxKnown = new CheckBox();
+            checkBoxLive = new CheckBox();
+            checkBoxCod = new CheckBox();
+            timerLive = new System.Windows.Forms.Timer(components);
             toolTip = new ToolTip(components);
             tableLayoutPanelRoot.SuspendLayout();
             tableLayoutPanelTarget.SuspendLayout();
@@ -205,11 +209,13 @@ namespace PDIndexer
             tableLayoutPanelPeaks.Controls.Add(radioButtonManual, 0, 1);
             tableLayoutPanelPeaks.Controls.Add(labelManualCount, 1, 1);
             tableLayoutPanelPeaks.Controls.Add(tableLayoutPanelPick, 0, 2);
+            tableLayoutPanelPeaks.Controls.Add(checkBoxKnown, 0, 5);
             tableLayoutPanelPeaks.Dock = DockStyle.Fill;
             tableLayoutPanelPeaks.Location = new Point(6, 18);
             tableLayoutPanelPeaks.Margin = new Padding(0);
             tableLayoutPanelPeaks.Name = "tableLayoutPanelPeaks";
-            tableLayoutPanelPeaks.RowCount = 5;
+            tableLayoutPanelPeaks.RowCount = 6;
+            tableLayoutPanelPeaks.RowStyles.Add(new RowStyle());
             tableLayoutPanelPeaks.RowStyles.Add(new RowStyle());
             tableLayoutPanelPeaks.RowStyles.Add(new RowStyle());
             tableLayoutPanelPeaks.RowStyles.Add(new RowStyle());
@@ -217,6 +223,19 @@ namespace PDIndexer
             tableLayoutPanelPeaks.RowStyles.Add(new RowStyle());
             tableLayoutPanelPeaks.Size = new Size(320, 148);
             tableLayoutPanelPeaks.TabIndex = 0;
+            //
+            // checkBoxKnown
+            //
+            checkBoxKnown.AutoSize = true;
+            tableLayoutPanelPeaks.SetColumnSpan(checkBoxKnown, 2);
+            checkBoxKnown.Location = new Point(3, 151);
+            checkBoxKnown.Name = "checkBoxKnown";
+            checkBoxKnown.Size = new Size(220, 19);
+            checkBoxKnown.TabIndex = 7;
+            checkBoxKnown.Text = "チェックした結晶 (2) のピークを除く";
+            toolTip.SetToolTip(checkBoxKnown, "結晶リストでチェックした結晶（追加した相や、圧力標準など）で\r\n説明できるピークを検索に使わずに、残りのピークから次の相を\r\n探します。除いたピークの印は、白抜きになります。");
+            checkBoxKnown.UseVisualStyleBackColor = true;
+            checkBoxKnown.CheckedChanged += comboBox_SelectedIndexChanged;
             //
             // radioButtonAuto
             //
@@ -553,11 +572,17 @@ namespace PDIndexer
             tableLayoutPanelDetailItems.Controls.Add(comboBoxSensitivity, 1, 2);
             tableLayoutPanelDetailItems.Controls.Add(checkBoxVerify, 0, 3);
             tableLayoutPanelDetailItems.SetColumnSpan(checkBoxVerify, 2);
+            tableLayoutPanelDetailItems.Controls.Add(checkBoxLive, 0, 4);
+            tableLayoutPanelDetailItems.SetColumnSpan(checkBoxLive, 2);
+            tableLayoutPanelDetailItems.Controls.Add(checkBoxCod, 0, 5);
+            tableLayoutPanelDetailItems.SetColumnSpan(checkBoxCod, 2);
             tableLayoutPanelDetailItems.Dock = DockStyle.Fill;
             tableLayoutPanelDetailItems.Location = new Point(26, 320);
             tableLayoutPanelDetailItems.Margin = new Padding(20, 0, 0, 0);
             tableLayoutPanelDetailItems.Name = "tableLayoutPanelDetailItems";
-            tableLayoutPanelDetailItems.RowCount = 4;
+            tableLayoutPanelDetailItems.RowCount = 6;
+            tableLayoutPanelDetailItems.RowStyles.Add(new RowStyle());
+            tableLayoutPanelDetailItems.RowStyles.Add(new RowStyle());
             tableLayoutPanelDetailItems.RowStyles.Add(new RowStyle());
             tableLayoutPanelDetailItems.RowStyles.Add(new RowStyle());
             tableLayoutPanelDetailItems.RowStyles.Add(new RowStyle());
@@ -647,6 +672,37 @@ namespace PDIndexer
             toolTip.SetToolTip(checkBoxVerify, "位置の合った候補の回折線と強度を計算し、あるはずの線が\r\nプロファイルにあるかを調べて、順位を付けます（単色の\r\nX 線で、2θ で測定したプロファイルだけ）。強い選択配向などで\r\n強度が当てにならないときは、オフにしてください。");
             checkBoxVerify.UseVisualStyleBackColor = true;
             checkBoxVerify.CheckedChanged += comboBox_SelectedIndexChanged;
+            //
+            // checkBoxLive
+            //
+            checkBoxLive.AutoSize = true;
+            checkBoxLive.Checked = true;
+            checkBoxLive.CheckState = CheckState.Checked;
+            checkBoxLive.Location = new Point(3, 109);
+            checkBoxLive.Name = "checkBoxLive";
+            checkBoxLive.Size = new Size(206, 19);
+            checkBoxLive.TabIndex = 7;
+            checkBoxLive.Text = "条件を変えるたびに自動で検索";
+            toolTip.SetToolTip(checkBoxLive, "一度検索した後は、ピークや元素などを変えるたびに、自動で\r\n検索し直します。検索に 1 秒以上かかるときは、自動では検索\r\nしません（「検索」を押してください）。");
+            checkBoxLive.UseVisualStyleBackColor = true;
+            checkBoxLive.CheckedChanged += comboBox_SelectedIndexChanged;
+            //
+            // checkBoxCod
+            //
+            checkBoxCod.AutoSize = true;
+            checkBoxCod.Location = new Point(3, 134);
+            checkBoxCod.Name = "checkBoxCod";
+            checkBoxCod.Size = new Size(206, 19);
+            checkBoxCod.TabIndex = 8;
+            checkBoxCod.Text = "COD も検索";
+            toolTip.SetToolTip(checkBoxCod, "AMCSD（鉱物など）に加えて、COD（約 50 万件）も検索します。\r\n初めて使うときは、データベースの取得と読み込みに時間がかかり\r\nます。「結晶パラメーター」の COD と共用です。");
+            checkBoxCod.UseVisualStyleBackColor = true;
+            checkBoxCod.CheckedChanged += comboBox_SelectedIndexChanged;
+            //
+            // timerLive
+            //
+            timerLive.Interval = 150;
+            timerLive.Tick += timerLive_Tick;
             //
             // tableLayoutPanelResult
             //
@@ -994,6 +1050,10 @@ namespace PDIndexer
         private Label labelSensitivity;
         private ComboBox comboBoxSensitivity;
         private CheckBox checkBoxVerify;
+        private CheckBox checkBoxKnown;
+        private CheckBox checkBoxLive;
+        private CheckBox checkBoxCod;
+        private System.Windows.Forms.Timer timerLive;
         private TableLayoutPanel tableLayoutPanelResult;
         private Label labelResult;
         private LinkLabel linkLabelMore;

@@ -14,7 +14,8 @@ internal class ProfileVerifier
 {
     private const double Penalty = 2, Margin = 0.7; // 計算が実測を超えた分の重みと、強度の乱れ (選択配向など) の余裕
     private const int MaxLines = 60;
-    private readonly double[] x, net, noise, peaks, heights;
+    private readonly double[] x, net, noise;
+    private double[] peaks, heights;
     private readonly double tolerance, gap;
     private readonly (double Min, double Max)[] masks;
     /// <summary>半値幅 (2θ、度)</summary>
@@ -47,7 +48,200 @@ internal class ProfileVerifier
         gap = Math.Max(gap, Fwhm);
         heights = [.. peaks.Select(a => Height(a, Fwhm / 2))];
         Usable = heights.Sum() > 0;
+        if (Usable) MakeTables();
     }
+
+    #region 既知の相を除く
+    private const double Remain = 0.35; // 残りの高さが、元の高さのこの割合に満たなければ、既知の相で説明できるとみなす
+    /// <summary>検索に用いるピークの高さから既知の相の分を引き、ほとんど残らないピークの d (nm) を返す。
+    /// 既知の相の尺度は、主な線 (計算の高さが最大の 10 % より大きい線) の「実測 / 計算」の中央値。プロファイルに無い相では、多くの線で実測が 0 に近いので、小さくなる。
+    /// 減点に使う実測の高さは変えない (引き過ぎたときに、あるはずの線が無いと誤らないように)。
+    /// basis は、プロファイルから検出した主なピークの d (nm)。既知の相の線の位置は、検索に用いるピークでなく、これに合わせる (ほかの相のピークだけを選んだときに、その相のピークに合わせてしまわないように)</summary>
+    public double[] Subtract(IEnumerable<(double D, double I)[]> known, double[] basis)
+    {
+        if (!Usable) return [];
+        double[] at = [.. basis.Where(d => d >= MinD).Select(ToAngle)];
+        var explained = new double[peaks.Length];
+        foreach (var lines in known)
+        {
+            if (lines is not { Length: > 0 }) continue;
+            var m = MakeModel(lines, 1, at);
+            var top = m.C.DefaultIfEmpty(0).Max();
+            var ratios = Enumerable.Range(0, m.X.Length).Where(j => m.C[j] > 0.1 * top && double.IsFinite(m.H[j])).Select(j => m.H[j] / m.C[j]).OrderBy(r => r).ToArray();
+            if (ratios.Length == 0) continue;
+            for (int p = 0; p < peaks.Length; p++) explained[p] += ratios[(ratios.Length - 1) / 2] * m.P[p];
+        }
+        var gone = Enumerable.Range(0, peaks.Length).Where(p => heights[p] - explained[p] < Remain * heights[p]).Select(p => ToSpacing(peaks[p])).ToArray();
+        for (int p = 0; p < peaks.Length; p++) heights[p] = Math.Max(0, heights[p] - explained[p]);
+        return gone;
+    }
+
+    /// <summary>検索に用いるピークを、d (nm) にあるものだけにする</summary>
+    public void Keep(double[] d)
+    {
+        var keep = Enumerable.Range(0, peaks.Length).Where(p => d.Any(q => Math.Abs(ToSpacing(peaks[p]) / q - 1) < 1e-9)).ToArray();
+        (peaks, heights) = ([.. keep.Select(p => peaks[p])], [.. keep.Select(p => heights[p])]);
+        if (Usable) SetPickCodes();
+    }
+
+    private double ToSpacing(double a) => Wave / 2 / Math.Sin(a * Math.PI / 360);
+    #endregion
+
+    #region 登録の線 (PowderLines の符号) との、速い照合
+    private const double MinIntensity = 0.002; // 測定の範囲の最強に対して、これより弱い線は使わない
+    private const int StrongLines = 16; // 本数を数えるのに使う線 (測定の範囲で強い順)。全部の線で数えると、線の多い相が、弱い線を寄せ集めて上に来る
+    /// <summary>符号 → 2θ (測定の範囲の外は 0)・その窓の中の実測の高さ (測っていない所は +∞)・雑音・強度に掛ける係数 (LP / d²)</summary>
+    private float[] tableX, tableH, tableN, tableF;
+    private double[] pickCode, pickHalf;
+
+    /// <summary>1 つの登録の照合の結果。Matched は測定の範囲で強い 16 本に当たるピークの数、Deviation は許容誤差に対する比、Ratio は共通の倍率 (符号の差)</summary>
+    public readonly record struct Evaluation(double Agreement, double Scale, double Ratio, int Matched, double Deviation);
+
+    private void MakeTables()
+    {
+        tableX = new float[65536];
+        tableH = new float[65536];
+        tableN = new float[65536];
+        tableF = new float[65536];
+        for (int i = Math.Max(0, (int)PowderLines.Code(MinD)); i < 65536; i++)
+        {
+            var d = PowderLines.Spacing(i);
+            var a = ToAngle(d);
+            if (a > x[^1]) continue;
+            if (a < x[0]) break;
+            double sin = Wave / 2 / d, theta = Math.Asin(sin), cos2 = Math.Cos(2 * theta);
+            tableX[i] = (float)a;
+            tableH[i] = Covered(a) ? (float)Height(a, Half(a)) : float.PositiveInfinity;
+            tableN[i] = (float)noise[At(a)];
+            tableF[i] = (float)((1 + cos2 * cos2) / Math.Sin(2 * theta) / sin / (d * d));
+        }
+        SetPickCodes();
+    }
+
+    private void SetPickCodes()
+    {
+        pickCode = [.. peaks.Select(a => PowderLines.Code(ToSpacing(a)))];
+        pickHalf = [.. peaks.Select(a => Math.Abs(PowderLines.Code(ToSpacing(a + Half(a))) - PowderLines.Code(ToSpacing(a))))];
+    }
+
+    /// <summary>offset は、登録の線に掛ける倍率 (符号の差)。refined なら、ずれを共通の倍率を掛けた後で測る (伸縮を許すとき)</summary>
+    public Evaluation Evaluate(ushort[] lineD, byte[] lineI, double offset, bool refined)
+    {
+        int n = 0;
+        Span<double> code = stackalloc double[lineD.Length];
+        Span<float> v = stackalloc float[lineD.Length];
+        float max = 0;
+        for (int j = 0; j < lineD.Length; j++)
+        {
+            var c = lineD[j] + offset;
+            var i = (int)(c + 0.5);
+            if ((uint)i >= 65536 || tableX[i] <= 0) continue;
+            var w = PowderLines.Strength[lineI[j]] * tableF[i];
+            (code[n], v[n]) = (c, w);
+            n++;
+            if (w > max) max = w;
+        }
+        // 弱い線を除く
+        int m = 0;
+        for (int j = 0; j < n; j++)
+            if (v[j] >= MinIntensity * max) (code[m], v[m++]) = (code[j], v[j] / max);
+        if (m == 0) return default;
+
+        // 共通の倍率: それぞれのピークの許容誤差の中で一番強い線との差の、中央値
+        double tol = PowderLines.Step * Math.Log(1 + tolerance);
+        Span<double> ratios = stackalloc double[pickCode.Length];
+        int r = 0;
+        for (int p = 0; p < pickCode.Length; p++)
+        {
+            float best = 0;
+            for (int j = 0; j < m; j++)
+                if (Math.Abs(pickCode[p] - code[j]) <= tol && v[j] > best) (best, ratios[r]) = (v[j], pickCode[p] - code[j]);
+            if (best > 0) r++;
+        }
+        if (r == 0) return default;
+        ratios[..r].Sort();
+        var ratio = ratios[r / 2];
+
+        // 線の位置・計算の高さ (近い線を足す)・実測の高さ
+        Span<float> lx = stackalloc float[m], h = stackalloc float[m], s3 = stackalloc float[m], calc = stackalloc float[m];
+        for (int j = 0; j < m; j++)
+        {
+            var i = (int)(code[j] + ratio + 0.5);
+            if ((uint)i >= 65536 || tableX[i] <= 0) (lx[j], h[j], s3[j]) = (float.NaN, float.PositiveInfinity, 0);
+            else (lx[j], h[j], s3[j]) = (tableX[i], tableH[i], 3 * tableN[i]);
+        }
+        for (int j = 0; j < m; j++)
+        {
+            double sum = v[j];
+            for (int k = j - 1; k >= 0 && Math.Abs(lx[k] - lx[j]) < 3 * Fwhm; k--) sum += v[k] * Shape(lx[k] - lx[j]);
+            for (int k = j + 1; k < m && Math.Abs(lx[k] - lx[j]) < 3 * Fwhm; k++) sum += v[k] * Shape(lx[k] - lx[j]);
+            calc[j] = (float)sum;
+        }
+        Span<double> at = stackalloc double[pickCode.Length]; // ピークの位置での計算の高さ
+        double total = 0;
+        for (int p = 0; p < pickCode.Length; p++)
+        {
+            at[p] = 0;
+            for (int j = 0; j < m; j++)
+                if (Math.Abs(code[j] + ratio - pickCode[p]) <= pickHalf[p] && calc[j] > at[p]) at[p] = calc[j];
+            total += heights[p];
+        }
+
+        // 尺度を折れ点で試す (Best と同じ)
+        double bestE = 0, bestS = 0;
+        for (int t = 0; t < pickCode.Length + m; t++)
+        {
+            double s = t < pickCode.Length ? at[t] > 0 ? heights[t] / at[t] : 0 : float.IsFinite(h[t - pickCode.Length]) ? (h[t - pickCode.Length] + s3[t - pickCode.Length]) / (Margin * v[t - pickCode.Length]) : 0;
+            if (!(s > 0)) continue;
+            double e = 0;
+            for (int p = 0; p < pickCode.Length; p++) e += Math.Min(heights[p], s * at[p]);
+            for (int j = 0; j < m && e > bestE; j++)
+            {
+                var over = Margin * s * v[j] - h[j] - s3[j];
+                if (over > 0) e -= Penalty * over;
+            }
+            if (e > bestE) (bestE, bestS) = (e, s);
+        }
+
+        // 測定の範囲で強い 16 本に、1 対 1 で当たるピークの数
+        if (m > StrongLines)
+        {
+            Span<float> sorted = stackalloc float[m];
+            v[..m].CopyTo(sorted);
+            sorted.Sort();
+            var limit = sorted[m - StrongLines];
+            int k = 0;
+            for (int j = 0; j < m && k < StrongLines; j++)
+                if (v[j] >= limit) code[k++] = code[j];
+            m = k;
+        }
+        var (matched, q) = Match(code[..m], offset: refined ? ratio : 0, tol);
+        return new Evaluation(total > 0 ? bestE / total : 0, bestS, ratio, matched, matched == 0 ? 1 : Math.Sqrt(q / matched));
+    }
+
+    /// <summary>ピーク (pickCode) と線を、許容誤差の中で 1 対 1 に対応させ、本数を最大に、同数ならずれの二乗和 (許容誤差に対する比) を最小にする。どちらも d の大きい順</summary>
+    private (int K, double Q) Match(ReadOnlySpan<double> code, double offset, double tol)
+    {
+        Span<double> f = stackalloc double[code.Length + 1]; // 値 = K − Q / big (big は Q の最大より大きいので、K が優先される)
+        f.Clear();
+        double big = pickCode.Length * 4, limit = tol * (1 + 1e-9);
+        for (int p = 0; p < pickCode.Length; p++)
+        {
+            double diag = 0, left = 0;
+            for (int j = 1; j <= code.Length; j++)
+            {
+                var up = f[j];
+                var value = Math.Max(up, left);
+                var r = pickCode[p] - code[j - 1] - offset;
+                if (Math.Abs(r) <= limit) value = Math.Max(value, diag + 1 - r * r / (tol * tol) / big);
+                diag = up;
+                f[j] = left = value;
+            }
+        }
+        var k = (int)Math.Ceiling(f[code.Length] - 1e-12);
+        return (k, (k - f[code.Length]) * big);
+    }
+    #endregion
 
     /// <summary>a の所を測っているか (測定の範囲の外・点の抜けた所・マスクした所では、線の有無を言えない)</summary>
     private bool Covered(double a)
@@ -103,11 +297,11 @@ internal class ProfileVerifier
     /// <summary>Index: 元の線の番号、X・I: 2θ と相対強度、H: 窓の中の実測の高さ、C: その位置での計算の高さ、P: 検索に用いたピークの位置での計算の高さ</summary>
     private record Model(int[] Index, double[] X, double[] I, double[] H, double[] C, double[] P);
 
-    /// <summary>lines (d [nm] と相対強度) を、共通の倍率 (許容誤差の内。検索に用いたピークとの比の中央値) を掛けて、2θ に並べる</summary>
-    private Model MakeModel((double D, double I)[] lines, double scale)
+    /// <summary>lines (d [nm] と相対強度) を、共通の倍率 (許容誤差の内。検索に用いたピーク、または basis [2θ] との比の中央値) を掛けて、2θ に並べる</summary>
+    private Model MakeModel((double D, double I)[] lines, double scale, double[] basis = null)
     {
         var ratios = new List<double>();
-        foreach (var a in peaks)
+        foreach (var a in basis ?? peaks)
         {
             double o = Wave / 2 / Math.Sin(a * Math.PI / 360), best = 0, r = 0;
             foreach (var (d, i) in lines)
