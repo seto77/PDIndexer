@@ -35,6 +35,10 @@ public partial class FormPhaseFinder : FormBase
         public double[] Explained = [];
         public List<FindPhase> Phases;
         public int Passed, Total;
+        /// <summary>検索器。候補の番号は、この検索器のもの (データベースを読み直すと、検索器は作り直される)</summary>
+        public PhaseSearcher Finder;
+        /// <summary>チェックした結晶の状態</summary>
+        public int Known;
         /// <summary>プロファイルと照合したときの、照合の器と線源 (照合していなければ null)</summary>
         public ProfileVerifier Verifier;
         public WaveSource Source;
@@ -86,8 +90,8 @@ public partial class FormPhaseFinder : FormBase
     private string scheduled;
     /// <summary>「チェックした結晶のピークを除く」を、自分で切り替えたか</summary>
     private bool knownTouched;
-    private int knownShown = -1;
-    private readonly Dictionary<(int Index, double Scale), Crystal> addedCrystals = [];
+    private int knownShown = -1, knownCount = -1;
+    private readonly Dictionary<(byte[] Entry, double Scale), Crystal> addedCrystals = [];
     private int detailsHeight;
     private string added = "";
     private string message = "";
@@ -265,7 +269,7 @@ public partial class FormPhaseFinder : FormBase
                 (s.Auto, s.AutoResult) = (null, null);
                 changed = true;
             }
-            if (knownShown != KnownState()) changed = true; // 結晶リストのチェックや格子が変わった
+            if (knownShown != KnownState() || knownCount != CheckedCrystals.Length) changed = true; // 結晶リストのチェックや格子が変わった
             if (Picking && !formMain.IsProfileShown(target)) // 見えていない曲線には拾わせない
             {
                 Picking = false;
@@ -450,7 +454,7 @@ public partial class FormPhaseFinder : FormBase
     private void copy()
     {
         replacing = false;
-        State.Hand = [.. State.Auto];
+        State.Hand = [.. State.AutoResult is { Explained.Length: > 0 } r && r.Known == KnownState() ? r.Request.D : State.Auto]; // 既知の相のピークを除いているときは、残りのピーク
         State.HandSelected = -1;
         Select(null, false);
         added = message = "";
@@ -572,16 +576,21 @@ public partial class FormPhaseFinder : FormBase
     /// <summary>結晶リストでチェックした結晶 (原子があって、線の強度を計算できるもの)</summary>
     private Crystal[] CheckedCrystals => [.. formMain.dataSet.DataTableCrystal.CheckedItems.Where(c => c?.Atoms is { Length: > 0 })];
 
+    /// <summary>構造の鍵 (線の位置と強度に効くもの)</summary>
     private static int KnownKey(Crystal c)
     {
         var h = new HashCode();
         h.Add(c.A); h.Add(c.B); h.Add(c.C); h.Add(c.Alpha); h.Add(c.Beta); h.Add(c.Gamma); h.Add(c.SymmetrySeriesNumber);
-        foreach (var a in c.Atoms) { h.Add(a.AtomicNumber); h.Add(a.X); h.Add(a.Y); h.Add(a.Z); h.Add(a.Occ); }
+        foreach (var a in c.Atoms)
+        {
+            h.Add(a.AtomicNumber); h.Add(a.SubNumberXray); h.Add(a.X); h.Add(a.Y); h.Add(a.Z); h.Add(a.Occ);
+            h.Add(a.Dsf.UseIso); h.Add(a.Dsf.Biso); h.Add(a.Dsf.B11); h.Add(a.Dsf.B22); h.Add(a.Dsf.B33); h.Add(a.Dsf.B12); h.Add(a.Dsf.B23); h.Add(a.Dsf.B31);
+        }
         return h.ToHashCode();
     }
 
     /// <summary>チェックした結晶の状態 (除かないときは 0、チェックした結晶が無ければ 1)</summary>
-    private int KnownState() => !checkBoxKnown.Checked ? 0 : CheckedCrystals is { Length: > 0 } known ? known.Aggregate(17, (h, c) => HashCode.Combine(h, KnownKey(c))) : 1;
+    private int KnownState() => !checkBoxKnown.Checked ? 0 : CheckedCrystals is { Length: > 0 } known ? known.Aggregate(17, (h, c) => HashCode.Combine(h, KnownKey(c), c.Name)) : 1;
 
     private readonly Dictionary<(int Key, double Wave, double MinD), (double D, double I)[]> knownLines = [];
     private readonly Dictionary<int, (ushort[] D, byte[] I)> knownCodes = [];
@@ -596,6 +605,8 @@ public partial class FormPhaseFinder : FormBase
     private void buttonStop_Click(object sender, EventArgs e)
     {
         Cancel();
+        timerLive.Stop();
+        scheduled = Signature(); // 止めた条件は、次に変えるまで、自動では検索しない
         UpdateView();
     }
 
@@ -610,7 +621,7 @@ public partial class FormPhaseFinder : FormBase
     #region 条件を変えるたびに自動で検索
     /// <summary>条件が変わったら、自動で検索し直すか (検索の用意ができていて、一度は検索した、または手動で選んだピークがある)</summary>
     private bool LiveReady => checkBoxLive.Checked && finder != null && (!checkBoxCod.Checked || finder.HasCod) && slow < 2 && Visible && !replacing && State is { } s && (s.Manual ? s.Hand.Count > 0 : s.Searched)
-        && periodicTable is not { Visible: true } && formMain.formSequentialAnalysis is not { Running: true };
+        && periodicTable is not { Visible: true };
 
     /// <summary>自動の検索し直しを待っているか (その間は、前の結果を出したままにする)</summary>
     private bool Waiting => LiveReady && (searching == null || updating) && (updating || timerLive.Enabled);
@@ -618,7 +629,9 @@ public partial class FormPhaseFinder : FormBase
     private async void timerLive_Tick(object sender, EventArgs e)
     {
         timerLive.Stop();
-        if (LiveReady && (searching == null || updating)) await Search(true);
+        if (formMain.formSequentialAnalysis is { Running: true }) timerLive.Start(); // 連続分析の間は待つ
+        else if (LiveReady && (searching == null || updating)) await Search(true);
+        else scheduled = null;
     }
     #endregion
 
@@ -628,6 +641,9 @@ public partial class FormPhaseFinder : FormBase
         slow = 0;
         await Search(false);
     }
+
+    /// <summary>走っている (または取り消した後の) 検索の計算</summary>
+    private Task running;
 
     /// <summary>live は、条件が変わったので自動で検索し直すとき (画面の状態を変えず、前の結果も新しい結果が出るまで残す)</summary>
     private async Task Search(bool live)
@@ -681,8 +697,11 @@ public partial class FormPhaseFinder : FormBase
                 finder = prepared;
                 UpdateView();
             }
+            while (running is { IsCompleted: false }) await Task.WhenAny(running); // 取り消した古い検索が終わるのを待つ
+            if (cts.IsCancellationRequested) return;
             string signature = Signature();
-            var known = checkBoxKnown.Checked ? CheckedCrystals : [];
+            int state = KnownState();
+            var known = checkBoxKnown.Checked ? CheckedCrystals.DistinctBy(KnownKey).ToArray() : []; // 同じ構造は 1 回だけ引く
             var basis = known.Length == 0 ? [] : s.Auto != null ? s.Pool : await detect(1);
             if (cts.IsCancellationRequested) return;
             var all = known.Length > 0 && !manual ? s.Pool : Peaks; // 既知の相のピークを除いたら、次に強いピークで補う
@@ -695,7 +714,7 @@ public partial class FormPhaseFinder : FormBase
             var keys = known.Select(c => PhaseSearcher.PhaseKey(c.Name, c.SymmetrySeriesNumber)).ToHashSet();
             var copies = known.Select(c => (Key: KnownKey(c), Copy: new Crystal(c))).ToArray(); // 計算は別のスレッドなので、写しを渡す
             var search = finder;
-            var result = await Task.Run(() =>
+            var task = Task.Run(() =>
             {
                 var v = points is { Length: > 50 } ? new ProfileVerifier(points, wave, request.D, request.Tolerance, masks) : null;
                 if (v is { Usable: false }) v = null;
@@ -704,15 +723,17 @@ public partial class FormPhaseFinder : FormBase
                 {
                     explained = v != null ? v.Subtract(copies.Select(c => get(knownLines, (c.Key, wave, v.MinD), () => PhaseSearcher.Lines(c.Copy, wave, source, v.MinD))).ToArray(), basis)
                         : PhaseSearcher.ExplainedByPosition(all, copies.Select(c => get(knownCodes, c.Key, () => PowderLines.Make(c.Copy))).ToArray(), request);
-                    var left = all.Where(d => !explained.Any(e => Math.Abs(e / d - 1) < 1e-9)).Take(max).OrderByDescending(d => d).ToArray();
-                    request = request with { D = left };
-                    v?.Keep(left);
+                    var left = all.Where(d => !explained.Any(e => Math.Abs(e / d - 1) < 1e-9)).ToArray();
+                    var kept = v?.Keep(left, max); // 自動検出では、残りの高さの大きいものから
+                    request = request with { D = [.. (manual || v == null ? left.Take(max) : kept).OrderByDescending(d => d)] };
                 }
                 var (phases, passed, total, verified) = search.Find(request, v, progress, cts.Token);
                 foreach (var p in phases) p.Minor |= keys.Contains(p.Key); // 既に分かっている相は、次の相の候補としては、普段は出さない
-                return new FindResult { Signature = signature, Request = request, Explained = explained, Phases = phases, Passed = passed, Total = total, Verifier = verified ? v : null, Source = source };
+                return new FindResult { Signature = signature, Request = request, Explained = explained, Phases = phases, Passed = passed, Total = total, Finder = search, Known = state, Verifier = verified ? v : null, Source = source };
             });
-            if (cts.IsCancellationRequested) return;
+            running = task;
+            var result = await task;
+            if (cts.IsCancellationRequested || live && signature != Signature()) return; // 途中で条件が変わった、自動の検索の結果は使わない
             if (live) slow = watch.ElapsedMilliseconds > 1000 ? slow + 1 : 0;
             var old = manual ? s.HandResult : s.AutoResult;
             if (live && old != null)
@@ -724,7 +745,7 @@ public partial class FormPhaseFinder : FormBase
             var phase = selected == null ? null : old?.Phases.FirstOrDefault(p => p.Members.Contains(selected));
             if (manual) s.HandResult = result; else s.AutoResult = result;
             if (phase != null && result.Phases.FirstOrDefault(p => p.Key == phase.Key) is { } same)
-                Select((dataGridViewResult.SelectedRows.Count == 1 && dataGridViewResult.SelectedRows[0].Tag is ResultRow { Child: true } ? same.Members.FirstOrDefault(m => m.Index == selected.Index) : same.Members[0]), false);
+                Select((dataGridViewResult.SelectedRows.Count == 1 && dataGridViewResult.SelectedRows[0].Tag is ResultRow { Child: true } ? same.Members.FirstOrDefault(m => result.Finder.Data(m.Index) == old.Finder.Data(selected.Index)) : same.Members[0]), false);
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) { if (searching == cts) message = ex.Message; }
@@ -805,18 +826,13 @@ public partial class FormPhaseFinder : FormBase
     {
         var db = formMain.formCrystal.crystalDatabaseControl;
         bool hasAmcsd() => db.Table.Count > 0 && Enumerable.Range(0, db.Table.Count).Any(i => db.Table.GetDataType(i) == (byte)Crystal2.DataType.AMCSD);
-        if (!db.Enabled || !hasAmcsd())
+        async Task loaded() { while (!db.Enabled) await Task.Delay(100, token); } // 読み込みの間は、使えない状態になっている。待つのをやめても、読み込みは続く
+        await loaded();
+        if (!hasAmcsd())
         {
-            var loaded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            void changed(object o, double v, string text) { if (v >= 1 && text.StartsWith("Total loading time", StringComparison.Ordinal)) loaded.TrySetResult(); }
-            db.ProgressChanged += changed;
-            try
-            {
-                if (!db.AMCSD_Checked) db.AMCSD_Checked = true; // 読み込みが始まる
-                else if (db.Enabled) throw new InvalidOperationException(T.CannotLoad("AMCSD"));
-                await loaded.Task.WaitAsync(TimeSpan.FromMinutes(2), token);
-            }
-            finally { db.ProgressChanged -= changed; }
+            if (db.AMCSD_Checked) throw new InvalidOperationException(T.CannotLoad("AMCSD")); // 前の読み込みに失敗している
+            db.AMCSD_Checked = true; // 読み込みが始まる
+            await loaded();
             if (!hasAmcsd()) throw new InvalidOperationException(T.CannotLoad("AMCSD"));
         }
         byte[][] rows(Crystal2.DataType type) => [.. Enumerable.Range(0, db.Table.Count).Where(i => db.Table.GetDataType(i) == (byte)type).Select(i => (byte[])db.Table.Rows[i][0])];
@@ -828,7 +844,7 @@ public partial class FormPhaseFinder : FormBase
             {
                 db.COD_Checked = false; // 前の読み込みが失敗していたときも、読み直す
                 db.COD_Checked = true; // 読み込みが始まる (手元に無ければ、取得するか尋ねる)
-                while (!db.Enabled) await Task.Delay(100, token);
+                await loaded();
                 cod = rows(Crystal2.DataType.COD);
             }
             if (cod.Length == 0)
@@ -925,7 +941,7 @@ public partial class FormPhaseFinder : FormBase
         var c = r.Candidate;
         var row = new DataGridViewRow { Tag = r };
         row.CreateCells(dataGridViewResult);
-        var c2 = r.Child ? finder.Get(c.Index) : null;
+        var c2 = r.Child ? Result.Finder.Get(c.Index) : null;
         row.Cells[ColumnName.Index].Value = r.Child ? EntryText(c2) : PhaseText(r.Phase, Result?.Expanded.Contains(r.Phase) == true);
         row.Cells[ColumnName.Index].Style.Padding = new Padding(LogicalToDeviceUnits(r.Child ? 24 : r.Phase.Members.Count > 1 ? 0 : 12), 0, 0, 0);
         row.Cells[ColumnSpaceGroup.Index].Value = r.Child && c.Sym == r.Phase.Members[0].Sym ? "" : SpaceGroupText(c.Sym, r.Child); // 登録の行には、代表と軸の取り方が違うときだけ出す
@@ -973,7 +989,7 @@ public partial class FormPhaseFinder : FormBase
     private async void Select(FindCandidate c, bool draw = true)
     {
         selected = c;
-        selectedText = c == null ? "" : finder.Get(c.Index) is var entry && EntrySource(entry) is { Length: > 0 } source ? $"{c.Name}, {source}" : c.Name;
+        selectedText = c == null ? "" : Result.Finder.Get(c.Index) is var entry && EntrySource(entry) is { Length: > 0 } source ? $"{c.Name}, {source}" : c.Name;
         (previewLines, previewClassified) = ([], false);
         var version = ++previewVersion;
         if (c == null)
@@ -981,7 +997,8 @@ public partial class FormPhaseFinder : FormBase
             if (draw) formMain.Draw();
             return;
         }
-        var c2 = finder.Get(c.Index);
+        var search = Result.Finder;
+        var c2 = search.Get(c.Index);
         previewLines = [.. (c2.d ?? []).Select(d => ((double)d, 0.2, LineState.Undecided))]; // 先に登録の 16 本を出し、計算できたら強度つきの線に替える
         if (draw) formMain.Draw();
         double dMin = Peaks.DefaultIfEmpty(0.1).Min() * 0.9 / c.Scale, wave = formMain.WaveLength;
@@ -990,7 +1007,7 @@ public partial class FormPhaseFinder : FormBase
         {
             if (Result is { Verifier: { } verifier } r && r.Signature == Signature())
             {// 照合した候補は、線ごとに「ある・判定できない・無い」を描き分ける
-                var classified = await Task.Run(() => verifier.Classify(finder.Lines(c.Index, verifier.Wave, r.Source, verifier.MinD / (1 + r.Request.Stretch)) ?? [], c.Scale));
+                var classified = await Task.Run(() => verifier.Classify(search.Lines(c.Index, verifier.Wave, r.Source, verifier.MinD / (1 + r.Request.Stretch)) ?? [], c.Scale));
                 if (version != previewVersion) return;
                 if (classified.Length > 0)
                 {
@@ -1016,8 +1033,9 @@ public partial class FormPhaseFinder : FormBase
     private void buttonAdd_Click(object sender, EventArgs e)
     {
         if (selected is not { } c || !CanAdd(c)) return;
-        var cry = Crystal2.GetCrystal(finder.Get(c.Index));
-        addedCrystals[(c.Index, c.Scale)] = cry;
+        var cry = Crystal2.GetCrystal(Result.Finder.Get(c.Index));
+        foreach (var gone in addedCrystals.Where(a => !formMain.dataSet.DataTableCrystal.Items.Any(x => ReferenceEquals(x, a.Value))).Select(a => a.Key).ToArray()) addedCrystals.Remove(gone); // リストから消したもの
+        addedCrystals[(Result.Finder.Data(c.Index), c.Scale)] = cry;
         cry.SaveInitialCellConstants();
         if (c.Scale != 1)
         {
@@ -1044,7 +1062,7 @@ public partial class FormPhaseFinder : FormBase
     /// <summary>いまの対象・条件で有効な表の行で、まだ (同じ伸縮で) 結晶リストに入れていないか</summary>
     private bool CanAdd(FindCandidate c)
         => c != null && Result is { } r && r.Signature == Signature() && r.Phases.Any(p => p.Members.Contains(c)) && searching == null && periodicTable is not { Visible: true }
-        && !(addedCrystals.TryGetValue((c.Index, c.Scale), out var cry) && formMain.dataSet.DataTableCrystal.Items.Any(x => ReferenceEquals(x, cry)));
+        && !(addedCrystals.TryGetValue((r.Finder.Data(c.Index), c.Scale), out var cry) && formMain.dataSet.DataTableCrystal.Items.Any(x => ReferenceEquals(x, cry)));
 
     private void SetNext(Button b, bool next)
     {// 次に押すボタンだけを強調する
@@ -1065,6 +1083,7 @@ public partial class FormPhaseFinder : FormBase
         var (s, r, peaks, busy) = (State, Result, Peaks, searching != null);
         bool has = s != null, stale = r != null && r.Signature != Signature(), editing = periodicTable is { Visible: true };
         busy &= !updating;
+        if (updating && r != null && !stale) Cancel(); // 条件が、いま出している結果のものに戻った
         // 条件が変わっていれば、少し待って自動で検索し直す
         if (LiveReady && !busy && (r == null || stale))
         {
@@ -1083,7 +1102,7 @@ public partial class FormPhaseFinder : FormBase
         bool waiting = Waiting && (r == null || stale);
         bool valid = r != null && !busy && !editing && (!stale || waiting);
         bool zero = valid && r.Phases.Count == 0;
-        knownShown = KnownState();
+        (knownShown, knownCount) = (KnownState(), has ? CheckedCrystals.Length : 0);
         if (selected != null && (!valid || !r.Phases.Any(p => p.Members.Contains(selected))))
         {// 表から消えた候補は、仮表示も追加もできない
             Select(null, false);

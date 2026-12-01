@@ -55,6 +55,15 @@ internal static class PowderLines
         catch { return (null, null); }
     }
 
+    /// <summary>登録の線として使えるか (長さが揃い、多すぎず、d の大きい順)</summary>
+    public static bool Valid(ushort[] d, byte[] intensity)
+    {
+        if (d == null || intensity == null || d.Length == 0 || d.Length != intensity.Length || d.Length > 1000) return false;
+        for (int j = 1; j < d.Length; j++)
+            if (d[j] >= d[j - 1]) return false;
+        return true;
+    }
+
     #region cdb4 ができるまでの代用: 全件を計算して、一時フォルダーに置く
     private static string CachePath => Path.Combine(Path.GetTempPath(), "PDIndexer_PhaseFinder_lines.tmp");
 
@@ -71,7 +80,9 @@ internal static class PowderLines
                 for (int i = 0; i < read.Length; i++)
                 {
                     int n = r.ReadByte();
-                    if (n > 0) read[i] = (System.Runtime.InteropServices.MemoryMarshal.Cast<byte, ushort>(r.ReadBytes(2 * n)).ToArray(), r.ReadBytes(n));
+                    if (n == 0) continue;
+                    read[i] = (System.Runtime.InteropServices.MemoryMarshal.Cast<byte, ushort>(r.ReadBytes(2 * n)).ToArray(), r.ReadBytes(n));
+                    if (!Valid(read[i].D, read[i].I)) throw new InvalidDataException(); // 途中で切れている
                 }
                 return read;
             }
@@ -99,7 +110,9 @@ internal static class PowderLines
                 w.Write(s);
             }
             w.Flush();
-            File.WriteAllBytes(CachePath, ms.ToArray());
+            var temp = $"{CachePath}{Environment.ProcessId}";
+            File.WriteAllBytes(temp, ms.ToArray());
+            File.Move(temp, CachePath, true);
         }
         catch { } // 控えを置けなくても、検索はできる
         return lines;

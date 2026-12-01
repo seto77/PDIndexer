@@ -58,7 +58,7 @@ internal class PhaseSearcher
     private readonly Entry[] entries;
     /// <summary>登録の中身 (直列化したもの)。作った時点の参照を持つので、後で一覧の行が消えたり替わったりしても、別の結晶を指さない</summary>
     private readonly byte[][] data;
-    private const int OldMax = 1000, KeepMax = 30000;
+    private const int OldMax = 1000, MaxPhases = 10000, MaxOldLines = 20000;
     /// <summary>この番号から後は COD の登録</summary>
     public int CodStart { get; }
     public bool HasCod => CodStart < data.Length;
@@ -74,6 +74,7 @@ internal class PhaseSearcher
         {
             var c = Get(i);
             var (d, strength) = lines != null && i < lines.Length ? lines[i] : (null, null);
+            if (!PowderLines.Valid(d, strength)) (d, strength) = (null, null);
             if (c == null || d == null && (c.d == null || c.d.Length == 0)) return;
             var e = entries[i] = new Entry
             {
@@ -100,6 +101,9 @@ internal class PhaseSearcher
 
     public Crystal2 Get(int index) => Crystal2.Deserialize(data[index]);
 
+    /// <summary>登録の中身 (直列化したもの)。検索器を作り直しても、同じ登録は同じ参照なので、登録を見分けるのに使う</summary>
+    public byte[] Data(int index) => data[index];
+
     private static bool Pass(Entry e, FindRequest q)
     {
         if (e == null || e.Elements.Length == 0 && (q.Required.Length > 0 || q.Excluded.Length > 0)) return false;
@@ -117,20 +121,21 @@ internal class PhaseSearcher
         int done = 0, passed = 0, count = q.Cod ? entries.Length : CodStart;
         var hits = new FindCandidate[count];
         var byPosition = verifier == null;
-        // 倍率 (符号の差) を、許容誤差の幅ごとに試す
+        // 倍率 (符号の差) を、許容誤差の幅ごとに試す。0 が先 (同じ点数なら、伸縮の小さい方)、最後に両端
         double step = PowderLines.Step * Math.Log(1 + q.Tolerance);
-        int steps = (int)Math.Ceiling(PowderLines.Step * Math.Log(1 + q.Stretch) / step - 1e-9);
+        var limits = (Min: PowderLines.Step * Math.Log(1 - q.Stretch), Max: PowderLines.Step * Math.Log(1 + q.Stretch));
+        double[] offsets = q.Stretch > 0 ? [0, .. Enumerable.Range(1, 10000).Select(k => k * step).TakeWhile(o => o < -limits.Min).SelectMany(o => new[] { o, -o }).Where(o => o > limits.Min && o < limits.Max), limits.Min, limits.Max] : [0];
         FindCandidate evaluate(int i, ushort[] d, byte[] intensity)
         {
             FindCandidate best = null;
-            for (int z = 0; z <= 2 * steps; z++)
+            foreach (var offset in offsets)
             {
-                var offset = (z % 2 == 0 ? -(z / 2) : (z + 1) / 2) * step; // 0, +1, −1, +2, −2, … (同じ点数なら、伸縮の小さい方)
-                var r = verifier.Evaluate(d, intensity, offset, steps > 0);
-                if (!(r.Agreement > 0)) continue;
+                var r = verifier.Evaluate(d, intensity, offset, q.Stretch > 0 ? limits : null);
+                if (!(r.Agreement > 0) && r.Matched * 2 < obs.Length) continue; // 整合度が 0 でも、半分以上の位置が合えば残す
+                if (r.Matched == 0 && !(r.Agreement > 0)) continue;
                 var score = (double)r.Matched / obs.Length + 2 * r.Agreement - 0.25 * r.Deviation;
                 if (best != null && score <= best.Score) continue;
-                best = new FindCandidate { Index = i, Name = entries[i].Name, Sym = entries[i].Sym, Matched = r.Matched, Used = obs.Length, Deviation = r.Deviation * q.Tolerance, Scale = steps > 0 ? Math.Exp((offset + r.Ratio) / PowderLines.Step) : 1, Agreement = r.Agreement, Score = score };
+                best = new FindCandidate { Index = i, Name = entries[i].Name, Sym = entries[i].Sym, Matched = r.Matched, Used = obs.Length, Deviation = r.Deviation * q.Tolerance, Scale = q.Stretch > 0 ? Math.Exp((offset + r.Ratio) / PowderLines.Step) : 1, Agreement = r.Agreement, Score = score };
             }
             return best;
         }
@@ -147,13 +152,15 @@ internal class PhaseSearcher
         {// 線を持っていない登録: 位置の上位だけ、線を計算して照合する
             var old = Enumerable.Range(0, hits.Length).Where(i => hits[i] != null && entries[i].D == null).OrderByDescending(i => PositionScore(hits[i], q)).ToArray();
             foreach (var i in old.Skip(OldMax)) hits[i] = null;
+            if (oldLines.Count > MaxOldLines) oldLines.Clear();
             Parallel.ForEach(old.Take(OldMax), new ParallelOptions { CancellationToken = token }, i =>
             {
                 var (d, s) = OldLines(i);
-                hits[i] = d == null ? null : evaluate(i, d, s);
+                if (d != null) hits[i] = evaluate(i, d, s);
+                else hits[i].Score = (double)hits[i].Matched / obs.Length - 0.25 * hits[i].Deviation / q.Tolerance; // 線を計算できない登録は、位置の分だけの点数
             });
             token.ThrowIfCancellationRequested();
-            if (!hits.Any(h => h != null)) return Find(q, null, progress, token); // どの候補も計算できない・合わないときは、位置だけ
+            if (!hits.Any(h => h is { Agreement: > 0 })) return Find(q, null, progress, token); // どの候補も計算できない・合わないときは、位置だけ
         }
         var found = hits.Where(h => h != null).ToList();
         foreach (var c in found) if (byPosition) c.Score = PositionScore(c, q);
@@ -223,33 +230,54 @@ internal class PhaseSearcher
     public static double[] ExplainedByPosition(double[] d, IEnumerable<(ushort[] D, byte[] I)> known, FindRequest q)
     {
         var lines = known.Where(k => k.D != null).SelectMany(k => Strong(k.D, k.I, q.Range, 0).D).ToArray();
-        return [.. d.Where(o => lines.Any(l => Math.Abs(o / l - 1) <= q.Tolerance))];
+        var explained = new bool[d.Length];
+        foreach (var l in lines)
+        {// 1 本の線で説明するのは、一番近い 1 本だけ
+            int near = -1;
+            for (int i = 0; i < d.Length; i++)
+                if (!explained[i] && Math.Abs(d[i] / l - 1) <= q.Tolerance && (near < 0 || Math.Abs(d[i] / l - 1) < Math.Abs(d[near] / l - 1))) near = i;
+            if (near >= 0) explained[near] = true;
+        }
+        return [.. d.Where((_, i) => explained[i])];
     }
 
     /// <summary>名前と空間群が同じ登録を 1 つの相にまとめる。相の順位は、その中で一番上の登録の順位
     /// 261201Cl 変更 (作者): 以前は、元素と格子の近さまで同じものだけをまとめていたので、組成や温度の違う登録が何行も並んだ</summary>
     private List<FindPhase> Group(List<FindCandidate> candidates, FindRequest q, bool verified)
     {
-        var list = new List<FindPhase>();
+        static int compare(FindCandidate a, FindCandidate b)
+        {
+            int c = b.Score.CompareTo(a.Score);
+            if (c == 0) c = b.Matched.CompareTo(a.Matched);
+            if (c == 0) c = Math.Abs(a.Scale - 1).CompareTo(Math.Abs(b.Scale - 1));
+            return c == 0 ? a.Index.CompareTo(b.Index) : c;
+        }
         var phases = new Dictionary<string, FindPhase>();
-        foreach (var c in candidates.OrderByDescending(c => c.Score).ThenByDescending(c => c.Matched).ThenBy(c => Math.Abs(c.Scale - 1)).ThenBy(c => c.Index).Take(KeepMax))
+        foreach (var c in candidates)
         {
             var key = entries[c.Index].Key;
-            if (!phases.TryGetValue(key, out var phase))
-                list.Add(phases[key] = phase = new FindPhase { Name = c.Name, Key = key });
+            if (!phases.TryGetValue(key, out var phase)) phases[key] = phase = new FindPhase { Key = key };
             phase.Members.Add(c);
         }
+        Parallel.ForEach(phases.Values, p =>
+        {
+            p.Members.Sort(compare);
+            p.Name = p.Members[0].Name;
+        });
+        var list = phases.Values.ToList();
+        list.Sort((a, b) => compare(a.Members[0], b.Members[0]));
+        if (list.Count > MaxPhases) list.RemoveRange(MaxPhases, list.Count - MaxPhases);
         if (list.Count == 0) return list;
         if (verified)
         {// 見込みの小さい相: 整合度が最良の 1/8 未満で、総合 20 位・位置 10 位にも入らないもの (微量な相を落とさないように、緩くしている)
             var top = new HashSet<string>();
             foreach (var c in candidates.OrderByDescending(c => (double)c.Matched / c.Used - 0.25 * c.Deviation / q.Tolerance))
                 if (top.Add(entries[c.Index].Key) && top.Count == 10) break;
-            double best = candidates.Max(m => m.Agreement);
+            double best = candidates.Where(m => m.Agreement > 0).Select(m => m.Agreement).DefaultIfEmpty(0).Max();
             for (int i = 20; i < list.Count; i++)
                 list[i].Minor = !list[i].Members.Any(m => m.Agreement >= best / 8) && !top.Contains(entries[list[i].Members[0].Index].Key);
         }
-        else if (candidates[0].Used > 3)
+        else if (list[0].Members[0].Used > 3)
         {// 照合していなければ、一致が最多の半分未満 (ピークが 3 本以下のときは隠さない)
             int most = list.Max(p => p.Members.Max(m => m.Matched));
             foreach (var p in list) p.Minor = !p.Members.Any(m => m.Matched * 2 >= most);

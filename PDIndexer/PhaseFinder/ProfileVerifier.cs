@@ -76,12 +76,13 @@ internal class ProfileVerifier
         return gone;
     }
 
-    /// <summary>検索に用いるピークを、d (nm) にあるものだけにする</summary>
-    public void Keep(double[] d)
+    /// <summary>検索に用いるピークを、d (nm) にあるもののうち、残りの高さの大きい max 本にする。戻り値は、その d (大きい順)</summary>
+    public double[] Keep(double[] d, int max)
     {
-        var keep = Enumerable.Range(0, peaks.Length).Where(p => d.Any(q => Math.Abs(ToSpacing(peaks[p]) / q - 1) < 1e-9)).ToArray();
+        var keep = Enumerable.Range(0, peaks.Length).Where(p => d.Any(q => Math.Abs(ToSpacing(peaks[p]) / q - 1) < 1e-9)).OrderByDescending(p => heights[p]).Take(max).Order().ToArray();
         (peaks, heights) = ([.. keep.Select(p => peaks[p])], [.. keep.Select(p => heights[p])]);
         if (Usable) SetPickCodes();
+        return [.. peaks.Select(ToSpacing)];
     }
 
     private double ToSpacing(double a) => Wave / 2 / Math.Sin(a * Math.PI / 360);
@@ -124,27 +125,12 @@ internal class ProfileVerifier
         pickHalf = [.. peaks.Select(a => Math.Abs(PowderLines.Code(ToSpacing(a + Half(a))) - PowderLines.Code(ToSpacing(a))))];
     }
 
-    /// <summary>offset は、登録の線に掛ける倍率 (符号の差)。refined なら、ずれを共通の倍率を掛けた後で測る (伸縮を許すとき)</summary>
-    public Evaluation Evaluate(ushort[] lineD, byte[] lineI, double offset, bool refined)
+    /// <summary>offset は、登録の線に掛ける倍率 (符号の差)。limits は、伸縮を許すときの、倍率 (微調整を含む) の範囲 (符号の差。ずれも、共通の倍率を掛けた後で測る)</summary>
+    public Evaluation Evaluate(ushort[] lineD, byte[] lineI, double offset, (double Min, double Max)? limits = null)
     {
-        int n = 0;
         Span<double> code = stackalloc double[lineD.Length];
         Span<float> v = stackalloc float[lineD.Length];
-        float max = 0;
-        for (int j = 0; j < lineD.Length; j++)
-        {
-            var c = lineD[j] + offset;
-            var i = (int)(c + 0.5);
-            if ((uint)i >= 65536 || tableX[i] <= 0) continue;
-            var w = PowderLines.Strength[lineI[j]] * tableF[i];
-            (code[n], v[n]) = (c, w);
-            n++;
-            if (w > max) max = w;
-        }
-        // 弱い線を除く
-        int m = 0;
-        for (int j = 0; j < n; j++)
-            if (v[j] >= MinIntensity * max) (code[m], v[m++]) = (code[j], v[j] / max);
+        int m = Take(lineD, lineI, offset, offset, code, v);
         if (m == 0) return default;
 
         // 共通の倍率: それぞれのピークの許容誤差の中で一番強い線との差の、中央値
@@ -161,6 +147,9 @@ internal class ProfileVerifier
         if (r == 0) return default;
         ratios[..r].Sort();
         var ratio = ratios[r / 2];
+        if (limits is { } l) ratio = Math.Clamp(ratio, l.Min - offset, l.Max - offset);
+        m = Take(lineD, lineI, offset, offset + ratio, code, v); // 測定の範囲に入る線を、微調整の後の位置で選び直す
+        if (m == 0) return default;
 
         // 線の位置・計算の高さ (近い線を足す)・実測の高さ
         Span<float> lx = stackalloc float[m], h = stackalloc float[m], s3 = stackalloc float[m], calc = stackalloc float[m];
@@ -203,20 +192,41 @@ internal class ProfileVerifier
             if (e > bestE) (bestE, bestS) = (e, s);
         }
 
-        // 測定の範囲で強い 16 本に、1 対 1 で当たるピークの数
-        if (m > StrongLines)
-        {
-            Span<float> sorted = stackalloc float[m];
-            v[..m].CopyTo(sorted);
-            sorted.Sort();
-            var limit = sorted[m - StrongLines];
-            int k = 0;
-            for (int j = 0; j < m && k < StrongLines; j++)
-                if (v[j] >= limit) code[k++] = code[j];
-            m = k;
-        }
-        var (matched, q) = Match(code[..m], offset: refined ? ratio : 0, tol);
+        // 測定の範囲で (マスクした所などを除いて) 強い 16 本に、1 対 1 で当たるピークの数。16 位と同じ強さの線は、d の大きい順に採る
+        Span<float> sorted = stackalloc float[m];
+        int covered = 0;
+        for (int j = 0; j < m; j++)
+            if (float.IsFinite(h[j])) sorted[covered++] = v[j];
+        sorted[..covered].Sort();
+        var limit = covered > StrongLines ? sorted[covered - StrongLines] : 0;
+        int ties = StrongLines;
+        for (int j = 0; j < m; j++)
+            if (float.IsFinite(h[j]) && v[j] > limit) ties--;
+        int strong = 0;
+        for (int j = 0; j < m; j++)
+            if (float.IsFinite(h[j]) && (v[j] > limit || v[j] == limit && ties-- > 0)) code[strong++] = code[j];
+        m = strong;
+        var (matched, q) = Match(code[..m], limits != null ? ratio : 0, tol);
         return new Evaluation(total > 0 ? bestE / total : 0, bestS, ratio, matched, matched == 0 ? 1 : Math.Sqrt(q / matched));
+    }
+
+    /// <summary>shift だけずらしたときに測定の範囲に入る線の、符号 (offset だけずらしたもの) と相対強度。弱い線は除く。戻り値は本数</summary>
+    private int Take(ushort[] lineD, byte[] lineI, double offset, double shift, Span<double> code, Span<float> v)
+    {
+        int n = 0, m = 0;
+        float max = 0;
+        for (int j = 0; j < lineD.Length; j++)
+        {
+            var i = (int)(lineD[j] + shift + 0.5);
+            if ((uint)i >= 65536 || tableX[i] <= 0) continue;
+            var w = PowderLines.Strength[lineI[j]] * tableF[i];
+            (code[n], v[n]) = (lineD[j] + offset, w);
+            n++;
+            if (w > max) max = w;
+        }
+        for (int j = 0; j < n; j++)
+            if (v[j] >= MinIntensity * max) (code[m], v[m++]) = (code[j], v[j] / max);
+        return m;
     }
 
     /// <summary>ピーク (pickCode) と線を、許容誤差の中で 1 対 1 に対応させ、本数を最大に、同数ならずれの二乗和 (許容誤差に対する比) を最小にする。どちらも d の大きい順</summary>
