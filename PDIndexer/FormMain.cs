@@ -625,9 +625,12 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                                             else
                                             {
                                                 skipAxisPropertyChangedEvent = true;
-                                                for (int i = 0; i < dp.Length - 1; i++)
-                                                    AddProfileToCheckedListBox(dp[i], false, false);
-                                                skipAxisPropertyChangedEvent = false;
+                                                try // 261201Cl 追加: 途中で例外になっても、軸の変更のイベントを止めたままにしない
+                                                {
+                                                    for (int i = 0; i < dp.Length - 1; i++)
+                                                        AddProfileToCheckedListBox(dp[i], false, false);
+                                                }
+                                                finally { skipAxisPropertyChangedEvent = false; }
                                                 AddProfileToCheckedListBox(dp[^1], false, true);
                                                 horizontalAxisUserControl_AxisPropertyChanged();
                                             }
@@ -3244,11 +3247,15 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                     stopwatch.Restart();
                     showFormDataConverter = false;
                     SkipDrawing = skipAxisPropertyChangedEvent = true;
-                    for (i = i + 1; i < fileNames.Length - 1; i++)
+                    try // 261201Cl 追加: 途中で例外になっても、描画と軸の変更のイベントを止めたままにしない
                     {
-                        readProfile(fileNames[i], showFormDataConverter, true, false, false);
-                        Application.DoEvents();
+                        for (i = i + 1; i < fileNames.Length - 1; i++)
+                        {
+                            readProfile(fileNames[i], showFormDataConverter, true, false, false);
+                            Application.DoEvents();
+                        }
                     }
+                    finally { SkipDrawing = skipAxisPropertyChangedEvent = false; }
                 }
             }
         }
@@ -3299,8 +3306,10 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                 dp.AddRange(XYFile.ReadPdi2File(fileName, ext == "pdi" ? 1 : 2));
                 if (dp.Count is 0) //260317Cl == 0 → is 0
                     return;
+                // 261201Cl 追加: 拡張子が pdi2 でも、中身が現行の形 (ArrayOfDiffractionProfile2) でないものは、旧い形式として読まれている
+                bool legacyPdi = ext == "pdi" || !File.ReadLines(fileName).Take(5).Any(l => l.Contains("ArrayOfDiffractionProfile2"));
                 //for (int i = 0; i < dp.Count; i++) // 261201Cl 変更前: 現行の pdi2 でも、波長の換算・背景の差し引きの解除・両端の強度 0 の点の削除をしていた (保存し直すと測定点と設定が失われた)
-                for (int i = 0; ext == "pdi" && i < dp.Count; i++) // 261201Cl 変更: 旧い形式 (pdi) だけにする。pdi2 は保存した内容のまま読み、両端の 0 は最初の表示範囲からだけ外す (この下)
+                for (int i = 0; legacyPdi && i < dp.Count; i++) // 261201Cl 変更: 旧い形式 (pdi) だけにする。pdi2 は保存した内容のまま読み、両端の 0 は最初の表示範囲からだけ外す (この下)
                 {
                     if (dp[i].SrcProperty.WaveSource == WaveSource.Xray && dp[i].SrcProperty.WaveLength > 1)
                         dp[i].SrcProperty.WaveLength = UniversalConstants.Convert.EnergyToXrayWaveLength(dp[i].SrcProperty.WaveLength * 10000);
@@ -3331,6 +3340,10 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                     if (trimErr) srcErr.RemoveRange(tail, srcPt.Count - tail); // 261111Cl 追加 (Pt を切る前に、同じ個数で)
                     srcPt.RemoveRange(tail, srcPt.Count - tail);
                 }
+                if (!legacyPdi) // 261201Cl 追加: 参照プロファイルの背景は、保存したときの横軸・縦軸の曲線がそのまま入っているので、従来どおりオフで始める (参照と倍率は残る。オンにすれば使える)
+                    foreach (var d in dp)
+                        if (d.BgMode == BackgroundMode.ReferrenceProfile)
+                            d.SubtractBackground = false;
             }
             #endregion
 
@@ -3445,23 +3458,33 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
             {
                 //処理時間短縮のために、最後から一つ手前のDiffractionProfileまでを一気に入力
                 skipAxisPropertyChangedEvent = true;
-                for (int i = 0; i < dp.Count - 1; i++)
-                    AddProfileToCheckedListBox(dp[i], checkBoxAll.Checked, false, false);
-                skipAxisPropertyChangedEvent = false;
+                try // 261201Cl 追加
+                {
+                    for (int i = 0; i < dp.Count - 1; i++)
+                        AddProfileToCheckedListBox(dp[i], checkBoxAll.Checked, false, false);
+                }
+                finally { skipAxisPropertyChangedEvent = false; }
                 AddProfileToCheckedListBox(dp[^1], checkBoxAll.Checked, true, false);
 
                 // 261201Cl 追加: pdi2 の両端に強度 0 の点が続くとき (積分の範囲に画素が無い所など)、点は残し、最初の表示範囲だけをその内側にする
                 if (ext == "pdi2")
                 {
+                    // 0 かどうかは、表示の強度 (対数・背景を引いた後) ではなく測定の強度で見る。いま読んだもの以外は、表示しているものの全範囲を残す
                     double x0 = double.PositiveInfinity, x1 = double.NegativeInfinity;
                     bool hasZeroEnds = false;
-                    foreach (var pt in dataSet.DataTableProfile.Items.Select(d => d.Profile.Pt).Where(pt => pt.Count > 0)) // 一覧の全プロファイル (ほかのファイルの表示範囲を狭めない)
+                    foreach (var d in dataSet.DataTableProfile.CheckedItems)
                     {
-                        int first = pt.FindIndex(q => q.Y != 0), last = pt.FindLastIndex(q => q.Y != 0);
-                        if (first < 0) (first, last) = (0, pt.Count - 1);
-                        hasZeroEnds |= first > 0 || last < pt.Count - 1;
-                        x0 = Math.Min(x0, pt[first].X);
-                        x1 = Math.Max(x1, pt[last].X);
+                        var pt = d.SourceProfile.Pt;
+                        int first = 0, last = pt.Count - 1;
+                        if (dp.Contains(d) && pt.FindIndex(q => q.Y != 0) is var i0 && i0 >= 0)
+                        {
+                            (first, last) = (i0, pt.FindLastIndex(q => q.Y != 0));
+                            hasZeroEnds |= first > 0 || last < pt.Count - 1;
+                        }
+                        if (last < 0) continue;
+                        foreach (var x in HorizontalAxisConverter.Convert([pt[first].X, pt[last].X], d.SrcProperty, HorizontalAxisProperty))
+                            if (double.IsFinite(x))
+                                (x0, x1) = (Math.Min(x0, x), Math.Max(x1, x));
                     }
                     if (hasZeroEnds && x0 < x1)
                     {

@@ -39,6 +39,7 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
     }
     private void FormProfileSetting_FormClosing(object sender, FormClosingEventArgs e)
     {
+        if (e.CloseReason == CloseReason.FormOwnerClosing) return; // 261201Cl 追加: 主画面が閉じるときは主画面に任せる (終了を取り消したときに、この画面だけ隠れないように)
         e.Cancel = true;
         formMain.checkBoxProfileParameter.Checked = false;
     }
@@ -278,12 +279,28 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
         //background関連
         dp.SubtractBackground = checkBoxBackgroundSubtraction.Checked;
         dp.BgMode = radioButtonBagkgroundBSpline.Checked ? BackgroundMode.BSplineCurve : BackgroundMode.ReferrenceProfile;
-        if (comboBoxBackgroundReferrence.SelectedIndex >= 0 && comboBoxBackgroundReferrence.SelectedIndex != bindingSourceProfile.Position)
-            dp.BackgroundReferrenceProfile = ((DiffractionProfile2)dataSetProfile.DataTableProfile.Rows[comboBoxBackgroundReferrence.SelectedIndex][1]).Profile;
-        else
-            dp.BackgroundReferrenceProfile = null;
+        //if (comboBoxBackgroundReferrence.SelectedIndex >= 0 && comboBoxBackgroundReferrence.SelectedIndex != bindingSourceProfile.Position) // 261201Cl 変更前: どの設定を変えても、そのとき一覧に出ている参照先に書き換わった (pdi2 に保存された参照も失われた)
+        //    dp.BackgroundReferrenceProfile = ((DiffractionProfile2)dataSetProfile.DataTableProfile.Rows[comboBoxBackgroundReferrence.SelectedIndex][1]).Profile;
+        //else
+        //    dp.BackgroundReferrenceProfile = null;
+        // 261201Cl 変更: 参照先は、利用者が一覧から選んだとき (comboBoxBackgroundReferrence_SelectionChangeCommitted) と、参照の背景を使うのにまだ無いときだけ入れる
+        if (dp.BgMode == BackgroundMode.ReferrenceProfile && dp.BackgroundReferrenceProfile == null)
+            setBackgroundReferrence(dp);
         dp.BackgroundReferrenceScale = numericBoxBackgroundReferrenceScale.Value;
 
+    }
+
+    /// <summary>261201Cl 追加: 一覧で選ばれているプロファイルを、背景の参照先にする (自分自身は参照にしない)</summary>
+    private void setBackgroundReferrence(DiffractionProfile2 dp)
+        => dp.BackgroundReferrenceProfile = comboBoxBackgroundReferrence.SelectedIndex >= 0 && comboBoxBackgroundReferrence.SelectedIndex != bindingSourceProfile.Position
+            ? ((DiffractionProfile2)dataSetProfile.DataTableProfile.Rows[comboBoxBackgroundReferrence.SelectedIndex][1]).Profile : null;
+
+    /// <summary>261201Cl 追加: 利用者が参照先を選んだとき</summary>
+    private void comboBoxBackgroundReferrence_SelectionChangeCommitted(object sender, EventArgs e)
+    {
+        if (skipEvent || bindingSourceProfile.Position < 0) return;
+        setBackgroundReferrence((DiffractionProfile2)((DataRowView)bindingSourceProfile.Current).Row[1]);
+        SetCurrentProfile();
     }
     private void setShiftOption(DiffractionProfile2 dp)
     {
@@ -385,6 +402,12 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
             checkBoxBackgroundSubtraction.Checked = flowLayoutPanelBackgroundSubtraction.Visible = dp.SubtractBackground;
             radioButtonBagkgroundBSpline.Checked = flowLayoutPanelBackgroundBSpline.Enabled = dp.BgMode == BackgroundMode.BSplineCurve;
             radioButtonBackgroundReferrence.Checked = flowLayoutPanelBackgroundReferrence.Enabled = dp.BgMode == BackgroundMode.ReferrenceProfile;
+            // 261201Cl 追加: 参照先と倍率も、選んだプロファイルのものを画面に出す (一覧に無い参照 (pdi2 に保存されたもの) のときは、一覧の選択は変えない)
+            if (dp.BackgroundReferrenceProfile != null)
+                for (int i = 0; i < dataSetProfile.DataTableProfile.Rows.Count && i < comboBoxBackgroundReferrence.Items.Count; i++)
+                    if (ReferenceEquals(((DiffractionProfile2)dataSetProfile.DataTableProfile.Rows[i][1]).Profile, dp.BackgroundReferrenceProfile))
+                        comboBoxBackgroundReferrence.SelectedIndex = i;
+            numericBoxBackgroundReferrenceScale.Value = dp.BackgroundReferrenceScale;
 
             //FFT関連
             checkBoxBandPassFilter.Checked = flowLayoutPanelBandPassFilter.Visible = dp.DoesBandpassFilter;

@@ -428,6 +428,7 @@ namespace PDIndexer
             toolTip.SetToolTip(comboBoxBackgroundReferrence, resources.GetString("comboBoxBackgroundReferrence.ToolTip"));
             comboBoxBackgroundReferrence.ValueMember = "DataTableProfile.Profile";
             comboBoxBackgroundReferrence.SelectedIndexChanged += checkBoxBackgroundSubtraction_CheckedChanged;
+            comboBoxBackgroundReferrence.SelectionChangeCommitted += comboBoxBackgroundReferrence_SelectionChangeCommitted;
             // 
             // buttonBackgroundAutoDetectBG
             // 
