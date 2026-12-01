@@ -148,8 +148,10 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
                 };
 
                 sb.Append($"{p.IsFittingChecked}\t{p.strHKL}\t{p.XCalc}\t"); //260712Cl 冗長な.ToString()削除
-                if (!double.IsNaN(p.XObs))
-                    sb.Append($"{func}\t{p.XObs}\t{p.peakFunction.Xerr}\t{p.peakFunction.Hk}\t{p.observedIntensity}\t{p.peakFunction.Residual * 100}\r\n");
+                //if (!double.IsNaN(p.XObs)) // 261201Cl 変更前: 測れなかった行は改行も書かず、次の行とつながった
+                //    sb.Append($"{func}\t{p.XObs}\t{p.peakFunction.Xerr}\t{p.peakFunction.Hk}\t{p.observedIntensity}\t{p.peakFunction.Residual * 100}\r\n");
+                var o = DataSet.DataTablePeakFittingDataTable.Observed(p); // 261201Cl 変更: どの行も 9 列。測れなかった値は NaN
+                sb.Append($"{func}\t{o.X}\t{o.XErr}\t{o.FWHM}\t{o.Intensity}\t{o.R * 100}\r\n");
             }
         }
         return sb.ToString();
@@ -211,7 +213,8 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
                 while (sr.Peek() > -1)
                 {
                     var line = sr.ReadLine().Split(','); //260712Cl Split簡素化
-                    if (line.Length > 2 && n < dataSet.DataTablePeakFitting.Rows.Count)
+                    //if (line.Length > 2 && n < dataSet.DataTablePeakFitting.Rows.Count) // 261201Cl 変更前: 列の足りない行で例外になった
+                    if (line.Length > 8 && n < dataSet.DataTablePeakFitting.Rows.Count) // 261201Cl 変更
                     {
                         var dr = dataSet.DataTablePeakFitting.Rows[n] as DataSet.DataTablePeakFittingRow;
                         dr.Check = line[0] == "True";
@@ -287,9 +290,11 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
                 {
                     ptArray ??= TargetProfile.Pt.ToArray(); //260712Cl ループ外で1回だけ生成した配列を使い回し
                     //p.simpleParameter = FittingPeak.FitPeakAsSimple(p.XCalc, p.SerchRange, ptArray);
-                    p.simpleParameter = FittingPeak.FitPeakAsSimple(p.XCalc, p.SerchRange * SerchRangeFactor, ptArray); // 261105Cl 探索窓 ±SerchRange·SerchRangeFactor (画面の Search Range の値、他の関数の range、Remove peaks、マクロ Fitting.Range の説明と同じ)。旧コードは内部値 SerchRange をそのまま使っていた
+                    //p.simpleParameter = FittingPeak.FitPeakAsSimple(p.XCalc, p.SerchRange * SerchRangeFactor, ptArray); // 261105Cl 探索窓 ±SerchRange·SerchRangeFactor (画面の Search Range の値、他の関数の range、Remove peaks、マクロ Fitting.Range の説明と同じ)。旧コードは内部値 SerchRange をそのまま使っていた // 261201Cl 変更前: 窓に正の強度が無いと (0, 0) を観測値として使っていた
+                    //p.peakFunction.Xerr = TargetProfile.Pt[1].X - TargetProfile.Pt[0].X;
+                    p.peakFunction.Success = TrySimpleMaximum(ptArray, p.XCalc, p.SerchRange * SerchRangeFactor, out p.simpleParameter); // 261201Cl 変更
                     p.XObs = p.simpleParameter.X;
-                    p.peakFunction.Xerr = TargetProfile.Pt[1].X - TargetProfile.Pt[0].X;
+                    p.observedIntensity = p.peakFunction.Xerr = double.NaN; // 261201Cl: 最大の位置だけを使う方法なので、強度・誤差は測っていない
                 }
                 else
                     p.peakFunction.GroupIndex = groupIndex++;
@@ -387,7 +392,8 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
                         if (p.SerchOption != PeakFunctionForm.Simple)
                         {
                             p.XObs = p.peakFunction.X;
-                            p.observedIntensity = p.peakFunction.GetIntegral() / (dp.Profile.Pt[1].X - dp.Profile.Pt[0].X);
+                            //p.observedIntensity = p.peakFunction.GetIntegral() / (dp.Profile.Pt[1].X - dp.Profile.Pt[0].X); // 261201Cl 変更前: 点が 1 つ以下だと例外
+                            p.observedIntensity = dp.Profile.Pt.Count > 1 ? p.peakFunction.GetIntegral() / (dp.Profile.Pt[1].X - dp.Profile.Pt[0].X) : double.NaN; // 261201Cl 変更
                         }
 
                         p.dObs = HorizontalAxisConverter.ConvertToD(p.XObs, formMain.HorizontalAxisProperty);
@@ -418,6 +424,7 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
                     {
                         p.observedIntensity = double.NaN;
                         p.dObs = double.NaN;
+                        p.XObs = double.NaN; // 261201Cl 追加: 0 のまま残ると、0 という観測値に見える
                     }
                 }
                 else
@@ -429,8 +436,16 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
 
         //フィッティング結果を
 
+        //try { FittingDiffraction(); } // 261201Cl 変更前: 失敗すると、前の測定の格子定数の候補が残った (確定できてしまう)
+        //catch { }
+        CellFit = CellFitKind.Failed; // 261201Cl 変更
         try { FittingDiffraction(); }
-        catch { }
+        catch { CellFit = CellFitKind.Failed; }
+        if (CellFit == CellFitKind.Failed)
+        {
+            temp_crystal = new Crystal((0, 0, 0, 0, 0, 0), (-1, -1, -1, -1, -1, -1), 0, "", Color.Black) { Volume_err = -1 };
+            SetTextBox(temp_crystal);
+        }
 
         refleshTable();
 
@@ -438,10 +453,36 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
     }
     #endregion
 
+    /// <summary>261201Cl 追加: 中心から ±halfWidth (端を含む) の中で、強度が最大の点を探す。有限の点が 2 つの位置に満たない窓と、強度が全部同じ窓では、測れなかったものとして false (peak は NaN)</summary>
+    internal static bool TrySimpleMaximum(PointD[] points, double center, double halfWidth, out PointD peak)
+    {
+        peak = new PointD(double.NaN, double.NaN);
+        double min = double.PositiveInfinity, x0 = double.NaN;
+        bool twoPositions = false;
+        foreach (var q in points)
+            if (Math.Abs(q.X - center) <= halfWidth && double.IsFinite(q.Y))
+            {
+                if (double.IsNaN(x0)) x0 = q.X;
+                twoPositions |= q.X != x0;
+                min = Math.Min(min, q.Y);
+                if (!(peak.Y >= q.Y)) peak = q; // 同じ強度なら先の点 (従来どおり)
+            }
+        if (twoPositions && peak.Y > min) return true;
+        peak = new PointD(double.NaN, double.NaN);
+        return false;
+    }
+
+    /// <summary>261201Cl 追加: 格子定数の候補が、どう求められたか。Independent = 独立に解けた、IsotropicScale = 解けないので全軸を同じ割合で伸縮した、Failed = 求められなかった</summary>
+    internal enum CellFitKind { Failed, Independent, IsotropicScale }
+    /// <summary>261201Cl 追加: 直前の Fitting の、格子定数の候補 (temp_crystal) の求め方</summary>
+    internal CellFitKind CellFit { get; private set; }
+
     #region 現在のチェック状況と空間群から最小２乗法による格子定数フィッティング
     public void FittingDiffraction()
     {
-        var p = TargetCrystal.Plane.Where(e => e.IsFittingChecked).Where(e => e.SerchOption == PeakFunctionForm.Simple || e.observedIntensity > 0).ToList();
+        //var p = TargetCrystal.Plane.Where(e => e.IsFittingChecked).Where(e => e.SerchOption == PeakFunctionForm.Simple || e.observedIntensity > 0).ToList(); // 261201Cl 変更前
+        var p = TargetCrystal.Plane.Where(e => e.IsFittingChecked).Where(e => e.SerchOption == PeakFunctionForm.Simple || e.observedIntensity > 0)
+            .Where(e => double.IsFinite(e.dObs) && e.dObs > 0 && double.IsFinite(e.Weight)).ToList(); // 261201Cl 変更: 測れなかった面は使わない
 
         Matrix<double> Q, A, W, C;
         double a, b, c, alfa, beta, gamma, V;
@@ -1185,6 +1226,7 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
         }
 
         //解けなかった場合は、格子定数を定数倍したものを求める 2020/10/16
+        var kind = a != 0 ? CellFitKind.Independent : p.Count > 0 ? CellFitKind.IsotropicScale : CellFitKind.Failed; // 261201Cl 追加
         if (a == 0 && p.Count > 0)
         {
             double coeff = p.Sum(e => e.Weight * e.d * e.dObs) / p.Sum(e => e.Weight * e.d * e.d);
@@ -1198,6 +1240,8 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
 
         temp_crystal = new Crystal((a, b, c, alfa, beta, gamma), (a_err, b_err, c_err, alpha_err, beta_err, gamma_err), 0, "", Color.Black);
         temp_crystal.Volume_err = V_err;
+        if (new[] { a, b, c, alfa, beta, gamma, temp_crystal.Volume }.Any(v => !(double.IsFinite(v) && v > 0))) kind = CellFitKind.Failed; // 261201Cl 追加
+        CellFit = kind; // 261201Cl 追加
         SetTextBox(temp_crystal);
     }
     #endregion
@@ -1209,6 +1253,7 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
     {
         if (double.IsNaN(temp_crystal.Volume) || double.IsInfinity(temp_crystal.Volume) || temp_crystal.Volume == 0)
             return;
+        if (CellFit == CellFitKind.Failed) return; // 261201Cl 追加
 
         TargetCrystal.A = temp_crystal.A;
         TargetCrystal.B = temp_crystal.B;
@@ -1322,6 +1367,15 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
 
             }
         }
+        IsCheckedListBoxSelectIndexChangeEventSkip = false;
+    }
+
+    /// <summary>261201Cl 追加: 面の一覧の表を、結晶の面の状態 (チェック・探索の条件・観測値) に合わせる (面の数は変えない)</summary>
+    internal void SyncPlaneTable()
+    {
+        IsCheckedListBoxSelectIndexChangeEventSkip = true;
+        for (int i = 0; i < TargetCrystal.Plane.Count && i < dataSet.DataTablePeakFitting.Rows.Count; i++)
+            dataSet.DataTablePeakFitting.Replace(i, TargetCrystal.Plane[i]);
         IsCheckedListBoxSelectIndexChangeEventSkip = false;
     }
 
@@ -1581,8 +1635,9 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
         if (TargetCrystal == null || !formMain.dataSet.DataTableCrystal.CheckedItems.Contains(TargetCrystal))
             return;
 
-        formMain.formCellFinder.dataSet1.Tables[0].Rows.Clear();
-        formMain.formAtomicPositionFinder.dataSet.DataTableDiffractionData.Rows.Clear();
+        //formMain.formCellFinder.dataSet1.Tables[0].Rows.Clear(); // 261201Cl 変更前: 送るものが無くても、両方の表を先に消していた (Simple だけのときは、原子位置探索の手入力が消えた)
+        //formMain.formAtomicPositionFinder.dataSet.DataTableDiffractionData.Rows.Clear();
+        List<object[]> cellRows = [], atomRows = []; // 261201Cl 追加: 先に送る行を作り、1 行以上ある送り先だけを置き換える
         for (int i = 0; i < TargetCrystal.Plane.Count; i++)
         {
             // 261124Cl 変更前: 理論値 d を送っていた (実測のずれが指数付けに現れない)。また前回の正の強度が残ったチェック解除行も送られていた
@@ -1595,12 +1650,22 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
             var plane = TargetCrystal.Plane[i];
             if (plane.IsFittingChecked && double.IsFinite(plane.dObs) && plane.dObs > 0)
             {
-                formMain.formCellFinder.dataSet1.Tables[0].Rows.Add(plane.dObs * 10, "High", true, null, null, null, null, null, plane.observedIntensity);
+                //formMain.formCellFinder.dataSet1.Tables[0].Rows.Add(plane.dObs * 10, "High", true, null, null, null, null, null, plane.observedIntensity); // 261201Cl 変更前
+                cellRows.Add([plane.dObs * 10, "High", true, null, null, null, null, null, double.IsFinite(plane.observedIntensity) ? plane.observedIntensity : 0.0]); // 261201Cl 変更 (Simple の強度は従来どおり 0)
                 //formMain.formAtomicPositionFinder.dataSet.DataTableDiffractionData.Rows.Add(true, plane.dObs * 10, plane.observedIntensity); // 261124Cl 変更前
                 if (double.IsFinite(plane.observedIntensity) && plane.observedIntensity > 0) // 261124Cl 変更: 原子位置探索には強度が測れた面だけ (Simple モードは強度 0、負の積分強度も除く)
-                    formMain.formAtomicPositionFinder.dataSet.DataTableDiffractionData.Rows.Add(true, plane.dObs * 10, plane.observedIntensity);
+                    //formMain.formAtomicPositionFinder.dataSet.DataTableDiffractionData.Rows.Add(true, plane.dObs * 10, plane.observedIntensity); // 261201Cl 変更前
+                    atomRows.Add([true, plane.dObs * 10, plane.observedIntensity]); // 261201Cl 変更
             }
         }
+        // 261201Cl 追加
+        foreach (var (table, rows) in new (DataTable, List<object[]>)[] { (formMain.formCellFinder.dataSet1.Tables[0], cellRows), (formMain.formAtomicPositionFinder.dataSet.DataTableDiffractionData, atomRows) })
+            if (rows.Count > 0)
+            {
+                table.Rows.Clear();
+                foreach (var row in rows)
+                    table.Rows.Add(row);
+            }
         // dataSet1.Tables[0].Rows.Add(new object[] { numericalTextBox1.Value,comboBoxReliability.Text,true });
     }
     #endregion

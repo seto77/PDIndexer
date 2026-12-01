@@ -43,8 +43,299 @@ public partial class FormSequentialAnalysis : FormBase //260604Cl Form→FormBas
     #endregion
 
     #region 解析
+    #region 261201Cl 変更前
+    //private void buttonExecute_Click(object sender, EventArgs e)
+    //{
+    //    if (formMain == null || formMain.formFitting == null || formMain.formFitting.Visible == false)
+    //    {
+    //        MessageBox.Show(PdiText.OpenFittingForm); //260625Cl 多言語化(旧 日英混在 + Difraction typo を英語 canonical 化)
+    //        return;
+    //    }
+    //    if (formMain.dataSet.DataTableProfile.Items.Count < 4)
+    //        return;
+    //
+    //    sw.Restart();
+    //    var crystal = formMain.formFitting.TargetCrystal;
+    //    //ストレス解析モードかどうか。
+    //    var stressMode = formMain.dataSet.DataTableProfile.Rows[0][1].ToString().EndsWith("whole");
+    //    //Flexibleモードかどうか
+    //    var flex = crystal.FlexibleMode;
+    //
+    //
+    //    double initV = crystal.Volume;//初期ボリューム
+    //    var initCellValue = crystal.CellValue;//初期格子定数
+    //    var initXCalc = crystal.Plane.Select(p => p.XCalc).ToArray();
+    //
+    //
+    //
+    //    List<string> indexStr = []; //260317Cl new List<string>() → []
+    //    List<List<PointD>> results = []; //260317Cl new List<List<PointD>>() → []
+    //
+    //    var text = stressMode ? "Degree | Index" : "Profile Name | Index";
+    //    var plane = formMain.formFitting.TargetCrystal.Plane.ToArray();
+    //
+    //    int m = 0;
+    //    foreach (var p in plane.Where(e => e.IsFittingChecked))
+    //    {
+    //        if (flex)//flexible crystalを選択している場合
+    //        {
+    //            text += $"\tPeak No.{m}";
+    //            indexStr.Add($"\tPeak No.{m++}");
+    //        }
+    //        else//一般の crystalを選択している場合
+    //        {
+    //            text += "\t" + p.strHKL;
+    //            indexStr.Add(p.strHKL);
+    //        }
+    //        results.Add([]); //260317Cl new List<PointD>() → []
+    //    }
+    //
+    //    textBox2theta.Text = textBoxDspacing.Text = textBoxFWHM.Text = textBoxIntensity.Text = $"{text}\r\n";
+    //    if (!stressMode) { textBoxSingh.Text = ""; graphControl1.ClearProfile(); } // 261124Cl 追加: 前回の応力解析の Singh 結果が残り、今回の試料名で自動保存されていた
+    //    textBoxCellConstants.Text = $"{(stressMode ? "Degree" : "Profile Name")}\tV\tV_err\tA\tA_err\tB\tB_err\tC\tC_err\tAlpha\tAlpha_err\tBeta\tBeta_err\tGamma\tGamma_err\r\n";
+    //
+    //    Func<(string Researcher, double Pressure)[]> eos = formMain.bindingSourceCrystal.Position switch
+    //    {
+    //        1 => formMain.formEOS.Gold,
+    //        2 => formMain.formEOS.Pt,
+    //        3 => formMain.formEOS.NaClB1,
+    //        4 => formMain.formEOS.NaClB2,
+    //        5 => formMain.formEOS.MgO,
+    //        6 => formMain.formEOS.Corundum,
+    //        7 => formMain.formEOS.Ar,
+    //        8 => formMain.formEOS.Re,
+    //        9 => formMain.formEOS.Mo,
+    //        10 => formMain.formEOS.Pb,
+    //        _ => null
+    //    };
+    //
+    //    if (eos == null)
+    //        textBoxPressure.Text = $"{(stressMode ? "Degree" : "Profile Name")}\tPressure\r\n";
+    //    else
+    //    {
+    //        textBoxPressure.Text = stressMode ? "Degree" : "Profile Name";
+    //        foreach (var (researcher, _) in eos()) //260712Cl Select→タプル分解
+    //            textBoxPressure.AppendText("\t" + researcher);
+    //        textBoxPressure.AppendText("\r\n");
+    //
+    //        formMain.toolStripButtonEquationOfState.Checked = true;
+    //    }
+    //
+    //    var total = formMain.dataSet.DataTableProfile.Items.Count;
+    //
+    //    List<int> targetList = []; //260317Cl new List<int>() → []
+    //    for (int i = checkBoxStartNumber.Checked ? numericBoxStartNumber.ValueInteger : 0; i < total; i++)
+    //        targetList.Add(i);
+    //    if (checkBoxStartNumber.Checked && checkBoxLoop.Checked)
+    //        targetList.AddRange(Enumerable.Range(0, numericBoxStartNumber.ValueInteger));
+    //    if (stressMode)
+    //        targetList.Remove(0);
+    //
+    //    var initialPosition = formMain.bindingSourceProfile.Position;
+    //
+    //    //現在のプロファイルチェック状況を保存後、全てチェック外す
+    //    List<bool> checkStates = []; //260317Cl new List<bool>() → []
+    //    for (int i = 0; i < total; i++)
+    //        checkStates.Add(formMain.dataSet.DataTableProfile.GetItemChecked(i));
+    //    formMain.dataSet.DataTableProfile.AllUnchecked = true;
+    //
+    //    formMain.Enabled = false;
+    //
+    //    //ここから、メインのループ
+    //    foreach (var i in targetList)
+    //    {
+    //        formMain.SkipDrawing = true;//メイン画面の描画をキャンセル
+    //        formMain.bindingSourceProfile.Position = i;
+    //
+    //        formMain.dataSet.DataTableProfile.SetItemChecked(formMain.bindingSourceProfile.Position, true);
+    //
+    //        var tolerance = true;
+    //        //最小二乗法フィッティングを二回実行
+    //        for (int n = 0; n < 2; n++)
+    //        {
+    //            formMain.formFitting.SkipFitting = false;
+    //            formMain.formFitting.Fitting();
+    //            formMain.formFitting.SkipFitting = true;
+    //
+    //            if (flex)
+    //            {
+    //                foreach (var p in crystal.Plane.Where(p => p.IsFittingChecked && p.XObs != 0))
+    //                {
+    //                    p.XCalc = p.XObs;
+    //                    p.d = formMain.ConvToDspacing(new PointD(p.XObs, 0)).X;
+    //                }
+    //            }
+    //            else if (formMain.formFitting.textBoxA.Text != "0.000000")//最小2乗法がうまくいった場合は
+    //            {
+    //                if (checkBoxToleranceFactor.Checked)//許容係数が有効な場合
+    //                {
+    //                    var r = formMain.formFitting.OptimizedCellConstants.volume / initV;
+    //                    if (r > 1 + 0.01 * numericBoxToleranceFactor.Value || r < 1 - 0.01 * numericBoxToleranceFactor.Value)
+    //                    {
+    //                        tolerance = false;
+    //                        break;
+    //                    }
+    //                }
+    //                formMain.formFitting.Confirm(false);
+    //            }
+    //            //Thread.Sleep(100);
+    //        }
+    //
+    //        formMain.SkipDrawing = false;
+    //        formMain.Draw();
+    //
+    //        var profileName = ((DiffractionProfile2)((DataRowView)formMain.bindingSourceProfile.Current).Row[1]).Name;
+    //        var angle = 0.0;
+    //        if (stressMode)
+    //        {
+    //            profileName = profileName[(profileName.LastIndexOf('-') + 1)..]; //260712Cl Split('-')[^1]→範囲演算子
+    //            //if (!double.TryParse(profileName, out angle)) // 261124Cl 変更前: 現在のカルチャだけで読んでいた (小数点がカンマの環境で "30.5" が読めず、解析が黙って止まった)
+    //            //    return;
+    //            // 261124Cl 変更: 不変カルチャ ("30.5") と現在のカルチャ ("30,5") の両方で試す
+    //            if (!double.TryParse(profileName, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out angle)
+    //                && !double.TryParse(profileName, out angle))
+    //                return;
+    //            angle = angle / 180 * Math.PI;
+    //        }
+    //
+    //        textBox2theta.AppendText(profileName);
+    //        textBoxDspacing.AppendText(profileName);
+    //        textBoxFWHM.AppendText(profileName);
+    //        textBoxIntensity.AppendText(profileName);
+    //        textBoxPressure.AppendText(profileName);
+    //        textBoxCellConstants.AppendText(profileName);
+    //
+    //        m = 0;
+    //        if (tolerance)//toleranceがtrueの場合
+    //        {
+    //            StringBuilder sb2theta = new(), sbDspacing = new(), sbIntensity = new(), sbFWHM = new();
+    //            foreach (var p in crystal.Plane.Where(e => e.IsFittingChecked))
+    //            {
+    //                // 261124Cl 変更前: 表示中の X を常に 2θ(度) とみなしていた (d・ラジアン・センチ度表示では 2θ の列と d が誤り)。Simple モードでは実測の最大位置 (XObs) ではなく初期中心を書いていた
+    //                //sb2theta.Append($"\t{p.peakFunction.X:f10}");
+    //                //sbDspacing.Append($"\t{(formMain.WaveLength * 10 / 2 / Math.Sin(p.peakFunction.X / 180 * Math.PI / 2)):f10}");
+    //                // 261124Cl 変更: 観測位置 x (表示単位) から d を横軸の換算で求め、2θ の列は度に換算して書く。2θ 以外の横軸 (エネルギー・TOF など) では 2θ の列は NaN
+    //                var x = p.SerchOption == PeakFunctionForm.Simple ? p.XObs : p.peakFunction.X;
+    //                var dNm = double.IsNaN(x) ? double.NaN : HorizontalAxisConverter.ConvertToD(x, formMain.HorizontalAxisProperty);
+    //                var twoThetaDeg = formMain.HorizontalAxisProperty.AxisMode != HorizontalAxis.Angle ? double.NaN : formMain.HorizontalAxisProperty.TwoThetaUnit switch
+    //                {
+    //                    AngleUnitEnum.Degree => x,
+    //                    AngleUnitEnum.CentiDegree => x / 100,
+    //                    AngleUnitEnum.Radian => x / Math.PI * 180,
+    //                    AngleUnitEnum.MilliRadian => x / 1000 / Math.PI * 180,
+    //                    _ => double.NaN
+    //                };
+    //                sb2theta.Append($"\t{twoThetaDeg:f10}");
+    //                sbDspacing.Append($"\t{dNm * 10:f10}");
+    //                sbIntensity.Append($"\t{p.peakFunction.GetIntegral():g10}");
+    //                sbFWHM.Append($"\t{p.peakFunction.Hk:f8}");
+    //
+    //                //if (stressMode && !double.IsNaN(p.peakFunction.X)) // 261124Cl 変更前
+    //                //    results[m].Add(new PointD(angle, formMain.WaveLength / 2 / Math.Sin(p.peakFunction.X / 180 * Math.PI / 2)));
+    //                if (stressMode && double.IsFinite(dNm)) // 261124Cl 変更: 上と同じ d (nm) を使う
+    //                    results[m].Add(new PointD(angle, dNm));
+    //                m++;
+    //            }
+    //            textBox2theta.AppendText(sb2theta.Append("\r\n").ToString()); //260712Cl ToString+連結の二重確保を1回に
+    //            textBoxDspacing.AppendText(sbDspacing.Append("\r\n").ToString());
+    //            textBoxIntensity.AppendText(sbIntensity.Append("\r\n").ToString());
+    //            textBoxFWHM.AppendText(sbFWHM.Append("\r\n").ToString());
+    //
+    //            textBoxCellConstants.AppendText($"\t{crystal.Volume * 1000:f8}\t{crystal.Volume_err * 1000:f8}" +
+    //                $"\t{crystal.A * 10:f10}\t{crystal.A_err * 10:f10}" +
+    //                $"\t{crystal.B * 10:f10}\t{crystal.B_err * 10:f10}" +
+    //                $"\t{crystal.C * 10:f10}\t{crystal.C_err * 10:f10}" +
+    //                $"\t{crystal.Alpha / Math.PI * 180:g10}\t{crystal.Alpha_err / Math.PI * 180:g10}" +
+    //                $"\t{crystal.Beta / Math.PI * 180:g10}\t{crystal.Beta_err / Math.PI * 180:g10}" +
+    //                $"\t{crystal.Gamma / Math.PI * 180:g10}\t{crystal.Gamma_err / Math.PI * 180:g10}" +
+    //                $"\r\n");
+    //
+    //            if (eos != null)
+    //            {
+    //                foreach (var (_, pressure) in eos()) //260712Cl Select→タプル分解
+    //                    textBoxPressure.AppendText($"\t{pressure:f8}");
+    //                textBoxPressure.AppendText("\r\n");
+    //            }
+    //            else
+    //                textBoxPressure.AppendText($"\t{crystal.EOSCondition.GetPressure(crystal.Volume * 1000):f8}\r\n");
+    //        }
+    //        else//toleranceがfalseの場合
+    //        {
+    //            StringBuilder sb = new();
+    //            var nan = double.NaN.ToString();
+    //            foreach (var p in crystal.Plane.Where(e => e.IsFittingChecked))
+    //                sb.Append($"\t{nan}");
+    //            var row = sb.Append("\r\n").ToString(); //260712Cl 共有sbのToString×4を1回に
+    //            textBox2theta.AppendText(row);
+    //            textBoxDspacing.AppendText(row);
+    //            textBoxIntensity.AppendText(row);
+    //            textBoxFWHM.AppendText(row);
+    //            textBoxCellConstants.AppendText($"\t{nan}\t{nan}\t{nan}\t{nan}\t{nan}\t{nan}\t{nan}\t{nan}\t{nan}\t{nan}\t{nan}\t{nan}\t{nan}\t{nan}\r\n");
+    //            textBoxPressure.AppendText($"\t{nan}\r\n");
+    //        }
+    //
+    //        formMain.dataSet.DataTableProfile.SetItemChecked(formMain.bindingSourceProfile.Position, false);//チェック状態を解除
+    //
+    //        toolStripStatusLabel1.Text = $"{100.0 * i / total:f1} % completed.  Elapsed time: {sw.ElapsedMilliseconds / 1000.0:f1} sec";
+    //        Application.DoEvents();
+    //    }
+    //
+    //    for (int i = 0; i < total; i++)
+    //        formMain.dataSet.DataTableProfile.SetItemChecked(i, checkStates[i]);
+    //
+    //    Application.DoEvents();
+    //    formMain.Enabled = true;
+    //    formMain.formFitting.SkipFitting = false;
+    //
+    //    Clipboard.SetDataObject(
+    //        $"2theta\r\n{textBox2theta.Text}\r\n\r\n" +
+    //        $"d-spacing\r\n{textBoxDspacing.Text}\r\n\r\n" +
+    //        $"FWHM\r\n{textBoxFWHM.Text}\r\n\r\n" +
+    //        $"Intensity\r\n{textBoxIntensity.Text}\r\n\r\n"
+    //        );
+    //
+    //    if (stressMode)
+    //        RefineSinghEquation(indexStr, results);
+    //
+    //    if (flex)
+    //    {
+    //        for (int i = 0; i < crystal.Plane.Count; i++)
+    //        {
+    //            crystal.Plane[i].XCalc = initXCalc[i];
+    //            crystal.Plane[i].d = formMain.ConvToDspacing(new PointD(initXCalc[i], 0)).X;
+    //        }
+    //    }
+    //
+    //    formMain.formFitting.TargetCrystal.CellValue = initCellValue;
+    //    formMain.formFitting.TargetCrystal.SetAxis();
+    //    formMain.bindingSourceProfile.Position = initialPosition;
+    //
+    //    if (!flex)
+    //        formMain.ChangeCrystalFromFitting();
+    //
+    //    AutoSave();
+    //
+    //    toolStripStatusLabel1.Text = $"100 % Completed!  Elapsed time: {sw.ElapsedMilliseconds / 1000.0:f1} sec";
+    //}
+    #endregion
+
+    // 261201Cl 追加: 開始時に固定する列 (反射 1 つ)。通常の結晶では構成するすべての指数の組、フレキシブル結晶では面そのもので見分ける
+    private record Column(string Key, Plane Flex, string Header, PeakFunctionForm Option, double SearchRange, double FWHM);
+
+    /// <summary>261201Cl 追加: 1 回の当てはめで得た、1 つの反射の観測値 (X は表示の横軸、D は nm)。測れなかった値は NaN</summary>
+    private readonly record struct Observation(double X, double D, double FWHM, double Intensity)
+    {
+        public static readonly Observation None = new(double.NaN, double.NaN, double.NaN, double.NaN);
+    }
+
+    /// <summary>261201Cl 追加: 結合した反射の順が変わっても同じになる、指数の組の文字列</summary>
+    private static string IndexKey(string hkl) => string.Join("+", (hkl ?? "").Split('+').Select(t => string.Join(" ", t.Split(' ', StringSplitOptions.RemoveEmptyEntries))).Order(StringComparer.Ordinal));
+
+    private bool running; // 261201Cl 追加
+
     private void buttonExecute_Click(object sender, EventArgs e)
     {
+        if (running) return; // 261201Cl 追加: 解析の途中 (Application.DoEvents) の再実行を防ぐ
         if (formMain == null || formMain.formFitting == null || formMain.formFitting.Visible == false)
         {
             MessageBox.Show(PdiText.OpenFittingForm); //260625Cl 多言語化(旧 日英混在 + Difraction typo を英語 canonical 化)
@@ -60,34 +351,40 @@ public partial class FormSequentialAnalysis : FormBase //260604Cl Form→FormBas
         //Flexibleモードかどうか
         var flex = crystal.FlexibleMode;
 
+        // 261201Cl 変更: 列は、開始時にチェックされている面で固定する (途中で面の一覧が作り直されても、別の反射の値が入らない)
+        Column[] columns = [.. crystal.Plane.Where(p => p.IsFittingChecked)
+            .Select((p, m) => new Column(IndexKey(p.strHKL), flex ? p : null, flex ? $"Peak No.{m}" : p.strHKL, p.SerchOption, p.SerchRange, p.FWHM))];
+        var results = columns.Select(_ => new List<PointD>()).ToList();
+        var text = (stressMode ? "Degree | Index" : "Profile Name | Index") + string.Concat(columns.Select(c => "\t" + c.Header));
 
-        double initV = crystal.Volume;//初期ボリューム
-        var initCellValue = crystal.CellValue;//初期格子定数
-        var initXCalc = crystal.Plane.Select(p => p.XCalc).ToArray();
+        var total = formMain.dataSet.DataTableProfile.Items.Count;
+        List<int> targetList = []; //260317Cl new List<int>() → []
+        for (int i = checkBoxStartNumber.Checked ? numericBoxStartNumber.ValueInteger : 0; i < total; i++)
+            targetList.Add(i);
+        if (checkBoxStartNumber.Checked && checkBoxLoop.Checked)
+            targetList.AddRange(Enumerable.Range(0, numericBoxStartNumber.ValueInteger));
+        if (stressMode)
+            targetList.Remove(0);
 
-
-
-        List<string> indexStr = []; //260317Cl new List<string>() → []
-        List<List<PointD>> results = []; //260317Cl new List<List<PointD>>() → []
-
-        var text = stressMode ? "Degree | Index" : "Profile Name | Index";
-        var plane = formMain.formFitting.TargetCrystal.Plane.ToArray();
-
-        int m = 0;
-        foreach (var p in plane.Where(e => e.IsFittingChecked))
-        {
-            if (flex)//flexible crystalを選択している場合
+        // 261201Cl 変更: 応力解析の角度は、画面の状態を変える前に全部読む (以前は途中で読めないと、主画面が使えないまま黙って終わった)
+        var names = targetList.ToDictionary(i => i, i => ((DiffractionProfile2)formMain.dataSet.DataTableProfile.Rows[i][1]).Name);
+        var angles = new Dictionary<int, double>();
+        if (stressMode)
+            foreach (var i in targetList)
             {
-                text += $"\tPeak No.{m}";
-                indexStr.Add($"\tPeak No.{m++}");
+                var k = names[i].LastIndexOf('-');
+                if (k > 0 && names[i][k - 1] == '-') k--; // 負の角度 ("sample--30.5")
+                names[i] = names[i][(k + 1)..];
+                // 261124Cl 不変カルチャ ("30.5") と現在のカルチャ ("30,5") の両方で試す
+                if (!double.TryParse(names[i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var angle) && !double.TryParse(names[i], out angle))
+                {
+                    MessageBox.Show(Crystallography.Localization.Loc(
+                        en: $"The angle could not be read from the profile name: {((DiffractionProfile2)formMain.dataSet.DataTableProfile.Rows[i][1]).Name}",
+                        ja: $"プロファイルの名前から角度を読めませんでした: {((DiffractionProfile2)formMain.dataSet.DataTableProfile.Rows[i][1]).Name}"));
+                    return;
+                }
+                angles[i] = angle / 180 * Math.PI;
             }
-            else//一般の crystalを選択している場合
-            {
-                text += "\t" + p.strHKL;
-                indexStr.Add(p.strHKL);
-            }
-            results.Add([]); //260317Cl new List<PointD>() → []
-        }
 
         textBox2theta.Text = textBoxDspacing.Text = textBoxFWHM.Text = textBoxIntensity.Text = $"{text}\r\n";
         if (!stressMode) { textBoxSingh.Text = ""; graphControl1.ClearProfile(); } // 261124Cl 追加: 前回の応力解析の Singh 結果が残り、今回の試料名で自動保存されていた
@@ -107,184 +404,175 @@ public partial class FormSequentialAnalysis : FormBase //260604Cl Form→FormBas
             10 => formMain.formEOS.Pb,
             _ => null
         };
-
+        var pressureCount = 1; // 261201Cl 追加: 圧力の列の数 (棄却した行も同じ数だけ書く)
         if (eos == null)
             textBoxPressure.Text = $"{(stressMode ? "Degree" : "Profile Name")}\tPressure\r\n";
         else
         {
-            textBoxPressure.Text = stressMode ? "Degree" : "Profile Name";
-            foreach (var (researcher, _) in eos()) //260712Cl Select→タプル分解
-                textBoxPressure.AppendText("\t" + researcher);
-            textBoxPressure.AppendText("\r\n");
-
+            var sources = eos();
+            pressureCount = sources.Length;
+            textBoxPressure.Text = (stressMode ? "Degree" : "Profile Name") + string.Concat(sources.Select(q => "\t" + q.Researcher)) + "\r\n";
             formMain.toolStripButtonEquationOfState.Checked = true;
         }
 
-        var total = formMain.dataSet.DataTableProfile.Items.Count;
-
-        List<int> targetList = []; //260317Cl new List<int>() → []
-        for (int i = checkBoxStartNumber.Checked ? numericBoxStartNumber.ValueInteger : 0; i < total; i++)
-            targetList.Add(i);
-        if (checkBoxStartNumber.Checked && checkBoxLoop.Checked)
-            targetList.AddRange(Enumerable.Range(0, numericBoxStartNumber.ValueInteger));
-        if (stressMode)
-            targetList.Remove(0);
-
+        // 261201Cl 変更: 終わったとき・例外で中断したときに、必ず元に戻すもの
+        var initV = crystal.Volume;//初期ボリューム
+        var initCell = CellState.Of(crystal);
+        var initPlanes = crystal.Plane.Select(p => (Plane: p, p.XCalc, p.d)).ToArray();
         var initialPosition = formMain.bindingSourceProfile.Position;
+        var checkStates = Enumerable.Range(0, total).Select(formMain.dataSet.DataTableProfile.GetItemChecked).ToArray();
+        var completed = false;
 
-        //現在のプロファイルチェック状況を保存後、全てチェック外す
-        List<bool> checkStates = []; //260317Cl new List<bool>() → []
-        for (int i = 0; i < total; i++)
-            checkStates.Add(formMain.dataSet.DataTableProfile.GetItemChecked(i));
-        formMain.dataSet.DataTableProfile.AllUnchecked = true;
-
-        formMain.Enabled = false;
-
-        //ここから、メインのループ
-        foreach (var i in targetList)
+        Plane find(Column c) => flex ? (crystal.Plane.Contains(c.Flex) ? c.Flex : null)
+            : crystal.Plane.Where(p => IndexKey(p.strHKL) == c.Key).ToArray() is [var only] ? only : null; // 対応が 1 つに決まらないときは欠測
+        // 面の一覧が作り直された後に、開始時のチェックと探索の条件を入れ直す
+        void reapply()
         {
-            formMain.SkipDrawing = true;//メイン画面の描画をキャンセル
-            formMain.bindingSourceProfile.Position = i;
+            if (flex) return;
+            foreach (var p in crystal.Plane) p.IsFittingChecked = false;
+            foreach (var c in columns)
+                if (find(c) is { } p)
+                    (p.IsFittingChecked, p.SerchOption, p.SerchRange, p.FWHM) = (true, c.Option, c.SearchRange, c.FWHM);
+            formMain.formFitting.SyncPlaneTable();
+        }
+        Observation observe(Column c)
+        {
+            if (find(c) is not { IsFittingChecked: true } p || !p.peakFunction.Success) return Observation.None;
+            var simple = p.SerchOption == PeakFunctionForm.Simple;
+            var x = simple ? p.XObs : p.peakFunction.X;
+            if (!double.IsFinite(x)) return Observation.None;
+            return new(x, HorizontalAxisConverter.ConvertToD(x, formMain.HorizontalAxisProperty), simple ? double.NaN : p.peakFunction.Hk, simple ? double.NaN : p.peakFunction.GetIntegral());
+        }
+        void restore(CellState state)
+        {
+            state.SetTo(crystal);
+            formMain.ChangeCrystalFromFitting();
+            reapply();
+        }
 
-            formMain.dataSet.DataTableProfile.SetItemChecked(formMain.bindingSourceProfile.Position, true);
-
-            var tolerance = true;
-            //最小二乗法フィッティングを二回実行
-            for (int n = 0; n < 2; n++)
+        running = true;
+        formMain.dataSet.DataTableProfile.AllUnchecked = true; //現在のプロファイルのチェックを全て外す
+        formMain.Enabled = false;
+        try
+        {
+            //ここから、メインのループ
+            foreach (var i in targetList)
             {
-                formMain.formFitting.SkipFitting = false;
-                formMain.formFitting.Fitting();
-                formMain.formFitting.SkipFitting = true;
+                formMain.SkipDrawing = true;//メイン画面の描画をキャンセル
+                formMain.bindingSourceProfile.Position = i;
+                formMain.dataSet.DataTableProfile.SetItemChecked(formMain.bindingSourceProfile.Position, true);
 
-                if (flex)
+                var start = CellState.Of(crystal); // この測定の開始時の格子 (棄却・失敗のときに戻す)
+                bool accepted = true, cellOk = false;
+                var observations = Enumerable.Repeat(Observation.None, columns.Length).ToArray();
+                //最小二乗法フィッティングを二回実行
+                for (int n = 0; n < 2; n++)
                 {
-                    foreach (var p in crystal.Plane.Where(p => p.IsFittingChecked && p.XObs != 0))
+                    formMain.formFitting.SkipFitting = false;
+                    formMain.formFitting.Fitting();
+                    formMain.formFitting.SkipFitting = true;
+                    observations = [.. columns.Select(observe)]; // 確定 (Confirm) すると面の一覧が作り直されるので、その前に値を控える
+
+                    if (flex)
                     {
-                        p.XCalc = p.XObs;
-                        p.d = formMain.ConvToDspacing(new PointD(p.XObs, 0)).X;
+                        for (int m = 0; m < columns.Length; m++)
+                            if (find(columns[m]) is { } p && double.IsFinite(observations[m].D) && observations[m].D > 0)
+                                (p.XCalc, p.d) = (observations[m].X, observations[m].D);
                     }
-                }
-                else if (formMain.formFitting.textBoxA.Text != "0.000000")//最小2乗法がうまくいった場合は
-                {
-                    if (checkBoxToleranceFactor.Checked)//許容係数が有効な場合
+                    else if (cellOk = formMain.formFitting.CellFit != FormFitting.CellFitKind.Failed)//最小2乗法がうまくいった場合は
                     {
-                        var r = formMain.formFitting.OptimizedCellConstants.volume / initV;
-                        if (r > 1 + 0.01 * numericBoxToleranceFactor.Value || r < 1 - 0.01 * numericBoxToleranceFactor.Value)
+                        if (checkBoxToleranceFactor.Checked)//許容係数が有効な場合
                         {
-                            tolerance = false;
-                            break;
+                            var r = formMain.formFitting.OptimizedCellConstants.volume / initV;
+                            if (!(r <= 1 + 0.01 * numericBoxToleranceFactor.Value && r >= 1 - 0.01 * numericBoxToleranceFactor.Value))
+                            {
+                                accepted = false;
+                                break;
+                            }
                         }
+                        formMain.formFitting.Confirm(false);
+                        reapply();
                     }
-                    formMain.formFitting.Confirm(false);
                 }
-                //Thread.Sleep(100);
-            }
+                if (!accepted || !flex && !cellOk) // 途中まで確定していても、次の測定は、この測定の前の格子から始める
+                    restore(start);
 
-            formMain.SkipDrawing = false;
-            formMain.Draw();
+                formMain.SkipDrawing = false;
+                formMain.Draw();
 
-            var profileName = ((DiffractionProfile2)((DataRowView)formMain.bindingSourceProfile.Current).Row[1]).Name;
-            var angle = 0.0;
-            if (stressMode)
-            {
-                profileName = profileName[(profileName.LastIndexOf('-') + 1)..]; //260712Cl Split('-')[^1]→範囲演算子
-                //if (!double.TryParse(profileName, out angle)) // 261124Cl 変更前: 現在のカルチャだけで読んでいた (小数点がカンマの環境で "30.5" が読めず、解析が黙って止まった)
-                //    return;
-                // 261124Cl 変更: 不変カルチャ ("30.5") と現在のカルチャ ("30,5") の両方で試す
-                if (!double.TryParse(profileName, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out angle)
-                    && !double.TryParse(profileName, out angle))
-                    return;
-                angle = angle / 180 * Math.PI;
-            }
-
-            textBox2theta.AppendText(profileName);
-            textBoxDspacing.AppendText(profileName);
-            textBoxFWHM.AppendText(profileName);
-            textBoxIntensity.AppendText(profileName);
-            textBoxPressure.AppendText(profileName);
-            textBoxCellConstants.AppendText(profileName);
-
-            m = 0;
-            if (tolerance)//toleranceがtrueの場合
-            {
-                StringBuilder sb2theta = new(), sbDspacing = new(), sbIntensity = new(), sbFWHM = new();
-                foreach (var p in crystal.Plane.Where(e => e.IsFittingChecked))
+                // 棄却した測定は全部 NaN。格子だけが求められなかった測定は、観測値は残し、格子と圧力を NaN にする
+                StringBuilder sb2theta = new(names[i]), sbDspacing = new(names[i]), sbIntensity = new(names[i]), sbFWHM = new(names[i]), sbCell = new(names[i]), sbPressure = new(names[i]);
+                for (int m = 0; m < columns.Length; m++)
                 {
-                    // 261124Cl 変更前: 表示中の X を常に 2θ(度) とみなしていた (d・ラジアン・センチ度表示では 2θ の列と d が誤り)。Simple モードでは実測の最大位置 (XObs) ではなく初期中心を書いていた
-                    //sb2theta.Append($"\t{p.peakFunction.X:f10}");
-                    //sbDspacing.Append($"\t{(formMain.WaveLength * 10 / 2 / Math.Sin(p.peakFunction.X / 180 * Math.PI / 2)):f10}");
-                    // 261124Cl 変更: 観測位置 x (表示単位) から d を横軸の換算で求め、2θ の列は度に換算して書く。2θ 以外の横軸 (エネルギー・TOF など) では 2θ の列は NaN
-                    var x = p.SerchOption == PeakFunctionForm.Simple ? p.XObs : p.peakFunction.X;
-                    var dNm = double.IsNaN(x) ? double.NaN : HorizontalAxisConverter.ConvertToD(x, formMain.HorizontalAxisProperty);
+                    var o = accepted ? observations[m] : Observation.None;
+                    // 261124Cl 観測位置 x (表示単位) から d を横軸の換算で求め、2θ の列は度に換算して書く。2θ 以外の横軸 (エネルギー・TOF など) では 2θ の列は NaN
                     var twoThetaDeg = formMain.HorizontalAxisProperty.AxisMode != HorizontalAxis.Angle ? double.NaN : formMain.HorizontalAxisProperty.TwoThetaUnit switch
                     {
-                        AngleUnitEnum.Degree => x,
-                        AngleUnitEnum.CentiDegree => x / 100,
-                        AngleUnitEnum.Radian => x / Math.PI * 180,
-                        AngleUnitEnum.MilliRadian => x / 1000 / Math.PI * 180,
+                        AngleUnitEnum.Degree => o.X,
+                        AngleUnitEnum.CentiDegree => o.X / 100,
+                        AngleUnitEnum.Radian => o.X / Math.PI * 180,
+                        AngleUnitEnum.MilliRadian => o.X / 1000 / Math.PI * 180,
                         _ => double.NaN
                     };
                     sb2theta.Append($"\t{twoThetaDeg:f10}");
-                    sbDspacing.Append($"\t{dNm * 10:f10}");
-                    sbIntensity.Append($"\t{p.peakFunction.GetIntegral():g10}");
-                    sbFWHM.Append($"\t{p.peakFunction.Hk:f8}");
-
-                    //if (stressMode && !double.IsNaN(p.peakFunction.X)) // 261124Cl 変更前
-                    //    results[m].Add(new PointD(angle, formMain.WaveLength / 2 / Math.Sin(p.peakFunction.X / 180 * Math.PI / 2)));
-                    if (stressMode && double.IsFinite(dNm)) // 261124Cl 変更: 上と同じ d (nm) を使う
-                        results[m].Add(new PointD(angle, dNm));
-                    m++;
+                    sbDspacing.Append($"\t{o.D * 10:f10}");
+                    sbIntensity.Append($"\t{o.Intensity:g10}");
+                    sbFWHM.Append($"\t{o.FWHM:f8}");
+                    if (stressMode && double.IsFinite(o.D) && o.D > 0) // 261124Cl 変更: 上と同じ d (nm) を使う
+                        results[m].Add(new PointD(angles[i], o.D));
                 }
-                textBox2theta.AppendText(sb2theta.Append("\r\n").ToString()); //260712Cl ToString+連結の二重確保を1回に
-                textBoxDspacing.AppendText(sbDspacing.Append("\r\n").ToString());
-                textBoxIntensity.AppendText(sbIntensity.Append("\r\n").ToString());
-                textBoxFWHM.AppendText(sbFWHM.Append("\r\n").ToString());
-
-                textBoxCellConstants.AppendText($"\t{crystal.Volume * 1000:f8}\t{crystal.Volume_err * 1000:f8}" +
-                    $"\t{crystal.A * 10:f10}\t{crystal.A_err * 10:f10}" +
-                    $"\t{crystal.B * 10:f10}\t{crystal.B_err * 10:f10}" +
-                    $"\t{crystal.C * 10:f10}\t{crystal.C_err * 10:f10}" +
-                    $"\t{crystal.Alpha / Math.PI * 180:g10}\t{crystal.Alpha_err / Math.PI * 180:g10}" +
-                    $"\t{crystal.Beta / Math.PI * 180:g10}\t{crystal.Beta_err / Math.PI * 180:g10}" +
-                    $"\t{crystal.Gamma / Math.PI * 180:g10}\t{crystal.Gamma_err / Math.PI * 180:g10}" +
-                    $"\r\n");
-
-                if (eos != null)
+                if (accepted && cellOk)
                 {
-                    foreach (var (_, pressure) in eos()) //260712Cl Select→タプル分解
-                        textBoxPressure.AppendText($"\t{pressure:f8}");
-                    textBoxPressure.AppendText("\r\n");
+                    static double err(double v) => v >= 0 ? v : double.NaN; // 求められなかった誤差 (−1) は NaN
+                    sbCell.Append($"\t{crystal.Volume * 1000:f8}\t{err(crystal.Volume_err) * 1000:f8}" +
+                        $"\t{crystal.A * 10:f10}\t{err(crystal.A_err) * 10:f10}" +
+                        $"\t{crystal.B * 10:f10}\t{err(crystal.B_err) * 10:f10}" +
+                        $"\t{crystal.C * 10:f10}\t{err(crystal.C_err) * 10:f10}" +
+                        $"\t{crystal.Alpha / Math.PI * 180:g10}\t{err(crystal.Alpha_err) / Math.PI * 180:g10}" +
+                        $"\t{crystal.Beta / Math.PI * 180:g10}\t{err(crystal.Beta_err) / Math.PI * 180:g10}" +
+                        $"\t{crystal.Gamma / Math.PI * 180:g10}\t{err(crystal.Gamma_err) / Math.PI * 180:g10}");
+                    if (eos != null)
+                        foreach (var (_, pressure) in eos()) //260712Cl Select→タプル分解
+                            sbPressure.Append($"\t{pressure:f8}");
+                    else
+                        sbPressure.Append($"\t{crystal.EOSCondition.GetPressure(crystal.Volume * 1000):f8}");
                 }
                 else
-                    textBoxPressure.AppendText($"\t{crystal.EOSCondition.GetPressure(crystal.Volume * 1000):f8}\r\n");
-            }
-            else//toleranceがfalseの場合
-            {
-                StringBuilder sb = new();
-                var nan = double.NaN.ToString();
-                foreach (var p in crystal.Plane.Where(e => e.IsFittingChecked))
-                    sb.Append($"\t{nan}");
-                var row = sb.Append("\r\n").ToString(); //260712Cl 共有sbのToString×4を1回に
-                textBox2theta.AppendText(row);
-                textBoxDspacing.AppendText(row);
-                textBoxIntensity.AppendText(row);
-                textBoxFWHM.AppendText(row);
-                textBoxCellConstants.AppendText($"\t{nan}\t{nan}\t{nan}\t{nan}\t{nan}\t{nan}\t{nan}\t{nan}\t{nan}\t{nan}\t{nan}\t{nan}\t{nan}\t{nan}\r\n");
-                textBoxPressure.AppendText($"\t{nan}\r\n");
-            }
+                {
+                    sbCell.Append(string.Concat(Enumerable.Repeat($"\t{double.NaN}", 14)));
+                    sbPressure.Append(string.Concat(Enumerable.Repeat($"\t{double.NaN}", pressureCount)));
+                }
+                foreach (var (box, sb) in new (TextBox, StringBuilder)[] { (textBox2theta, sb2theta), (textBoxDspacing, sbDspacing), (textBoxIntensity, sbIntensity), (textBoxFWHM, sbFWHM), (textBoxCellConstants, sbCell), (textBoxPressure, sbPressure) })
+                    box.AppendText(sb.Append("\r\n").ToString());
 
-            formMain.dataSet.DataTableProfile.SetItemChecked(formMain.bindingSourceProfile.Position, false);//チェック状態を解除
+                formMain.dataSet.DataTableProfile.SetItemChecked(formMain.bindingSourceProfile.Position, false);//チェック状態を解除
 
-            toolStripStatusLabel1.Text = $"{100.0 * i / total:f1} % completed.  Elapsed time: {sw.ElapsedMilliseconds / 1000.0:f1} sec";
-            Application.DoEvents();
+                toolStripStatusLabel1.Text = $"{100.0 * i / total:f1} % completed.  Elapsed time: {sw.ElapsedMilliseconds / 1000.0:f1} sec";
+                Application.DoEvents();
+            }
+            completed = true;
         }
+        finally
+        {
+            for (int i = 0; i < total && i < formMain.dataSet.DataTableProfile.Rows.Count; i++)
+                formMain.dataSet.DataTableProfile.SetItemChecked(i, checkStates[i]);
+            formMain.Enabled = true;
+            formMain.SkipDrawing = false;
 
-        for (int i = 0; i < total; i++)
-            formMain.dataSet.DataTableProfile.SetItemChecked(i, checkStates[i]);
-
-        Application.DoEvents();
-        formMain.Enabled = true;
-        formMain.formFitting.SkipFitting = false;
+            formMain.formFitting.SkipFitting = true;
+            if (flex)
+                foreach (var (p, x, d) in initPlanes)
+                    (p.XCalc, p.d) = (x, d);
+            else
+                restore(initCell);
+            formMain.bindingSourceProfile.Position = initialPosition;
+            formMain.formFitting.SkipFitting = false;
+            running = false;
+            formMain.formFitting.ChangeCrystalFromMainForm(); // 元の測定と格子で、当てはめ直す
+            formMain.Draw();
+            if (!completed)
+                toolStripStatusLabel1.Text = "Aborted";
+        }
 
         Clipboard.SetDataObject(
             $"2theta\r\n{textBox2theta.Text}\r\n\r\n" +
@@ -294,27 +582,23 @@ public partial class FormSequentialAnalysis : FormBase //260604Cl Form→FormBas
             );
 
         if (stressMode)
-            RefineSinghEquation(indexStr, results);
-
-        if (flex)
-        {
-            for (int i = 0; i < crystal.Plane.Count; i++)
-            {
-                crystal.Plane[i].XCalc = initXCalc[i];
-                crystal.Plane[i].d = formMain.ConvToDspacing(new PointD(initXCalc[i], 0)).X;
-            }
-        }
-
-        formMain.formFitting.TargetCrystal.CellValue = initCellValue;
-        formMain.formFitting.TargetCrystal.SetAxis();
-        formMain.bindingSourceProfile.Position = initialPosition;
-
-        if (!flex)
-            formMain.ChangeCrystalFromFitting();
+            RefineSinghEquation([.. columns.Select(c => c.Header)], results);
 
         AutoSave();
 
         toolStripStatusLabel1.Text = $"100 % Completed!  Elapsed time: {sw.ElapsedMilliseconds / 1000.0:f1} sec";
+    }
+
+    /// <summary>261201Cl 追加: 格子定数と誤差の控え</summary>
+    private readonly record struct CellState((double A, double B, double C, double Alpha, double Beta, double Gamma) Value, double[] Errors)
+    {
+        public static CellState Of(Crystal c) => new(c.CellValue, [c.A_err, c.B_err, c.C_err, c.Alpha_err, c.Beta_err, c.Gamma_err, c.Volume_err]);
+        public void SetTo(Crystal c)
+        {
+            c.CellValue = Value;
+            c.SetAxis(); // 対称性に合わせて誤差も書き換えるので、誤差はこの後に戻す
+            (c.A_err, c.B_err, c.C_err, c.Alpha_err, c.Beta_err, c.Gamma_err, c.Volume_err) = (Errors[0], Errors[1], Errors[2], Errors[3], Errors[4], Errors[5], Errors[6]);
+        }
     }
     #endregion
 
@@ -399,6 +683,11 @@ public partial class FormSequentialAnalysis : FormBase //260604Cl Form→FormBas
         //for (int i = 0; i < results.Count; i++)//マルカールの方法でPseudoVoigtをとく。高速になるはず
         {
             List<PointD> d = results[i];
+            if (d.Select(q => q.X).Distinct().Count() < 4) // 261201Cl 追加: 未知数 3 つに対して角度が足りない列は、求めない (以前は例外か、意味のない値)
+            {
+                text[i] = $"{indexStr[i]}\td0:\t{double.NaN}\tΨmax:\t{double.NaN}\t t/6Ghkl:\t{double.NaN}\r\n";
+                return;
+            }
             double alpha = -0.5, d0 = 0, psiMax = 0;
             double alpha_New, d0_New, psiMax_New;
             //範囲内で一番d値が小さい点を見つける
@@ -501,7 +790,8 @@ public partial class FormSequentialAnalysis : FormBase //260604Cl Form→FormBas
         textBoxSingh.Text = "";
         for (int i = 0; i < results.Count; i++)
         {
-            graphControl1.AddProfile(profiles[i]);
+            if (profiles[i] != null) // 261201Cl 条件を追加
+                graphControl1.AddProfile(profiles[i]);
 
 
             textBoxSingh.AppendText(text[i]);
@@ -602,6 +892,7 @@ public partial class FormSequentialAnalysis : FormBase //260604Cl Form→FormBas
     /// <summary>
     /// 261124Cl 追加: タブ区切りの表示テキストを CSV にする。小数点が '.' でないカルチャでは、現在のカルチャの数値として読めるセルを
     /// 不変カルチャ ('.' の小数点) で書き直す。',' や '"' を含むセル (試料名など) は引用符で囲む。画面の表示はそのまま保つ。
+    /// 261201Cl: 先頭の列は試料名なので、数値に見えても変えない ("001" が 1 になっていた)。
     /// </summary>
     public static string ToInvariantCsv(string tabText)
     {
@@ -615,7 +906,7 @@ public partial class FormSequentialAnalysis : FormBase //260604Cl Form→FormBas
             for (int c = 0; c < cells.Length; c++)
             {
                 var cell = cells[c];
-                if (convert && double.TryParse(cell, System.Globalization.NumberStyles.Float, culture, out var v))
+                if (convert && c > 0 && double.TryParse(cell, System.Globalization.NumberStyles.Float, culture, out var v))
                     cell = v.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
                 else if (cell.Contains(',') || cell.Contains('"'))
                     cell = "\"" + cell.Replace("\"", "\"\"") + "\"";
