@@ -83,13 +83,13 @@ The dialog sets the following items.
 
 When the horizontal-axis type is energy-dispersive (white X-rays, EDX), enter the energy-calibration coefficients of `E = a₀ + a₁ n + a₂ n²` (E: energy in eV, n: channel number) to convert channel numbers into energy. Click `OK` to apply the settings and convert the data, or `Cancel` to abort the import. For `nxs`, the coefficients are set for each detector. The coefficients and the low-energy cutoff are in eV, regardless of the displayed unit. The number of the detector (such as `ch00`) is added to the name of each profile.
 
-The coefficients for `nxs` can also be taken from a text file with the history of the calibrations: press the `Calibration history…` button and select an entry. The format of the file is as follows (`d1` is `ch00`, `d2` is `ch01`; text after `#` or `;` is a comment). If any line cannot be read, the whole file is not used.
+The coefficients for `nxs` can also be taken from a text file with the history of the calibrations: press the `Calibration history…` button and select an entry. The format of the file is as follows (text after `#` or `;` is a comment). In the `History` column, select which detector of the history (`d1`, `d2`, …) corresponds to each detector of the data (`ch00`, `ch01`, …). At first, `d2` is set for `ch00` and `d1` for `ch01`; your selection is remembered. If any line cannot be read, the whole file is not used.
 
 ```text
 [May 2025]
-a0_d1 = 12.1395886
-a1_d1 = 66.6
-a2_d1 = -0.0005
+a0_d1 = 12.0
+a1_d1 = 40.15
+a2_d1 = -7.2E-06
 ```
 
 ## Exporting profiles

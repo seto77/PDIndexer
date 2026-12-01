@@ -83,13 +83,13 @@ Im Dialog werden die folgenden Punkte eingestellt.
 
 Wenn der Typ der horizontalen Achse energiedispersiv ist (weiße Röntgenstrahlung, EDX), geben Sie die Energiekalibrierungskoeffizienten von `E = a₀ + a₁ n + a₂ n²` (E: Energie in eV, n: Kanalnummer) ein, um Kanalnummern in Energie umzurechnen. Klicken Sie auf `OK`, um die Einstellungen anzuwenden und die Daten zu konvertieren, oder auf `Abbrechen`, um den Import abzubrechen. Bei `nxs` werden die Koeffizienten für jeden Detektor einzeln festgelegt. Die Koeffizienten und der Niederenergie-Grenzwert beziehen sich unabhängig von der angezeigten Einheit auf eV. Der Name jedes importierten Profils erhält die Detektornummer (z. B. `ch00`).
 
-Sie können die Koeffizienten für `nxs` auch aus einer Textdatei mit früheren Kalibrierungen übernehmen. Klicken Sie auf `Kalibrierverlauf…` und wählen Sie einen Eintrag aus. Die Datei hat das unten gezeigte Format. Dabei entspricht `d1` dem Detektor `ch00` und `d2` dem Detektor `ch01`. Text nach `#` oder `;` gilt als Kommentar. Kann auch nur eine Zeile nicht gelesen werden, wird die gesamte Datei verworfen.
+Sie können die Koeffizienten für `nxs` auch aus einer Textdatei mit früheren Kalibrierungen übernehmen. Klicken Sie auf `Kalibrierverlauf…` und wählen Sie einen Eintrag aus. Die Datei hat das unten gezeigte Format. Wählen Sie in der Spalte `Verlauf`, welcher Detektor des Verlaufs (`d1`, `d2`, …) zu welchem Detektor der Messung (`ch00`, `ch01`, …) gehört. Anfangs ist `d2` für `ch00` und `d1` für `ch01` eingestellt; Ihre Auswahl wird gespeichert. Text nach `#` oder `;` gilt als Kommentar. Kann auch nur eine Zeile nicht gelesen werden, wird die gesamte Datei verworfen.
 
 ```text
 [May 2025]
-a0_d1 = 12.1395886
-a1_d1 = 66.6
-a2_d1 = -0.0005
+a0_d1 = 12.0
+a1_d1 = 40.15
+a2_d1 = -7.2E-06
 ```
 
 ## Profile exportieren

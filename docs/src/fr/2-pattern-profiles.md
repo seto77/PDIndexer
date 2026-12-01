@@ -83,13 +83,13 @@ La boîte de dialogue règle les éléments suivants.
 
 Lorsque le type d'axe horizontal est à dispersion d'énergie (rayons X blancs, EDX), saisissez les coefficients d'étalonnage en énergie de `E = a₀ + a₁ n + a₂ n²` (E : énergie en eV, n : numéro de canal) pour convertir les numéros de canal en énergie. Cliquez sur `OK` pour appliquer les réglages et convertir les données, ou sur `Annuler` pour interrompre l'importation. Pour `nxs`, les coefficients sont définis séparément pour chaque détecteur. Les coefficients et le seuil de coupure basse énergie se rapportent aux eV, quelle que soit l'unité affichée. Le numéro du détecteur (par exemple `ch00`) est ajouté au nom de chaque profil importé.
 
-Vous pouvez aussi reprendre les coefficients pour `nxs` dans un fichier texte contenant l'historique des étalonnages. Cliquez sur `Historique d’étalonnage…` et sélectionnez une entrée. Le format du fichier est indiqué ci-dessous. `d1` correspond à `ch00` et `d2` à `ch01`. Le texte qui suit `#` ou `;` est un commentaire. Si une seule ligne est illisible, le fichier entier est écarté.
+Vous pouvez aussi reprendre les coefficients pour `nxs` dans un fichier texte contenant l'historique des étalonnages. Cliquez sur `Historique d’étalonnage…` et sélectionnez une entrée. Le format du fichier est indiqué ci-dessous. Dans la colonne `Historique`, choisissez le détecteur de l'historique (`d1`, `d2`, …) qui correspond à chaque détecteur de la mesure (`ch00`, `ch01`, …). Au départ, `d2` est associé à `ch00` et `d1` à `ch01` ; votre choix est conservé. Le texte qui suit `#` ou `;` est un commentaire. Si une seule ligne est illisible, le fichier entier est écarté.
 
 ```text
 [May 2025]
-a0_d1 = 12.1395886
-a1_d1 = 66.6
-a2_d1 = -0.0005
+a0_d1 = 12.0
+a1_d1 = 40.15
+a2_d1 = -7.2E-06
 ```
 
 ## Exporter les profils

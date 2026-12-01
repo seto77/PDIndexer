@@ -83,13 +83,13 @@ La finestra di dialogo imposta i seguenti elementi.
 
 Quando il tipo di asse orizzontale è a dispersione di energia (raggi X bianchi, EDX), inserire i coefficienti di calibrazione dell'energia di `E = a₀ + a₁ n + a₂ n²` (E: energia in eV, n: numero di canale) per convertire i numeri di canale in energia. Fare clic su `OK` per applicare le impostazioni e convertire i dati, oppure su `Annulla` per interrompere l'importazione. Per `nxs`, i coefficienti si impostano separatamente per ciascun rivelatore. I coefficienti e la soglia di taglio a bassa energia sono riferiti agli eV, indipendentemente dall'unità visualizzata. Al nome di ogni profilo importato viene aggiunto il numero del rivelatore (ad esempio `ch00`).
 
-È anche possibile ricavare i coefficienti per `nxs` da un file di testo con la cronologia delle calibrazioni. Premere `Cronologia calibrazioni…` e selezionare una voce. Il formato del file è mostrato di seguito. `d1` corrisponde a `ch00` e `d2` a `ch01`. Il testo dopo `#` o `;` è un commento. Se anche una sola riga non è leggibile, l'intero file viene scartato.
+È anche possibile ricavare i coefficienti per `nxs` da un file di testo con la cronologia delle calibrazioni. Premere `Cronologia calibrazioni…` e selezionare una voce. Il formato del file è mostrato di seguito. Nella colonna `Cronologia`, selezionare quale rivelatore della cronologia (`d1`, `d2`, …) corrisponde a ciascun rivelatore della misura (`ch00`, `ch01`, …). Inizialmente `d2` è assegnato a `ch00` e `d1` a `ch01`; la selezione viene ricordata. Il testo dopo `#` o `;` è un commento. Se anche una sola riga non è leggibile, l'intero file viene scartato.
 
 ```text
 [May 2025]
-a0_d1 = 12.1395886
-a1_d1 = 66.6
-a2_d1 = -0.0005
+a0_d1 = 12.0
+a1_d1 = 40.15
+a2_d1 = -7.2E-06
 ```
 
 ## Esportazione dei profili

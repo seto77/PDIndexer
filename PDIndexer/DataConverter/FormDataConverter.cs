@@ -187,27 +187,34 @@ public partial class FormDataConverter : FormBase //260604Cl Form→FormBase (F1
         LowEnergyCutoff = settings.CutoffEnabled;
         LowEnergyCutoffValue = settings.Cutoff;
         (edxChannels, calibrationPath, calibrationHeading) = (channels, settings.CalibrationPath ?? "", settings.CalibrationHeading ?? "");
+        historyNumbers = settings.Detectors.Where(d => d.HistoryNumber > 0).ToDictionary(d => d.Channel, d => d.HistoryNumber);
         buttonCalibrationHistory.Visible = channels.All(c => c < EdxReader.Unnumbered); // 履歴は検出器の番号で対応させるので、番号の無いファイルでは出さない
     }
 
     /// <summary>261201Cl 追加: いま欄に出している検出器の番号と、較正履歴のファイル・見出し (確定するまでの控え)</summary>
     private int[] edxChannels = [];
     private string calibrationPath = "", calibrationHeading = "";
+    /// <summary>261201Cl 追加: 検出器の番号と、較正履歴での番号 (dN の N) の対応</summary>
+    private Dictionary<int, int> historyNumbers = [];
 
     /// <summary>261201Cl 追加: 較正履歴のボタンは nxs のときだけ出す</summary>
     internal bool VisibleCalibrationHistory { set => buttonCalibrationHistory.Visible = value; }
 
-    /// <summary>261201Cl 追加: 較正履歴のファイルから係数を選ぶ。ファイルにある検出器の、番号の合う行だけに入れる (この画面で OK を押すまで確定しない)</summary>
+    /// <summary>261201Cl 追加: 較正履歴のファイルから係数を選ぶ。履歴の検出器 (dN) を対応させた行だけに入れる (この画面で OK を押すまで確定しない)</summary>
     private void buttonCalibrationHistory_Click(object sender, System.EventArgs e)
     {
         var valid = edxChannels.Where((_, i) => edxChannels.Length == 1 || EDXControls[i].Valid).ToArray();
-        using var f = new FormCalibrationHistory(calibrationPath, calibrationHeading, edxChannels, valid);
-        if (f.ShowDialog(this) == DialogResult.OK) ApplyCalibration(f.FilePath, f.Heading, f.Coefficients);
+        using var f = new FormCalibrationHistory(calibrationPath, calibrationHeading, edxChannels, valid, historyNumbers);
+        if (f.ShowDialog(this) == DialogResult.OK) ApplyCalibration(f.FilePath, f.Heading, f.Coefficients, f.Numbers);
     }
 
-    internal void ApplyCalibration(string path, string heading, IReadOnlyDictionary<int, double[]> coefficients)
+    /// <param name="coefficients">検出器の番号 (channelNN) から [a0, a1, a2]</param>
+    /// <param name="numbers">検出器の番号 (channelNN) から、履歴での番号 (dN の N)</param>
+    internal void ApplyCalibration(string path, string heading, IReadOnlyDictionary<int, double[]> coefficients, IReadOnlyDictionary<int, int> numbers)
     {
         (calibrationPath, calibrationHeading) = (path, heading);
+        foreach (var (channel, number) in numbers)
+            historyNumbers[channel] = number;
         for (int i = 0; i < EDXControls.Count && i < edxChannels.Length; i++)
             if (coefficients.TryGetValue(edxChannels[i], out var egc))
                 EDXControls[i].EGC = egc;
@@ -220,7 +227,7 @@ public partial class FormDataConverter : FormBase //260604Cl Form→FormBase (F1
         for (int i = 0; i < EDXControls.Count && i < channels.Length; i++)
         {
             var valid = channels.Length > 1 ? EDXControls[i].Valid : !detectors.TryGetValue(channels[i], out var old) || old.Valid;
-            detectors[channels[i]] = new EdxDetectorSetting { Channel = channels[i], Valid = valid, EGC = EDXControls[i].EGC };
+            detectors[channels[i]] = new EdxDetectorSetting { Channel = channels[i], Valid = valid, EGC = EDXControls[i].EGC, HistoryNumber = historyNumbers.GetValueOrDefault(channels[i]) };
             if (channels[i] >= EdxReader.Unnumbered) detectors.Remove(EdxReader.Unnumbered + i); // 261201Cl 追加: 旧い設定 (並びの順) の値は、最初に対応させた検出器だけに使う
         }
         settings.Detectors = [.. detectors.Values.OrderBy(d => d.Channel)];

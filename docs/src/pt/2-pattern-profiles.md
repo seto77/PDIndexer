@@ -83,13 +83,13 @@ A caixa de diálogo define os seguintes itens.
 
 Quando o tipo de eixo horizontal é de dispersão de energia (raios X brancos, EDX), insira os coeficientes de calibração de energia de `E = a₀ + a₁ n + a₂ n²` (E: energia em eV, n: número do canal) para converter os números de canal em energia. Clique em `OK` para aplicar as configurações e converter os dados, ou em `Cancelar` para abortar a importação. Para `nxs`, os coeficientes são definidos separadamente para cada detector. Tanto os coeficientes quanto o limite de corte de baixa energia têm o eV como referência, independentemente da unidade exibida. O número do detector (por exemplo, `ch00`) é acrescentado ao nome de cada perfil importado.
 
-Você também pode obter os coeficientes de `nxs` de um arquivo de texto com o histórico das calibrações. Clique em `Histórico de calibração…` e selecione uma entrada. O formato do arquivo é mostrado a seguir. `d1` corresponde a `ch00` e `d2` a `ch01`. O texto após `#` ou `;` é um comentário. Se uma única linha não puder ser lida, o arquivo inteiro será descartado.
+Você também pode obter os coeficientes de `nxs` de um arquivo de texto com o histórico das calibrações. Clique em `Histórico de calibração…` e selecione uma entrada. O formato do arquivo é mostrado a seguir. Na coluna `Histórico`, selecione qual detector do histórico (`d1`, `d2`, …) corresponde a cada detector da medição (`ch00`, `ch01`, …). Inicialmente, `d2` está atribuído a `ch00` e `d1` a `ch01`; sua seleção é lembrada. O texto após `#` ou `;` é um comentário. Se uma única linha não puder ser lida, o arquivo inteiro será descartado.
 
 ```text
 [May 2025]
-a0_d1 = 12.1395886
-a1_d1 = 66.6
-a2_d1 = -0.0005
+a0_d1 = 12.0
+a1_d1 = 40.15
+a2_d1 = -7.2E-06
 ```
 
 ## Exportação de perfis

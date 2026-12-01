@@ -32,7 +32,8 @@ namespace PDIndexer
             labelHeading = new Label();
             comboBoxHeading = new ComboBox();
             dataGridView = new Crystallography.Controls.DpiAwareDataGridView();
-            ColumnDetector = new DataGridViewTextBoxColumn();
+            ColumnChannel = new DataGridViewTextBoxColumn();
+            ColumnHistory = new DataGridViewComboBoxColumn();
             ColumnA0 = new DataGridViewTextBoxColumn();
             ColumnA1 = new DataGridViewTextBoxColumn();
             ColumnA2 = new DataGridViewTextBoxColumn();
@@ -121,24 +122,32 @@ namespace PDIndexer
             dataGridView.AllowUserToResizeRows = false;
             dataGridView.BackgroundColor = SystemColors.Window;
             dataGridView.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            dataGridView.Columns.AddRange(new DataGridViewColumn[] { ColumnDetector, ColumnA0, ColumnA1, ColumnA2 });
+            dataGridView.Columns.AddRange(new DataGridViewColumn[] { ColumnChannel, ColumnHistory, ColumnA0, ColumnA1, ColumnA2 });
             tableLayoutPanel.SetColumnSpan(dataGridView, 3);
             dataGridView.Dock = DockStyle.Fill;
             dataGridView.Location = new Point(9, 71);
             dataGridView.Name = "dataGridView";
-            dataGridView.ReadOnly = true;
+            dataGridView.EditMode = DataGridViewEditMode.EditOnEnter;
             dataGridView.RowHeadersVisible = false;
-            dataGridView.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
             dataGridView.Size = new Size(426, 152);
             dataGridView.TabIndex = 4;
+            dataGridView.CellValueChanged += dataGridView_CellValueChanged;
+            dataGridView.CurrentCellDirtyStateChanged += dataGridView_CurrentCellDirtyStateChanged;
             //
-            // ColumnDetector
+            // ColumnChannel
             //
-            ColumnDetector.HeaderText = "dN";
-            ColumnDetector.Name = "ColumnDetector";
-            ColumnDetector.ReadOnly = true;
-            ColumnDetector.SortMode = DataGridViewColumnSortMode.NotSortable;
-            ColumnDetector.Width = 90;
+            ColumnChannel.HeaderText = "Data";
+            ColumnChannel.Name = "ColumnChannel";
+            ColumnChannel.ReadOnly = true;
+            ColumnChannel.SortMode = DataGridViewColumnSortMode.NotSortable;
+            ColumnChannel.Width = 60;
+            //
+            // ColumnHistory
+            //
+            ColumnHistory.FlatStyle = FlatStyle.Flat;
+            ColumnHistory.HeaderText = "History";
+            ColumnHistory.Name = "ColumnHistory";
+            ColumnHistory.Width = 70;
             //
             // ColumnA0
             //
@@ -241,7 +250,8 @@ namespace PDIndexer
         private Label labelHeading;
         private ComboBox comboBoxHeading;
         private Crystallography.Controls.DpiAwareDataGridView dataGridView;
-        private DataGridViewTextBoxColumn ColumnDetector;
+        private DataGridViewTextBoxColumn ColumnChannel;
+        private DataGridViewComboBoxColumn ColumnHistory;
         private DataGridViewTextBoxColumn ColumnA0;
         private DataGridViewTextBoxColumn ColumnA1;
         private DataGridViewTextBoxColumn ColumnA2;

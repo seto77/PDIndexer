@@ -10,15 +10,19 @@ namespace PDIndexer;
 /// <summary>261201Cl 追加: エネルギー分散の検出器の較正履歴ファイル (テキスト) の読み取り (画面に依存しない)。
 /// <code>
 /// [May 2025]
-/// a0_d1 = 12.1395886
-/// a1_d1 = 66.6
-/// a2_d1 = -0.0005
+/// a0_d1 = 12.0
+/// a1_d1 = 40.15
+/// a2_d1 = -7.2E-06
 /// </code>
-/// E (eV) = a0 + a1·n + a2·n² (n はチャンネル)。dN は検出器の番号 (d1 = channel00)。1 か所でも読めないところがあれば、全体を使わない (壊れた新しい較正を飛ばして、古い較正を黙って使わないため)</summary>
+/// E (eV) = a0 + a1·n + a2·n² (n はチャンネル)。dN は、測定の側の検出器の呼び名で、nxs の channelNN の番号とは限らない (対応は FormCalibrationHistory で選ぶ)。1 か所でも読めないところがあれば、全体を使わない (壊れた新しい較正を飛ばして、古い較正を黙って使わないため)</summary>
 internal static partial class CalibrationHistory
 {
-    /// <summary>見出し 1 つ分。Coefficients は、検出器の番号 (channelNN の NN = dN の N − 1) から [a0, a1, a2] を引く</summary>
+    /// <summary>見出し 1 つ分。Coefficients は、dN の N から [a0, a1, a2] を引く</summary>
     internal record Block(string Heading, SortedDictionary<int, double[]> Coefficients);
+
+    /// <summary>初めて使うときの対応 (channelNN → dN)。この形のファイルを使っている PETRA-III P61B では、d1 が channel01、d2 が channel00
+    /// (2 台の角度が分かっている nxs の回折線の位置と、channel ごとに分かっている係数から確かめた)</summary>
+    internal static int DefaultNumber(int channel) => channel switch { 0 => 2, 1 => 1, _ => channel + 1 };
 
     [GeneratedRegex(@"^a([0-2])_d([1-9][0-9]{0,3})\s*=\s*(\S+)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex AssignmentRegex();
@@ -61,7 +65,7 @@ internal static partial class CalibrationHistory
             var block = blocks[g.Key.Block];
             if (g.Count() != 3) // 3 つ揃っていない
                 throw new FormatException($"[{block.Heading}] {string.Join(", ", Enumerable.Range(0, 3).Where(k => !values.ContainsKey((g.Key.Block, g.Key.Detector, k))).Select(k => $"a{k}_d{g.Key.Detector}"))}");
-            block.Coefficients[g.Key.Detector - 1] = [.. g.OrderBy(v => v.Key.Order).Select(v => v.Value.Value)];
+            block.Coefficients[g.Key.Detector] = [.. g.OrderBy(v => v.Key.Order).Select(v => v.Value.Value)];
         }
         return blocks;
     }

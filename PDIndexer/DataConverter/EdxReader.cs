@@ -15,6 +15,8 @@ public partial class EdxDetectorSetting
     public bool Valid = true;
     /// <summary>E (eV) = EGC[0] + EGC[1]·n + EGC[2]·n²。表示単位によらず eV 基準</summary>
     public double[] EGC = [0, 66.6, 0];
+    /// <summary>較正履歴のファイルでの番号 (dN の N)。0 は、まだ選んでいない</summary>
+    public int HistoryNumber;
 }
 
 /// <summary>261201Cl 追加: nxs の読み込みの設定 (レジストリに 1 つの値として保存する。FileProperty は旧い保存値を読むために変えない)</summary>
