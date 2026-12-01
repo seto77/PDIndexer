@@ -131,27 +131,31 @@ internal class ProfileVerifier
         return lines.Length == 0 || !Usable ? (double.NaN, 0) : Best(MakeModel(lines, scale), heights.Sum());
     }
 
-    private (double Agreement, double Scale) Best(Model m, double sum)
+    /// <summary>without (2θ) を指定すると、その近く (半値幅の 1.5 倍) のピークと線を除いて求める</summary>
+    private (double Agreement, double Scale) Best(Model m, double sum, double without = double.NaN)
     {
+        bool near(double a) => Math.Abs(a - without) < 1.5 * Fwhm;
         double best = 0, at = 0;
         void Try(double s)
         {
             double e = 0;
-            for (int p = 0; p < heights.Length; p++) e += Math.Min(heights[p], s * m.P[p]);
+            for (int p = 0; p < heights.Length; p++)
+                if (!near(peaks[p])) e += Math.Min(heights[p], s * m.P[p]);
             for (int j = 0; j < m.X.Length && e > best; j++)
-                if (Margin * s * m.I[j] - m.H[j] - 3 * noise[At(m.X[j])] is > 0 and var over) e -= Penalty * over;
+                if (!near(m.X[j]) && Margin * s * m.I[j] - m.H[j] - 3 * noise[At(m.X[j])] is > 0 and var over) e -= Penalty * over;
             if (e > best) (best, at) = (e, s);
         }
         for (int p = 0; p < heights.Length; p++)
-            if (m.P[p] > 0) Try(heights[p] / m.P[p]);
+            if (m.P[p] > 0 && !near(peaks[p])) Try(heights[p] / m.P[p]);
         for (int j = 0; j < m.X.Length; j++)
-            if (m.I[j] > 0 && double.IsFinite(m.H[j])) Try((m.H[j] + 3 * noise[At(m.X[j])]) / (Margin * m.I[j]));
+            if (m.I[j] > 0 && double.IsFinite(m.H[j]) && !near(m.X[j])) Try((m.H[j] + 3 * noise[At(m.X[j])]) / (Margin * m.I[j]));
         return (best / sum, at);
     }
 
-    /// <summary>線ごとの判定。候補が、検索に用いたピークを説明するとしたときの尺度 (比の下側 1/4) で、あるはずの高さに実測が届かなければ Absent、
-    /// その位置に独立した山があり、高さが 2 倍までなら Present、ほか (混み合っている・弱い) は Undecided。
-    /// 整合度が最大になる尺度は使わない (1 本の無い線が尺度をその線の折れ点まで押し下げると、その線を「無い」と言えなくなる。codex2)</summary>
+    /// <summary>線ごとの判定。あるはずの高さに実測が届かなければ Absent、その位置に独立した山があり、高さが 2 倍までなら Present、ほか (混み合っている・弱い) は Undecided。
+    /// 実測は、ピークとして分離できるかに関わらず、その位置の高さで見る (混み合った所は高さがあるので Absent にならない)。
+    /// 「あるはずの高さ」の尺度は、次の 2 つの小さい方 (片方だけでは、ほかの相の分まで見込んで、本当の線を Absent にしやすい):
+    /// 検索に用いたピークとの比の下側 1/4 と、その線と近くの線を除いて整合度が最大になる尺度 (除かないと、無い線が尺度をその線の折れ点まで押し下げて、無いと言えなくなる)</summary>
     public (double D, double I, LineState State)[] Classify((double D, double I)[] lines, double scale)
     {
         var states = new LineState[lines.Length];
@@ -160,12 +164,12 @@ internal class ProfileVerifier
             var m = MakeModel(lines, scale);
             var ratios = peaks.Select((_, p) => m.P[p] > 0.02 ? heights[p] / m.P[p] : double.NaN).Where(double.IsFinite).OrderBy(r => r).ToArray();
             var s = ratios.Length == 0 ? 0 : ratios[(ratios.Length - 1) / 4];
+            var sum = heights.Sum();
             for (int j = 0; j < m.X.Length; j++)
             {
-                double sg = noise[At(m.X[j])];
-                states[m.Index[j]] = s * m.I[j] < 4 * sg ? LineState.Undecided
-                    : m.H[j] + 3 * sg < Margin * s * m.I[j] ? LineState.Absent
-                    : IsTop(m.X[j]) && m.H[j] < 2 * s * m.C[j] ? LineState.Present : LineState.Undecided;
+                double sg = noise[At(m.X[j])], sl = heights.Length > 1 ? Math.Min(s, Best(m, sum, m.X[j]).Scale) : s; // ピークが 1 本だけなら、除くと決められない
+                states[m.Index[j]] = sl * m.I[j] >= 4 * sg && m.H[j] + 3 * sg < Margin * sl * m.I[j] ? LineState.Absent
+                    : s * m.I[j] >= 4 * sg && IsTop(m.X[j]) && m.H[j] < 2 * s * m.C[j] && m.H[j] + 3 * sg >= Margin * Math.Min(s, sl) * m.I[j] ? LineState.Present : LineState.Undecided;
             }
         }
         return [.. lines.Select((q, k) => (q.D, q.I, states[k]))];
