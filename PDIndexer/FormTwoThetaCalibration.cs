@@ -211,6 +211,9 @@ namespace PDIndexer
             var work = linear[dp];
 
             // 261201Cl 追加: 補正の前の角度 (横軸のシフトの後) // 261202Cl 変更: シフトの前 (測定した角度)
+            // 261202Cl 追記 (作者の判断、ReciPro の便り r11 の ②): 横軸のシフトは v.4.465 と同じく「解析にも効く位置の直し」として扱う。
+            //   ピークは表示の位置 (シフトの後) で測り、それが標準の線に合うように係数を決める (シフトの分は a0 に入る)。
+            //   補正の式は測定した角度 u に掛かる (共有の Profile: 補正 → 換算 → シフト) ので、単調性の確認と逆算は、シフトの前の u で行う
             var shift = work.IsShiftX ? work.ShiftX : 0; // 261202Cl 追加
             work.DoesTwoThetaOffset = false;
             work.SetConvertedProfile(axis);
@@ -247,7 +250,8 @@ namespace PDIndexer
                         return false;
                     }
                 //return formMain.formFitting.TryFitLinear(work.Profile.Pt, axis, out peaks, out why); // 261202Cl 変更前
-                return formMain.formFitting.TryFitLinear([.. work.Profile.Pt.Select(p => new PointD(p.X - shift, p.Y))], axis, out peaks, out why); // 261202Cl 変更: 表示のシフトを引いてから当てはめる
+                //return formMain.formFitting.TryFitLinear([.. work.Profile.Pt.Select(p => new PointD(p.X - shift, p.Y))], axis, out peaks, out why); // 261202Cl 変更: 表示のシフトを引いてから当てはめる // 261202Cl 変更前 (シフトに依らない係数にしていた)
+                return formMain.formFitting.TryFitLinear(work.Profile.Pt, axis, out peaks, out why); // 261202Cl 変更: 表示の位置 (シフトの後) で測る (v.4.465 と同じ)
             }
             static double rms(List<(Plane Plane, double XCalc, double XObs, PeakFunction Function)> p) => Math.Sqrt(p.Average(q => (q.XCalc - q.XObs) * (q.XCalc - q.XObs)));
 
@@ -291,7 +295,8 @@ namespace PDIndexer
                     }
                     return (lo + hi) / 2;
                 }
-                var tans = peaks.Select(p => Math.Tan(undoOffset(p.XObs) / 360 * Math.PI)).ToArray();
+                //var tans = peaks.Select(p => Math.Tan(undoOffset(p.XObs) / 360 * Math.PI)).ToArray(); // 261202Cl 変更前
+                var tans = peaks.Select(p => Math.Tan(undoOffset(p.XObs - shift) / 360 * Math.PI)).ToArray(); // 261202Cl 変更: XObs は表示の位置 (シフトの後) なので、シフトを引いてから測定した角度に戻す
                 var scale = Math.Max(tans.Max(Math.Abs), 1E-12); // 列の大きさを揃える
                 var X = DenseMatrix.Create(peaks.Count, parameters, (i, j) => Math.Pow(tans[i] / scale, j));
                 var Y = DenseVector.Create(peaks.Count, i => peaks[i].XCalc - peaks[i].XObs);
