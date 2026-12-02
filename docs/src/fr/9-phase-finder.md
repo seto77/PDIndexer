@@ -50,7 +50,7 @@ Après la première recherche, le résultat est mis à jour automatiquement à c
 | `Sensibilité` | Une sensibilité plus élevée détecte des pics plus faibles. |
 | `Comparer les raies des candidats au profil` | Utilise les intensités, en plus des positions des raies, pour classer les candidats (profils mesurés en 2θ aux rayons X monochromatiques seulement). À désactiver si les intensités ne sont pas fiables, par exemple en cas de forte texture. |
 | `Rechercher à chaque modification` | Après la première recherche, relance automatiquement la recherche à chaque modification des pics, des éléments, etc. |
-| `Rechercher aussi dans COD` | Recherche aussi dans COD (environ 500 000 entrées), en plus d'AMCSD. La base est téléchargée sans confirmation si elle manque ou n'est pas à jour, et chargée à la première utilisation après chaque démarrage ; les deux prennent du temps (`Arrêter` n'interrompt pas le téléchargement). |
+| `Rechercher aussi dans COD` | Recherche aussi dans COD (environ 500 000 entrées), en plus d'AMCSD. La base est téléchargée sans confirmation si elle manque ou n'est pas à jour, et chargée à la première utilisation après chaque démarrage ; les deux prennent du temps (`Arrêter` n'interrompt pas le téléchargement). COD contient de nombreux composés (dont des composés organiques) qui n'expliquent qu'une partie des pics et peuvent se classer haut par hasard ; indiquez donc les éléments (p. ex. exclure C). Le chargement de COD prend environ une minute et utilise environ 3 Go de mémoire. |
 
 ## Tableau des résultats
 

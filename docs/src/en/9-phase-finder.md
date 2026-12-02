@@ -50,7 +50,7 @@ After the first search, the result is updated automatically every time you pick 
 | `Sensitivity` | A higher sensitivity detects weaker peaks. |
 | `Compare the lines of candidates with the profile` | Uses the intensities as well as the positions of the lines to rank the candidates (only for profiles measured in 2θ with monochromatic X-rays). Turn it off when the intensities are not reliable, e.g. with strong preferred orientation. |
 | `Search again whenever something changes` | After the first search, searches again automatically whenever the peaks, elements, etc. are changed. |
-| `Search COD, too` | Searches COD (about 500,000 entries) in addition to AMCSD. It is downloaded without asking when it is missing or not the latest, and loaded at the first use after each start. Both take a while (`Stop` does not stop the download). |
+| `Search COD, too` | Searches COD (about 500,000 entries) in addition to AMCSD. It is downloaded without asking when it is missing or not the latest, and loaded at the first use after each start. Both take a while (`Stop` does not stop the download). COD contains many compounds (including organic ones) that explain only some of the peaks and can rank high by chance, so specify the elements (e.g. exclude C). Loading COD takes about a minute and uses about 3 GB of memory. |
 
 ## Result table
 

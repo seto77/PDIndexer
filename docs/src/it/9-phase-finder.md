@@ -50,7 +50,7 @@ Dopo la prima ricerca, il risultato si aggiorna automaticamente a ogni picco sce
 | `Sensibilità` | Una sensibilità maggiore rileva picchi più deboli. |
 | `Confronta le righe dei candidati con il profilo` | Usa le intensità, oltre alle posizioni delle righe, per ordinare i candidati (solo per profili in 2θ con raggi X monocromatici). Disattivare se le intensità non sono affidabili, ad es. con forte tessitura. |
 | `Cerca di nuovo a ogni modifica` | Dopo la prima ricerca, ripete automaticamente la ricerca a ogni modifica di picchi, elementi, ecc. |
-| `Cerca anche in COD` | Cerca in COD (circa 500 000 voci) oltre che in AMCSD. Viene scaricato senza chiedere se manca o non è aggiornato, e caricato al primo uso dopo ogni avvio; entrambe le operazioni richiedono tempo (`Interrompi` non interrompe lo scaricamento). |
+| `Cerca anche in COD` | Cerca in COD (circa 500 000 voci) oltre che in AMCSD. Viene scaricato senza chiedere se manca o non è aggiornato, e caricato al primo uso dopo ogni avvio; entrambe le operazioni richiedono tempo (`Interrompi` non interrompe lo scaricamento). COD contiene molti composti (anche organici) che spiegano solo una parte dei picchi e possono finire in alto per caso, quindi specificare gli elementi (ad es. escludere C). Il caricamento di COD richiede circa un minuto e usa circa 3 GB di memoria. |
 
 ## Tabella dei risultati
 

@@ -50,7 +50,7 @@ Nach der ersten Suche wird das Ergebnis bei jedem ausgewählten Peak automatisch
 | `Empfindlichkeit` | Bei höherer Empfindlichkeit werden auch schwächere Peaks gefunden. |
 | `Linien der Kandidaten mit dem Profil vergleichen` | Verwendet für die Rangfolge neben den Positionen auch die Intensitäten der Linien (nur für 2θ-Profile mit monochromatischer Röntgenstrahlung). Ausschalten, wenn die Intensitäten unzuverlässig sind, z. B. bei starker Textur. |
 | `Bei jeder Änderung automatisch suchen` | Nach der ersten Suche wird bei jeder Änderung der Peaks, Elemente usw. automatisch neu gesucht. |
-| `Auch COD durchsuchen` | Durchsucht zusätzlich zu AMCSD auch COD (etwa 500 000 Einträge). Fehlt COD oder ist es nicht aktuell, wird es ohne Rückfrage heruntergeladen; geladen wird es bei der ersten Verwendung nach jedem Start. Beides dauert eine Weile (`Stopp` bricht das Herunterladen nicht ab). |
+| `Auch COD durchsuchen` | Durchsucht zusätzlich zu AMCSD auch COD (etwa 500 000 Einträge). Fehlt COD oder ist es nicht aktuell, wird es ohne Rückfrage heruntergeladen; geladen wird es bei der ersten Verwendung nach jedem Start. Beides dauert eine Weile (`Stopp` bricht das Herunterladen nicht ab). COD enthält viele Verbindungen (auch organische), die nur einen Teil der Peaks erklären und zufällig weit oben stehen können; geben Sie daher die Elemente an (z. B. C ausschließen). Das Laden von COD dauert etwa eine Minute und belegt etwa 3 GB Arbeitsspeicher. |
 
 ## Ergebnistabelle
 

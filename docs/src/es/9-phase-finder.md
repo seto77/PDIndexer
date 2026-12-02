@@ -50,7 +50,7 @@ Tras la primera búsqueda, el resultado se actualiza automáticamente con cada p
 | `Sensibilidad` | Una sensibilidad mayor detecta picos más débiles. |
 | `Comparar las líneas de los candidatos con el perfil` | Usa las intensidades, además de las posiciones de las líneas, para ordenar los candidatos (solo para perfiles en 2θ con rayos X monocromáticos). Desactívelo si las intensidades no son fiables, p. ej. con textura fuerte. |
 | `Buscar de nuevo con cada cambio` | Tras la primera búsqueda, busca de nuevo automáticamente cada vez que cambian los picos, los elementos, etc. |
-| `Buscar también en COD` | Busca en COD (unas 500 000 entradas) además de AMCSD. Se descarga sin preguntar si falta o no es la última versión, y se carga en el primer uso tras cada inicio; ambas cosas tardan (`Detener` no detiene la descarga). |
+| `Buscar también en COD` | Busca en COD (unas 500 000 entradas) además de AMCSD. Se descarga sin preguntar si falta o no es la última versión, y se carga en el primer uso tras cada inicio; ambas cosas tardan (`Detener` no detiene la descarga). COD contiene muchos compuestos (también orgánicos) que solo explican una parte de los picos y pueden quedar arriba por azar, así que especifique los elementos (p. ej. excluir C). La carga de COD tarda alrededor de un minuto y usa unos 3 GB de memoria. |
 
 ## Tabla de resultados
 
