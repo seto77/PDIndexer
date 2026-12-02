@@ -41,7 +41,7 @@ On the `Profile processing` tab you apply various numerical processing to the se
 
 ![2θ offset panel](../assets/cap-en-auto/FormProfileSetting.tabControl1.tabPage2.flowLayoutPanel1.flowLayoutPanelTwoThetaOffset.png)
 
-`1. 2θ offeset (for angle-dispersive diffractmetry)` corrects the angle of angle-dispersive data. The correction expression is a quadratic function of \( \tan\theta \).
+`1. 2θ offset (for angle-dispersive diffractometry)` corrects the angle of angle-dispersive data. The correction expression is a quadratic function of \( \tan\theta \).
 
 $$ \Delta(2\theta) = a_0 + a_1 \tan\theta + a_2 \tan^2\theta $$
 

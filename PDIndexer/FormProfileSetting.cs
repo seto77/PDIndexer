@@ -363,9 +363,14 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
     }
 
     /// <summary>261201Cl 追加: 一覧で選ばれているプロファイルを、背景の参照先にする (自分自身は参照にしない)</summary>
+    //private void setBackgroundReferrence(DiffractionProfile2 dp) // 261202Cl 変更前
+    //    => dp.BackgroundReferrenceProfile = comboBoxBackgroundReferrence.SelectedIndex >= 0 && comboBoxBackgroundReferrence.SelectedIndex != bindingSourceProfile.Position
+    //        ? ((DiffractionProfile2)dataSetProfile.DataTableProfile.Rows[comboBoxBackgroundReferrence.SelectedIndex][1]).Profile : null;
+    // 261202Cl 変更: 参照先は同じ種類 (Radial どうし・同心円積分どうし) に限る。違う種類だと、χ の位置で 2θ・d の曲線を (またはその逆を) 引いていた
     private void setBackgroundReferrence(DiffractionProfile2 dp)
         => dp.BackgroundReferrenceProfile = comboBoxBackgroundReferrence.SelectedIndex >= 0 && comboBoxBackgroundReferrence.SelectedIndex != bindingSourceProfile.Position
-            ? ((DiffractionProfile2)dataSetProfile.DataTableProfile.Rows[comboBoxBackgroundReferrence.SelectedIndex][1]).Profile : null;
+            && (DiffractionProfile2)dataSetProfile.DataTableProfile.Rows[comboBoxBackgroundReferrence.SelectedIndex][1] is { } r && r.Mode == dp.Mode
+            ? r.Profile : null;
 
     /// <summary>261201Cl 追加: 利用者が参照先を選んだとき</summary>
     private void comboBoxBackgroundReferrence_SelectionChangeCommitted(object sender, EventArgs e)
@@ -766,6 +771,11 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
             MessageBox.Show(this, reason, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
+        if (selected.Select(d => d.Mode).Distinct().Count() > 1) // 261202Cl 追加: 方位角 χ (Radial) と同心円積分の X を混ぜて演算しない
+        {
+            MessageBox.Show(this, PdiText.RadialMixed, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
         if (!calculateProfiles(p, linear)) return;
 
         var output = new DiffractionProfile2
@@ -785,7 +795,10 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
         //output.SrcProperty.EnergyTakeoffAngle = formMain.TakeoffAngle;
         //output.SrcProperty.TofAngle = formMain.TakeoffAngle;
         //output.SrcProperty.TofLength = formMain.TofLength;
-        output.SrcProperty = formMain.HorizontalAxisProperty;
+        //output.SrcProperty = formMain.HorizontalAxisProperty; // 261202Cl 変更前: Radial どうしの結果も同心円積分 (表示の横軸) とされ、横軸を替えると χ が 2θ として換算された
+        // 261202Cl 変更: 結果は入力の種類を引き継ぐ。Radial (X は方位角 χ、換算されない) なら、元の Src (積分半径の種類と波長) も入力から写す
+        output.Mode = selected[0].Mode;
+        output.SrcProperty = output.Mode == DiffractionProfileMode.Radial ? selected[0].SrcProperty : formMain.HorizontalAxisProperty;
 
         formMain.AddProfileToCheckedListBox(output, true, true);
 

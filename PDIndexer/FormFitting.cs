@@ -264,7 +264,10 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
         DiffractionProfile2 dp;
         if (!(formMain.bindingSourceProfile.Position >= 0 && (dp = (DiffractionProfile2)((DataRowView)formMain.bindingSourceProfile.Current).Row[1]) != null)) return;
 
-        TargetProfile = dp.Profile;
+        //TargetProfile = dp.Profile; // 261202Cl 変更前
+        // 261202Cl 変更: Radial (X は方位角 χ) には、2θ・d から求めた面の位置で当てはめない。空のプロファイルにすると、どのピークも測れず
+        //   (XObs・dObs は NaN、格子定数の精密化も行われず、`選択中の結晶に適用` もコピーも何もしない)、下でステータスバーに理由を示す
+        TargetProfile = dp.Mode == DiffractionProfileMode.Radial ? new() : dp.Profile;
         (fittedMeasurement, fittedCrystal, fittedState) = (dp, TargetCrystal, FittingState()); // 261201Cl 追加
         var sw = Stopwatch.StartNew(); //260712Cl new Stopwatch()+Start() → StartNew()
 
@@ -440,7 +443,9 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
             }
 
 
-        formMain.toolStripStatusLabelCalcTime.Text = string.Format(PdiText.CalcTimePeakFitting, sw.ElapsedMilliseconds); //260625Cl 多言語化(旧 $"Calculating Time (Peak Fitting) : {..}ms")
+        //formMain.toolStripStatusLabelCalcTime.Text = string.Format(PdiText.CalcTimePeakFitting, sw.ElapsedMilliseconds); //260625Cl 多言語化(旧 $"Calculating Time (Peak Fitting) : {..}ms") // 261202Cl 変更前
+        formMain.toolStripStatusLabelCalcTime.Text = dp.Mode == DiffractionProfileMode.Radial ? PdiText.RadialNotUsable // 261202Cl 変更: Radial のときは、当てはめない理由
+            : string.Format(PdiText.CalcTimePeakFitting, sw.ElapsedMilliseconds);
 
         //フィッティング結果を
 
@@ -1863,6 +1868,11 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
     internal bool TryCreatePeakRemoved(DiffractionProfile2 measurement, out DiffractionProfile2 output, out string reason)
     {
         output = null;
+        if (measurement.Mode == DiffractionProfileMode.Radial) // 261202Cl 追加: 方位角 χ のプロファイルからは、2θ・d の位置のピークを引かない (結果も同心円積分とされていた)
+        {
+            reason = PdiText.RadialNotUsable;
+            return false;
+        }
         var crystals = formMain.dataSet.DataTableCrystal.CheckedItems;
         if (!crystals.Contains(TargetCrystal))
         {
