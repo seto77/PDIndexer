@@ -7,7 +7,7 @@
 
 This page describes what changed in each version of PDIndexer. The [release page on GitHub](https://github.com/seto77/PDIndexer/releases) gives only a one-line summary and the download links for each version; the details are written here. Versions from v.4.459 on have a section of their own; older versions are listed with their one-line summary.
 
-## v.4.466 (2026-12-XX)
+## v.4.466 (2026-12-02)
 
 Moved to .NET 11 (the MSI build needs .NET Desktop Runtime 11.0). Added 'Phase Finder', which searches the crystal databases (new format, cdb4) for the phases of a profile. Fixed many errors in calculations and file handling; some values change.
 
