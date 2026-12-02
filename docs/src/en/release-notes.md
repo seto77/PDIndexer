@@ -1,54 +1,96 @@
 # Release notes
 
-<!-- 261202Cl 新設: GitHub の Release ページには 1 行の要約とダウンロードの表だけを載せ、各版の詳細はこの頁に書く (作者指示。ReciPro と同じ)。
-     「Earlier versions」は PDIndexer/Version.cs の History から機械で写した (英語の頁では、日本語だけの古い項目を省いた)。
-     次の版の番号と日付は、公開のときに入れる。 -->
+<!-- 261202Cl 新設、同日 ReciPro と同じ形に作り直し: GitHub の Release ページと Version.cs の History には 1 行の要約だけを載せ、各版の詳細はこの頁に書く (作者指示)。
+     v.4.459 以降の節は History の 1 行と git の履歴 (本体と共有ライブラリのコミット) から書いた。
+     「Earlier versions」は PDIndexer/Version.cs の History から機械で写し、2011 年までの日本語の 117 項目は、この英語の頁でだけ英訳に置き換えた (日本語の頁と Version.cs は原文のまま)。
+     次の版の日付は、公開のときに入れる。生成: .project-guidance の rn3.py。 -->
 
-This page describes what changed in each version of PDIndexer. The [release page on GitHub](https://github.com/seto77/PDIndexer/releases) gives only a one-line summary and the download links for each version; the details are written here.
+This page describes what changed in each version of PDIndexer. The [release page on GitHub](https://github.com/seto77/PDIndexer/releases) gives only a one-line summary and the download links for each version; the details are written here. Versions from v.4.459 on have a section of their own; older versions are listed with their one-line summary.
 
-## Next version
+## v.4.466 (2026-12-XX)
 
-PDIndexer now runs on .NET 11 and has a new window, **Phase Finder**, which searches the database for phases from the peaks of a profile. Many errors in the calculations and in the handling of files were corrected, so some values change.
+Moved to .NET 11 (the MSI build needs .NET Desktop Runtime 11.0). Added 'Phase Finder', which searches the crystal databases (new format, cdb4) for the phases of a profile. Fixed many errors in calculations and file handling; some values change.
 
-### New functions
+Many of the errors were found in reviews of the code and the manual in November 2026, and some are old. Recalculate results made under the conditions below. PDIndexer, ReciPro, CSManager and IPAnalyzer are released together; crystals cannot be passed between old and new versions, so update all of them.
 
-- **Phase Finder** (`Ctrl+Shift+K`): searches AMCSD, and optionally COD, for the phases that account for the peaks, and lists them from the most likely one. For profiles measured in 2θ with monochromatic X-rays, the intensities of the lines are compared, too. You can specify the elements, allow the lattice to be scaled (high pressure, high temperature), pick peaks by hand, and look for the next phase after excluding the peaks of the phases already known. See [Phase Finder](9-phase-finder.md).
-- **nxs files**: the coefficients of each detector can be chosen from a calibration history file, and the detector number is added to the name of the profile.
-- **Profile list**: several selected profiles can be moved up and down together.
-- **Exports**: CSV and TSV files can be written with the log10 intensity; existing files are confirmed together.
+<!-- 公開の前に (共有ライブラリの次の push を取り込んだら、内容を確かめて本文に入れる):
+- 負の原子変位パラメータ: 負の B (または U) と、正定値でない異方性テンソルの負の方向を 0 とみなす (CSManager の頁の文に合わせる)。
+- IPAnalyzer の Radial のプロファイル: 方位角 χ を回折角として換算しない (便り r6 の ①)。TOF の ms (③) は画面から選べないので書かない。
+- 対称心の無い結晶の Friedel の対 (便り r8): 直ったら「v.4.459 から同じ d の 2 本の線 (多重度が半分ずつ) になっていた」を書く。直らなければ既知の問題として書く。 -->
 
-### Values that change
+- **Runtime**: PDIndexer runs on .NET 11. The MSI installer needs the .NET Desktop Runtime 11.0 (not only the .NET Runtime); the portable ZIP includes the runtime.
+- **Phase Finder (new)**: `Ctrl+Shift+K` or `Phase Finder (K)` on the toolbar. It searches AMCSD, and optionally COD, for the phases that account for the peaks of a profile (detected automatically or picked by hand), lists them from the most likely one and draws the lines of the selected candidate on the profile. For profiles measured in 2θ with monochromatic X-rays, the intensities of the lines are compared too. Elements can be required or excluded, the lattice can be scaled (up to ±10 %, for high pressure or temperature), and the peaks of the crystals checked in the crystal list can be left out to look for the next phase. See [Phase Finder](9-phase-finder.md).
+- **Crystal database (cdb4)**: each crystal holds its powder diffraction lines (position and X-ray intensity). The bundled AMCSD was rebuilt from the originals (21,588 crystals, 122 of them new; in 5,985 crystals U13 and U23 had been swapped). COD is downloaded without asking when it is missing or not the latest. `.cdb3` files are no longer read. The d-value search compares the 16 strongest lines for Cu Kα, so it can find other crystals than before; the search by cell constants, which never found anything (Å and degrees were compared with nm and radians), works, and deuterated crystals count as containing H.
+- **Lattice refinement (fix)**: the errors of the cell constants and the volume are propagated with the full covariance matrix (the volume error had the wrong dimensions in every crystal system except triclinic, e.g. √3·a·σa instead of 3a²·σa for cubic; the errors of the monoclinic cell constants and the triclinic angle errors were also wrong); the cell constants are not changed by this. Reflections are weighted by 1/sin²(2θ), as the manual states (1/sin²θ under-weighted high-angle reflections; in a Monte Carlo test with reflections up to 2θ ≈ 150° the errors were 6–15 % too large, with reflections only below about 105° at most 3 %), and on the centidegree and milliradian axes the results no longer depend on the unit (up to 163 % before). Trigonal crystals on rhombohedral axes are refined as a and α (before, e.g. corundum gave a = 7.66 Å, γ = 120°).
+- **Peak fitting (fix)**: `X Err` is the standard error of the fitted position (the old value did not depend on the noise and scaled inversely with the intensity, so it had no fixed relation to the actual error; in synthetic tests it was 160–330 times too large). The integral of Split Pearson VII was wrong when the exponents of the two sides differ (about 5 % in a test) and diverged at A = −1, the pseudo-Voigt fits used a derivative that was π times too large, and the R column could show the residual of another trial. When a reflection entered or left the list of a crystal (for example the first one, after the range changed), the settings of the reflections (search range, FWHM, function, check) and their fitted values moved to the neighbouring reflection. `Simple` searches the whole `Search Range` (it was 1/4 of it with Cu Kα on a degree axis) and measures only the position of the maximum. In `Pattern Decomposition`, `in each crystal` groups the peaks crystal by crystal (before, it pooled the peaks of all checked crystals, like `between crystals`), and peaks whose search ranges overlap are always solved together.
+- **2θ offset and Kα2**: the 2θ offset (`1. 2θ offset`) is applied to the measured 2θ, before the conversion of the horizontal axis and before the `Shift`, so it now takes effect correctly on every axis (before, it was added to the displayed value after the conversion and the shift: it had no effect on d and q axes, and on radian, centidegree and other-wavelength axes it was added in the wrong unit or at the wrong angle, e.g. a0 = 1 added 1 rad on a radian axis). The calibration with an internal standard needs the axis in 2θ (degrees) at the measured wavelength and the standard checked in the crystal list; with the shift on, the shifted positions are fitted to the standard (as before). The coefficients are kept when fewer reflections than coefficients are found, when the correction would not be monotonic, or when the current coefficients are better. `5. Remove Kα2` works only when the horizontal axis is 2θ (degrees) at the measured wavelength and the intensity axis is linear; otherwise the status bar names the profiles from which Kα2 was not removed (before, it was subtracted at wrong positions on other axes).
+- **Crystals and calculated intensities (fix)**: anisotropic U had no effect in their off-diagonal terms in cells with right angles (U12 was halved in hexagonal cells) and none at all in crystals read from a crystal list, and in hexagonal settings the U of atoms generated by a two-fold axis along [210] or [120], or by a mirror normal to one of these axes, were oriented as for the other axis. CIF files without a Hall symbol opened in the first setting of their space-group number (299 of the 530 settings were affected); Hall symbols were compared without their spaces, so P312 became P3₂ and P622 P6₂; and coordinates with an uncertainty were lost when the origin was shifted. Trigonal and hexagonal coordinates near multiples of 1/12 lost their sign (36 AMCSD entries). Reflections could be missing in strongly oblique cells. Electron intensities of neutral atoms use Kirkland's scattering factors instead of Peng's (Peng's fit is off by 2–4 % up to s = 2 Å⁻¹). Crystals received from ReciPro or CSManager lost values with uncertainties. Import affected crystals again.
+- **Equations of state (fix)**: MgO (Tange et al. 2009) gave wrong pressures at low temperature (−2.39 GPa instead of −0.67 GPa at V/V₀ = 1 and 50 K; NaN at 0 K); Pt (Matsui et al. 2009) gives 0 GPa at the reference state also when T₀ is not 300 K; the 3rd-order Vinet equation with temperature-dependent K₀ and V₀ always gave 0 GPa, and a Mie–Grüneisen equation with q = 0 lost its thermal pressure. The gold scale of Shim et al. (2002) was labelled 'Sim (02)'. In the EOS tab of a crystal, the Vinet parameters (η, β, ψ) were not restored when another crystal was selected.
+- **nxs and energy-dispersive files**: for nxs, the calibration coefficients a0, a1, a2 and the low-energy cutoff are in eV whatever the displayed unit; if you entered coefficients for keV, multiply all three by 1000 (e.g. 0, 0.0666, 0 → 0, 66.6, 0). Frames are summed without overflow, detectors are named `ch00`, `ch01` (both were named '… - System.Int32[,]' and their CSV files overwrote each other), and the coefficients can be taken from a calibration history file. For XBM, RPT and NPD files the default take-off angle is 5° (it was 0°), and the take-off angles written in RPT and NPD files are read correctly with a decimal comma (4.95 was read as 495).
+- **pdi2, crystal lists and exports**: opening a `.pdi2` file keeps the points of zero intensity at both ends, the errors, wavelengths longer than 1 nm and the background settings (only a background taken from a reference profile starts turned off). Opening a `.pdi` or `.pdi2` file or a crystal list no longer rewrites it (in profile files every 'pt' became 'Pt'), and these files are saved through a temporary file. CSV and TSV files use '.' as the decimal separator; on a logarithmic intensity axis they hold the linear intensity unless the log10 file type is chosen in the save dialog (before, the log10 values were written without notice). GSAS files convert 2θ to centidegrees from the displayed unit (it was multiplied by 100 whatever the unit), keep measured errors and fill only missing ones with √I, or √(I/T) in CPS. Settings are no longer all erased (macros and instrument coefficients included) when their version number is missing or unreadable; settings of versions before 4.440 are copied to `PDIndexer_backup` before they are cleared, and a crystal list (`default.xml`) or macros that cannot be read are copied before PDIndexer continues.
+- **Sequential analysis and profiles**: the sequential analysis takes d from the displayed axis and writes 2θ in degrees (on d, radian and centidegree axes both were wrong); values that cannot be determined are NaN (before, those of the preceding profile could remain). Logarithm and CPS are applied to new profiles at once. On a logarithmic intensity axis, profile operations, the removal of fitted peaks and the GSAS export use the linear (not logarithmic) intensity, with CPS kept (before, the log10 values were used). Error bars use the converted errors (in CPS with a 10 s exposure they were ten times too long). Products and quotients of profiles propagate their errors (the relative error used was always 1).
+- **Other changes**: several profiles can be moved up and down together in the Profile Parameter window. The neutron energy axis cannot be used until its conversion is corrected (use TOF or d), and TOF read in ns is no longer divided by 1000 twice. Switching the wavelength box among X-rays, electrons and neutrons restores the last energy of each (Cu Kα became an electron of about 0.063 keV). `Watch File` detects `.pdi2` files written by IPAnalyzer. Cell Finder is 1.3–6 times faster per trial, and Send d-values sends the observed d-spacings. In the shared windows, Symmetry information, Beam interaction, the crystal panel (B and U are converted when switched) and the number boxes (with a decimal comma) were corrected. F1 opens the manual in the language of the program, and messages are translated into all 11 languages.
 
-- **nxs (energy-dispersive)**: the calibration coefficients a0, a1, a2 and the low-energy cutoff are in eV, regardless of the displayed unit. If you entered coefficients corresponding to keV, multiply all three by 1000 (e.g. 0, 0.0666, 0 → 0, 66.6, 0). Sums of frames no longer overflow.
-- **pdi2 files**: the points of zero intensity at both ends, the errors, wavelengths longer than 1 nm and the background settings are read as they were saved. Only a background taken from a reference profile starts turned off.
-- **2θ calibration**: the correction is applied to the measured 2θ, before the conversion of the horizontal axis and before its shift, so it also takes effect on d, q, radians, centidegrees and other wavelengths. The calibration with an internal standard does not depend on the shift, and does not change the coefficients when there are fewer reflections than coefficients or when the ones in use are better.
-- **Intensity axis**: logarithm and CPS are applied to profiles at once when they are read. Profile operations, the removal of peaks and the CSV, TSV and GSAS exports use the linear intensity.
-- **Peak fitting**: `Simple` measures only the position of the maximum (intensity, width and errors are blank). A flat window is treated as not measured. In the pattern decomposition, peaks whose search ranges overlap are always solved together.
-- **Sequential analysis**: values that could not be determined are `NaN` (previously the values of the preceding profile could remain).
-- **Lattice refinement, equations of state, electron intensities, searches**: weights, error propagation and trigonal crystals with rhombohedral axes, the formulas of the equations of state, the Kirkland electron scattering factors, and the searches of the crystal database.
-- **Profile operations**: points calculated from a profile without errors have no error (`NaN`).
-- **GSAS export**: when the intensity is in CPS and the errors were not measured, the error is √(I/T). A file is not written when a point without an error has a negative intensity.
+## v.4.465 (2026-10-26)
 
-### Operations that change
+Added a chemical composition window (oxide/halide/sulfide conversion with valences) to the crystal right-click menu, and updated atomic weights to CIAAW 2024.
 
-- **Database (cdb4)**: the databases now contain powder diffraction lines. COD is downloaded without asking when it is missing or not the latest. Older versions of PDIndexer cannot read the new COD.
-- **Neutrons**: the energy axis cannot be used until its conversion is corrected. Please use TOF or d.
-- **Files**: when the crystal list or the settings cannot be read, a copy is kept before continuing. Deleting a profile used as a background is confirmed. Old `.pdi`, `.pdi2` and `cdb2` files written with BinaryFormatter cannot be read.
-- **.NET Desktop Runtime 11** is required for the installer version (the installer guides you). The portable ZIP contains the runtime.
+- **Chemical composition**: right-click the crystal information of the Crystal Parameter window and choose `Details of the chemical composition` for the wt%, at% and normalized number of atoms of each element, and for a formal conversion to oxides, halides or sulfides with editable valences (the Σ=0 button of an element sets its valence so that the charge per unit cell sums to zero).
+- **Atomic weights**: CIAAW 2024 standard atomic weights. The formula and density calculation no longer fails or hangs with zero or negative occupancies.
+- **Calculated values (fix)**: X-ray and electron intensities were wrong when consecutive sites of the same element had different occupancies (the scattering factor of the first site was reused). Smoothing had no effect on profiles with unevenly spaced points.
+- **Crystals (fix)**: CIF and AMC files with the space group written Pn3n opened as Pm-3m (now Pn-3n), I2₁/a-3 was not recognized in CIF files, and a CIF with an unknown space-group name is identified by its number. Symmetry information has Operations, Properties and Settings tabs and opens Group relations. The d-value search of the crystal database used the tolerance of the 3rd d-value for the 2nd.
+- **Other fixes**: once opened, windows that only hide when closed (Crystal Parameter, Fitting diffraction peaks, Equation of state and others) made Windows report that PDIndexer was preventing shutdown or restart. Dropping a table CSV saved by the Fitting diffraction peaks window back on it turned `Split Pearson VII` peaks into `Split Pseudo Voigt`, and the 2θ calibration dialog stayed disabled when no reflection could be used. In a dialog, pressing Enter right after typing a number used the previous value; the Up/Down arrow keys step the value of a numeric box again (they had not worked since the up/down buttons were replaced in v.4.461).
+
+## v.4.464 (2026-07-03)
+
+Added an arm64 distribution package. Various bug fixes.
+
+- **Windows on Arm**: Arm64 packages, `PDIndexer-setup_arm64.msi` and `PDIndexer-v.<ver>_arm64.zip`, are published. The MSI needs the Arm64 build of the .NET Desktop Runtime 10 (the ZIP contains the runtime), and the update check downloads the installer that matches the running build.
+- **11 languages**: menus, windows, tooltips and most messages are available in English, Japanese, German, French, Spanish, Italian, Russian, Simplified and Traditional Chinese, Korean and Portuguese. Choose the language from the `Language` menu; PDIndexer asks and then restarts. Labels and buttons that were cut off in eight windows were widened.
+- **Manual**: `Help (web)` opens the online manual (before, it opened the bundled Japanese PDF, and nothing in English). The bundled PDF manuals were removed, and the algorithms became an appendix of the online manual. The online manual is also available in these languages; from PDIndexer, F1 and `Help (web)` still open the English pages except in Japanese.
+
+## v.4.463 (2026-06-25)
+
+Migrated the installer to WiX, improved resource disposal around startup and image handling, and fixed a WinForms designer issue.
+
+- **Installer**: it is built with WiX. The recommended file is `PDIndexer-setup.msi`; `PDIndexerSetup.msi` is published as an identical copy so that the update check of older versions can still update. The portable ZIP is now `PDIndexer-v.<ver>.zip`, and the checksum file is no longer published.
+- **Beam interaction**: the Scattering factor window of the Crystal Parameter window is now Beam interaction. Its former table is the Reflections tab, and new tabs show scattering factors, attenuation and transport (X-ray, electron and neutron) and fluorescence, using the bundled xraylib 4.2.1. The Crystal Parameter window also shows the mean atomic number (by number and by mass), the mean atomic weight and the atomic and electron number densities.
+- **Help**: F1 opens the page of the online manual for the window in use, and title bars show “(F1: Help)”.
+- **Exit (fix)**: closing PDIndexer could raise an error from an image still shown in the main window. Crystal lists are saved without default values, so the files are smaller.
+
+## v.4.462 (2026-06-01)
+
+Updated tooltips and added a portable ZIP package as an alternative distribution format.
+
+- **Portable ZIP**: a no-install package for Windows x64 that contains the .NET runtime, for PCs where the MSI cannot be used. Extract it to a folder you can write to; settings are still kept under AppData. Program Updates is hidden in the ZIP package; download a new ZIP to update.
+- **Tooltips**: English and Japanese tooltips for the menus and toolbar of the main window, the Profile Parameter, Equation of state, Sequential analysis and Cell Finder windows, and most of the Crystal Parameter window and Symmetry information; Japanese tooltips for the main window and the Fitting diffraction peaks window (English ones existed). They stay for 10 s.
+- **Macro editor**: line numbers, automatic indentation, the line and column in the status bar, a `*` in the title for unsaved changes and a question whether to save them when you switch to another macro, syntax errors with line numbers, and a `Stop` button that interrupts step-by-step runs. `Show samples` shows 10 sample macros in the language of the display (English or Japanese). Macros from IPAnalyzer need IPAnalyzer v.3.978 or later.
+- **Symmetry information and neutron scattering lengths**: Symmetry information draws ITC-style diagrams of the symmetry elements and general positions (copy as BMP or EMF) and typesets the reflection conditions. Space group No. 7 in the setting P 1 1 b (short symbol Pb) used a wrong symmetry operation (−x, y, z+½ instead of x, y+½, −z), so its equivalent positions were wrong. Neutron scattering lengths follow periodictable 2.1.0, so calculated neutron intensities can change.
+
+## v.4.461 (2026-04-14)
+
+Refactored the macro API to access FormMain via public properties instead of raw WinForms controls, and fixed typos in Help attributes.
+
+- **Macros**: the help in the macro editor was corrected and expanded (typos; `PDI.Drawing.StartY` and `EndY` were described upside down). `PDI.CrystalList.GetCellVolume` returned the number of crystals; it returns the cell volume (Å³) of the selected crystal.
+- **Macros from IPAnalyzer**: PDIndexer receives them again (after the move to .NET 9 they had been ignored without a message). This version receives macros from IPAnalyzer v.3.977; IPAnalyzer v.3.978 and later need PDIndexer v.4.462 or later.
+- **Number boxes**: the up/down buttons were replaced with a new button drawn at the height of the box (the Up/Down arrow keys no longer changed the value, until v.4.465).
+
+## v.4.460 (2026-04-06)
+
+Reduced the size of the installer package.
+
+- **High-DPI displays**: the start-up dialog (also when it shows the license, the version history or hints) and the X-ray element box of the wavelength settings follow the Windows display scale; their sizes were fixed in pixels.
+
+## v.4.459 (2026-03-17)
+
+Overall code optimization and removal of deprecated syntax.
+
+- **Crystal Parameter window**: on the Basic Info. tab the cell constants can be shown in Å or nm (new Å/nm buttons), and the cell volume is shown in nm³ beside Å³. The Scattering factor window can list d in Å or nm.
+- **Japanese tooltips**: added to the Crystal Parameter window (name, formula, density and volume boxes, Basic Info. and Atom Info. tabs), the wavelength box and some horizontal-axis settings.
 
 ## Earlier versions
 
-One-line summaries, the same as `Help` ▸ `Version History`.
-
-### 2026
-
-- **ver4.465** (2026/10/26) Added a chemical composition window (oxide/halide/sulfide conversion with valences) to the crystal right-click menu, and updated atomic weights to CIAAW 2024.
-- **ver4.464** (2026/07/03) Added an arm64 distribution package. Various bug fixes.
-- **ver4.463** (2026/06/25) Migrated the installer to WiX, improved resource disposal around startup and image handling, and fixed a WinForms designer issue.
-- **ver4.462** (2026/06/01) Updated tooltips and added a portable ZIP package as an alternative distribution format.
-- **ver4.461** (2026/04/14) Refactored the macro API to access FormMain via public properties instead of raw WinForms controls, and fixed typos in Help attributes.
-- **ver4.460** (2026/04/06) Reduced the size of the installer package.
-- **ver4.459** (2026/03/17) Overall code optimization and removal of deprecated syntax.
+The one-line summaries below are the version history that PDIndexer also shows in `Help` ▸ `About Me`. Entries up to ver3.91 (August 2011) were written in Japanese; they are given here in English translation (the Japanese page keeps the original text).
 
 ### 2025
 
@@ -259,8 +301,148 @@ One-line summaries, the same as `Help` ▸ `Version History`.
 ### 2011
 
 - **ver4.11** (2011/12/25) Fixed: a multiplicity calculation for trigonal symmetry was corrected.
+- **ver4.1** (2011/11/15) Improved: color of diffraction peaks is shown next to the crystal name.
 - **ver4.02** (2011/11/14) Fixed: infinite loop error on EOS calculation and diffraction peak error of flexible crystal mode (thanks motty).
 - **ver4.01** (2011/10/31) Fixed: crystal control design in Japanese mode (thanks riko).
 - **ver4.00** (2011/10/21) Added language option (English/Japanese).
+- **ver3.91** (2011/08/21) Fixed a bug where the positions of diffraction lines could not be shown when the horizontal axis was set to angle (thanks to Ohfuji-san).
+- **ver3.90** (2011/07/22) Introduced the calculation of neutron diffraction intensities. The horizontal-axis settings have changed considerably, so please let me know if you find any bugs.
+- **ver3.82** (2011/07/04) Enhanced the 'Detailed Information' function in 'Crystal information'.
+- **ver3.815** (2011/03/23) Fixed a bug where the initial FWHM was not applied in FormFitting.
+- **ver3.814** (2011/03/22) Changed the internal handling so that values such as '.66667', as written in some CIF files, are read as '2/3' and so on.
+- **ver3.813** (2011/03/16) Fixed a miscalculation of the multiplicity for crystals of the point group 6/m.
+- **ver3.812** (2011/01/19) Fixed a bug that sometimes made the program crash when reading a file containing Japanese names. The garbled characters themselves are not fixed yet.
 
-117 older versions are described only in Japanese; see the Japanese page.
+### 2010
+
+- **ver3.811** (2010/12/08) Improved the behavior around FormEOS. It now shows only the crystals checked in MainForm.
+- **ver3.81** (2010/12/06) Unrolled images can now be received from IPAnalyzer and displayed.
+- **ver3.80** (2010/11/08) Native code is now generated in the background at the first start, so the second and later starts are faster.
+- **ver3.701** (2010/11/08) Fixed a problem where the symmetry of the triclinic system could not be set properly.
+- **ver3.7** (2010/11/07) Faster start-up.
+- **ver3.68** (2010/05/09) Added tentative support for receiving RadialPattern data from IPAnalyzer. I plan to add some more of the functions that are needed.
+- **ver3.674** (2010/04/18) LPO (sector) data from IPAnalyzer are now received all at once at the end. This should let even slow PCs receive them reliably.
+- **ver3.673** (2010/04/05) Improved 'Stress Analysis': Singh's formula is now fitted, following Nishihara et al. (2009). A detailed explanation will follow later.
+- **ver3.672** (2010/04/01) Improved 'Stress Analysis': the lattice constants are optimized at every fitting so that peaks are not missed (?).
+- **ver3.671** (2010/03/31) Improved 'Stress Analysis': FWHM and intensity are now also output.
+- **ver3.67** (2010/03/31) Added a 'Stress Analysis' function on a trial basis. It can be started with Ctrl+Shift+S, but it is still being tested.
+- **ver3.66** (2010/03/28) Added a function to delete the registry entries (in 'Option'). Fixed a problem where LPO data could not be received properly.
+- **ver3.65** (2010/03/03) An 'AtomicPositionFinder' function is being implemented. Still far from complete, but released for now.
+- **ver3.64** (2010/01/25) Files in the NPD (Nippon high Pressure Data Format) format can now be read.
+
+### 2009
+
+- **ver3.63** (2009/12/28) Fixed some errors in the calculation of diffraction intensities.
+- **ver3.62** (2009/10/26) Fixed a bug where crystals could not be selected in FormFitting. A common SearchRange and FWHM can now be set in FormFitting.
+- **ver3.61** (2009/10/20) Indices of the rhombohedral system are now calculated properly. For cubic crystals, indices are now shown so that h is the largest, e.g. 100 instead of 001.
+- **ver3.61** (2009/09/24) Fixed a bug where the background color was not applied when saving a Metafile. The background color and other settings are now remembered.
+- **ver3.60** (2009/09/17) Fixed a bug where the check marks were not restored when reading a crystal list. Added more elements and lines of characteristic X-rays (thanks to Nagasako-san).
+- **ver3.59** (2009/09/03) Added support for 64-bit operating systems.
+- **ver3.58** (2009/08/19) The Vinet EOS can now be used.
+- **ver3.57** (2009/08/18) An EOS can now be used for each crystal.
+- **ver3.56** (2009/08/03) Fixed a bug where diffraction intensities were sometimes not shown when 'Scalable Intensity' was checked.
+- **ver3.55** (2009/07/23) Fixed a bug where the crystal selection was not properly synchronized between MainForm and FormFitting.
+- **ver3.54** (2009/07/06) Fixed a bug where crystal information could not be imported from CSManager (thanks to Hitomi-san).
+- **ver3.53** (2009/03/12) Fixed a bug where 'All Clear' did not work, and a bug where the reserved crystals (blue and red labels) could be deleted.
+- **ver3.52** (2009/03/11) The positions of labels and other options can now be chosen when printing.
+- **ver3.51** (2009/03/10) Fixed a problem in importing CIF files, and fixed minor bugs (thanks to Nagasako-san).
+- **ver3.50** (2009/02/27) Added Ar (Jephcoat) to EOS, though I am not very confident about it.
+- **ver3.49** (2009/02/23) Major changes around the crystal list. Added Ar (Ross et al.) and Re (Zha et al.) to EOS. Many other changes.
+
+### 2008
+
+- **ver3.48** (2008/10/29) Diffraction peaks outside the range are no longer shown. Added a function to reset all temperature factors to 0 at once.
+- **ver3.47** (2008/09/13) Fixed the data-reading part. Fixed lines that were sometimes broken in the profile display.
+- **ver3.46** (2008/07/06) Added CellFinder, a function to estimate lattice constants from a list of d-values. Still under development.
+- **ver3.45** (2008/06/20) Changed the contact details and other information because the author moved to a new position.
+- **ver3.44** (2008/04/29) Corrected the lattice constants of SiO2 (CaCl2 structure) in the initial crystal file.
+- **ver3.43** (2008/04/27) The name of the output profile is now printed at the top left when printing.
+- **ver3.42** (2008/04/22) The crystals to be read or written can now be selected. The first six crystals are reserved for EOS and are always checked. Right-clicking in the atom list box now shows the equivalent positions of the atom.
+- **ver3.41** (2008/04/04) Fixed a bug in the routine that judges the equivalence of planes for the point groups 4, -4 and 4/m.
+- **ver3.40** (2008/02/27) Fixed a bug where files could not be read correctly.
+- **ver3.39** (2008/02/24) Slightly faster calculation of X-ray diffraction intensities.
+- **ver3.38** (2008/02/11) Improved cooperation with other software.
+- **ver3.37** (2008/02/07) The line width of profiles can now be changed in 'Profile Setting'.
+- **ver3.36** (2008/02/06) Images can now be saved in EMF (Enhanced Windows Metafile) format. They can (should) be read by various drawing programs.
+- **ver3.35** (2008/01/25) Added tooltips at start-up. Minor bug fixes.
+- **ver3.34** (2008/01/24) Fixed the screen design, which looked wrong.
+- **ver3.33** (2008/01/22) The folder opened last time is now remembered.
+- **ver3.32** (2008/01/21) Changed the publisher.
+- **ver3.31** (2008/01/19) Added icon buttons.
+- **ver3.30** (2008/01/15) Slightly changed the design.
+- **ver3.29** (2008/01/07) Changed the internal format; added support for the errors of lattice constants and atomic positions.
+
+### 2007
+
+- **ver3.28** (2007/12/20) Added output in CSV format (in the File menu).
+- **ver3.27** (2007/12/08) Added the calculation of electron wavelengths.
+- **ver3.26** (2007/12/07) Fixed a bug related to saving. Profiles are now zoomed by dragging with the right button.
+- **ver3.25** (2007/12/07) Fixed a bug related to the axis conversion.
+- **ver3.24** (2007/12/06) Multiple profiles can now be saved and read.
+- **ver3.23** (2007/12/05) Major update. Added support for EDX (gennie). The horizontal axis can now be converted between angle, energy and d-value (d-spacing).
+- **ver3.22** (2007/11/25) Handled an exception that rarely occurred when a crystal was selected. Fixed a bug where part of the Crystal Parameter window was hard to see.
+- **ver3.21** (2007/11/16) In Fitting Diffraction Peaks, added a function to copy the fitting results to the clipboard.
+- **ver3.20** (2007/11/14) Slightly changed the design.
+- **ver3.19** (2007/10/27) Separated the common forms and controls into a DLL.
+- **ver3.18** (2007/10/08) Added a function to watch files and read them automatically (from 'Option').
+- **ver3.17** (2007/09/17) Corrected the display of diffraction intensity ratios, which was wrong.
+- **ver3.16** (2007/08/16) Corrected the calculation of diffraction intensities, which was wrong.
+- **ver3.15** (2007/08/10) Fixed a bug in the automatic background search.
+- **ver3.14** (2007/07/11) Fixed a bug in showing the diffraction lines of the selected crystal and plane.
+- **ver3.13** (2007/07/05) Fixed a bug in the calculation of crystal axes.
+- **ver3.12** (2007/06/22) Changed the home page address.
+- **ver3.11** (2007/06/21) Fixed a problem in the atom color settings of the initially distributed file.
+- **ver3.10** (2007/06/20) Fixed drag and drop, which did not work properly; minor bug fixes.
+- **ver3.09** (2007/06/19) Data in CIF and AMC formats can now be imported from the File menu.
+- **ver3.08** (2007/06/15) Added keyboard shortcuts. They are listed at the bottom of the main window.
+- **ver3.07** (2007/06/10) Fixed a bug where the multiplicity was calculated wrongly for the Laue group m3.
+- **ver3.06** (2007/06/06) Profile data and crystal list data can now be received by drag and drop.
+- **ver3.05** (2007/06/06) Changed and expanded the initial crystal list; changed the design of the EOS window.
+- **ver3.04** (2007/06/04) Fixed a display bug with multiple profiles.
+- **ver3.03** (2007/06/03) Fixed a bug where diffraction lines disappeared.
+- **ver3.02** (2007/05/25) Changed the appearance of FormCrystal.
+- **ver3.02** (2007/04/09) Fixed bugs in and improved the behavior of the horizontal axis (HorizontalAxis).
+- **ver3.01** (2007/03/19) Fixed a bug in the fitting of lattice constants for the tetragonal system.
+- **ver3.00** (2007/02/28) Intensities of planes that are not equivalent but have the same d-spacing are now calculated correctly.
+- **ver2.99** (2007/02/16) Calculations related to symmetry and crystal structure are slightly faster.
+- **ver2.98** (2007/02/07) Fixed a bug where the function below (ver2.97) did not work properly.
+- **ver2.97** (2007/02/06) The window size and position, and parameters such as wavelength and camera length, are now restored from the previous session.
+- **ver2.96** (2007/02/05) Fixed a bug where Crystal Data could not be read correctly. Faster start-up.
+- **ver2.95** (2007/02/03) Reissued the program's signature because it had expired.
+- **ver2.94** (2007/01/22) Separated the Database function and released it as a separate program (CSManager).
+- **ver2.93** (2007/01/17) The horizontal axis can now show d-spacing and length as well as 2θ.
+- **ver2.92** (2007/01/15) The intensity of a profile can now be normalized.
+
+### 2006
+
+- **ver2.91** (2006/12/14) The controls of the main window are now placed in split containers.
+- **ver2.90** (2006/12/09) Introduced Split Pseudo Voigt as a fitting function.
+- **ver2.82** (2006/11/28) Changed the mouse cursor; the view can now be moved by dragging with the middle button.
+- **ver2.81** (2006/11/27) When 'Confirm' is pressed in FittingParameter, data that can be pasted into Excel are now copied to the clipboard.
+- **ver2.80** (2006/11/26) Expanded EOS: NaCl\_B1 (Brown 99), Au (Tsuchiya 03), etc. Start-up has become slow...
+- **ver2.71** (2006/11/23) Improved the convergence of fitting. It is slightly slower.
+- **ver2.70** (2006/11/19) Introduced PearsonIV (symmetric/asymmetric) as a fitting function. The math was hard...
+- **ver2.64** (2006/11/14) FittingParameter now shows the FWHM and other values.
+- **ver2.63** (2006/11/12) Peak separation mode can now separate peaks between crystals.
+- **ver2.62** (2006/11/05) Improved PseudoVoigt fitting. The convergence is much better.
+- **ver2.61** (2006/11/03) FittingParameter can now calculate the errors of lattice constants.
+- **ver2.60** (2006/11/02) Updated the database functions; added a peak-separation fitting function (it is slow!).
+- **ver2.57** (2006/11/01) More bug fixes around FittingParameter. I don't really understand it...
+- **ver2.56** (2006/10/31) Improved and fixed bugs around FittingParameter. Is it fixed now!?
+- **ver2.55** (2006/10/12) Fixed bugs around CrystalParameter and ProfileSetting.
+- **ver2.54** (2006/09/11) Fixed the display, where intensity and d-value were swapped.
+- **ver2.53** (2006/09/08) Fixed a bug where a profile could not be deleted.
+- **ver2.52** (2006/07/13) Fixed parts around CrystalParameter.
+- **ver2.51** (2006/06/04) Improved the automatic subtraction of the background.
+- **ver2.50** (2006/05/12) Changed the GUI (a bit cleaner, I hope?); added automatic subtraction of the background.
+- **ver2.41** (2006/04/24) Improvements around fitting; improved the display of SimpleSearch.
+- **ver2.40** (2006/04/10) Added a function to obtain the volume ratios of crystals from intensity ratios (no absorption correction yet).
+- **ver2.30** (2006/04/08) Faster PseudoVoigt fitting.
+- **ver2.20** (2006/04/??) Many bug fixes; added automatic recognition of pattern files.
+- **ver2.10** (2006/04/??) Added automatic updates through ClickOnce; added a database function (tentative).
+- **ver2.00** (2006/01/01) Added Multi Pattern Mode; added cooperation with IPAnalyzer.
+
+### 2005
+
+- **ver1.20** (2005/07/??) Added the calculation of diffraction intensities.
+- **ver1.00** (2005/06/??) Made a first version that works.
