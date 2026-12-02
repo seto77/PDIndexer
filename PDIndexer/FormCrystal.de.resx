@@ -100,6 +100,17 @@ setzen
   <data name="radioButtonEnergyThreshold.Text" xml:space="preserve">
     <value>Energieschwellenwert</value>
   </data>
+  <data name="checkBoxCombineIdenticalDspacingPeaks.Text" xml:space="preserve">
+    <value>Peaks mit identischem d-Wert zusammenfassen</value>
+  </data>
+  <data name="checkBoxCombineIdenticalDspacingPeaks.ToolTip" xml:space="preserve">
+    <value>Zeichnet Reflexe mit exakt gleichem d-Wert als eine Linie
+mit summierter Intensität, z. B. hkl und -h-k-l eines Kristalls
+ohne Symmetriezentrum, 120 und 210 in der Punktgruppe 23
+oder 333 und 511 eines kubischen Kristalls.
+Alle Indizes werden angezeigt (z. B. 1 1 1 + 1 1 -1).
+Ausschalten, um sie als getrennte Linien zu zeigen.</value>
+  </data>
   <data name="checkBoxCombineSameDspacingPeaks.Text" xml:space="preserve">
     <value>Benachbarte Peaks zusammenfassen:</value>
   </data>

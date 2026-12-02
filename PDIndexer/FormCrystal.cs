@@ -207,6 +207,14 @@ public partial class FormCrystal : FormBase //260604Cl Form→FormBase (F1ヘル
         formMain.formFitting?.ChangeCrystalFromMainForm(); // 261201Cl 追加: 面の一覧が作り直されたので、当てはめの画面 (出ていれば) も合わせる
     }
 
+    /// <summary>261202Cl 追加: d 値が完全に等しいピークを結合するか (既定でオン) を変えたら、回折線の一覧を作り直す</summary>
+    private void checkBoxCombineIdenticalDspacingPeaks_CheckedChanged(object sender, EventArgs e)
+    {
+        formMain.InitializeCrystalPlane();
+        formMain.Draw();
+        formMain.formFitting?.ChangeCrystalFromMainForm();
+    }
+
     private void radioButtonOnlySelectedCrystal_CheckedChanged(object sender, EventArgs e)
     {
         formMain.InitializeCrystalPlane();
@@ -273,6 +281,9 @@ public partial class FormCrystal : FormBase //260604Cl Form→FormBase (F1ヘル
     bool flag = true;
     private void crystalDatabaseControl_ProgressChanged(object sender, double progress, string message)
     {
+        // 261202Cl 追加: 窓が破棄された後に、データベースの読み込み (非同期) の知らせが来ることがある (読み込み中に PDIndexer を閉じたとき、GUI の診断)。
+        //   そのときに進み具合の棒へ書くと NullReferenceException になり、「Failed to load database」のダイアログが出ていた
+        if (IsDisposed || toolStripProgressBar1.IsDisposed) return;
         toolStripStatusLabel1.Text = message;
         toolStripProgressBar1.Value = (int)(progress * 100);
 
@@ -288,6 +299,7 @@ public partial class FormCrystal : FormBase //260604Cl Form→FormBase (F1ヘル
 
     private void searchCrystalControl_ProgressChanged(object sender, double progress, string message)
     {
+        if (IsDisposed || toolStripProgressBar1.IsDisposed) return; // 261202Cl 追加: 上と同じ (破棄の後の知らせ)
         toolStripStatusLabel1.Text = message;
         toolStripProgressBar1.Value = (int)(progress * 100);
     }

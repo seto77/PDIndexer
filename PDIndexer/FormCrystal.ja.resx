@@ -146,6 +146,15 @@
   <data name="radioButtonEnergyThreshold.Text" xml:space="preserve">
     <value>エネルギー閾値</value>
   </data>
+  <data name="checkBoxCombineIdenticalDspacingPeaks.Text" xml:space="preserve">
+    <value>完全に d 値の等しいピークは結合</value>
+  </data>
+  <data name="checkBoxCombineIdenticalDspacingPeaks.ToolTip" xml:space="preserve">
+    <value>d 値が完全に等しい反射を、強度を足した 1 本の線として描きます。
+例: 対称心の無い結晶の hkl と -h-k-l、点群 23 の 120 と 210、
+立方晶の 333 と 511。指数はすべて示します (例: 1 1 1 + 1 1 -1)。
+オフにすると、別々の線として描きます。</value>
+  </data>
   <data name="checkBoxCombineSameDspacingPeaks.Text" xml:space="preserve">
     <value>近接するピークを結合:</value>
   </data>
@@ -220,6 +229,9 @@
     <value>Segoe UI Symbol, 9.75pt</value>
   </data>
   <data name="checkBoxInvisibleWeakPeak.Font" type="System.Drawing.Font, System.Drawing">
+    <value>Segoe UI Symbol, 9.75pt</value>
+  </data>
+  <data name="checkBoxCombineIdenticalDspacingPeaks.Font" type="System.Drawing.Font, System.Drawing">
     <value>Segoe UI Symbol, 9.75pt</value>
   </data>
   <data name="checkBoxCombineSameDspacingPeaks.Font" type="System.Drawing.Font, System.Drawing">

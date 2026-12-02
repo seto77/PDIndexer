@@ -100,6 +100,17 @@
   <data name="radioButtonEnergyThreshold.Text" xml:space="preserve">
     <value>Энергетический порог</value>
   </data>
+  <data name="checkBoxCombineIdenticalDspacingPeaks.Text" xml:space="preserve">
+    <value>Объединять пики с одинаковым d</value>
+  </data>
+  <data name="checkBoxCombineIdenticalDspacingPeaks.ToolTip" xml:space="preserve">
+    <value>Рисует рефлексы с точно одинаковым d одной линией
+с суммарной интенсивностью, например hkl и -h-k-l кристалла
+без центра симметрии, 120 и 210 в точечной группе 23
+или 333 и 511 кубического кристалла.
+Показываются все индексы (например, 1 1 1 + 1 1 -1).
+Снимите флажок, чтобы показать их отдельными линиями.</value>
+  </data>
   <data name="checkBoxCombineSameDspacingPeaks.Text" xml:space="preserve">
     <value>Объединять соседние пики:</value>
   </data>

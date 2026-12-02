@@ -100,6 +100,17 @@ tuisci
   <data name="radioButtonEnergyThreshold.Text" xml:space="preserve">
     <value>Soglia di energia</value>
   </data>
+  <data name="checkBoxCombineIdenticalDspacingPeaks.Text" xml:space="preserve">
+    <value>Combina i picchi con d identico</value>
+  </data>
+  <data name="checkBoxCombineIdenticalDspacingPeaks.ToolTip" xml:space="preserve">
+    <value>Disegna le riflessioni con d esattamente uguale come un'unica
+linea con l'intensità sommata, ad es. hkl e -h-k-l di un cristallo
+senza centro di simmetria, 120 e 210 nel gruppo puntuale 23,
+o 333 e 511 di un cristallo cubico.
+Sono mostrati tutti gli indici (ad es. 1 1 1 + 1 1 -1).
+Disattivare per mostrarle come linee separate.</value>
+  </data>
   <data name="checkBoxCombineSameDspacingPeaks.Text" xml:space="preserve">
     <value>Combina i picchi adiacenti:</value>
   </data>

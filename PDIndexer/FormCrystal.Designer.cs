@@ -71,6 +71,7 @@ namespace PDIndexer
             numericBoxHeightOfBottomPeak = new NumericBox();
             checkBoxInvisibleWeakPeak = new CheckBox();
             numericBoxThresholdIntesity = new NumericBox();
+            checkBoxCombineIdenticalDspacingPeaks = new CheckBox(); // 261202Cl 追加
             checkBoxCombineSameDspacingPeaks = new CheckBox();
             flowLayoutPanel1 = new FlowLayoutPanel();
             flowLayoutPanel5 = new FlowLayoutPanel();
@@ -334,6 +335,7 @@ namespace PDIndexer
             flowLayoutPanel4.Controls.Add(numericBoxHeightOfBottomPeak);
             flowLayoutPanel4.Controls.Add(checkBoxInvisibleWeakPeak);
             flowLayoutPanel4.Controls.Add(numericBoxThresholdIntesity);
+            flowLayoutPanel4.Controls.Add(checkBoxCombineIdenticalDspacingPeaks); // 261202Cl 追加
             flowLayoutPanel4.Controls.Add(checkBoxCombineSameDspacingPeaks);
             flowLayoutPanel4.Controls.Add(flowLayoutPanel1);
             flowLayoutPanel4.Controls.Add(checkBoxShowPeakIndices);
@@ -408,9 +410,21 @@ namespace PDIndexer
             numericBoxThresholdIntesity.Value = 1D;
             numericBoxThresholdIntesity.ValueBoxWidth = 30;
             numericBoxThresholdIntesity.ValueChanged += checkBoxInvisibleWeakPeak_CheckedChanged;
-            // 
+            //
+            // checkBoxCombineIdenticalDspacingPeaks
+            // 261202Cl 追加 (作者の指示): d 値が完全に等しい反射 (結晶学的に等価でないもの: 対称心の無い結晶の hkl と -h-k-l、点群 23 の 120 と 210、立方晶の 333 と 511 など) を、
+            //   強度を足した 1 本の線にする。既定でオン。指数は「1 1 1 + 1 1 -1」のように残る
+            //
+            resources.ApplyResources(checkBoxCombineIdenticalDspacingPeaks, "checkBoxCombineIdenticalDspacingPeaks");
+            checkBoxCombineIdenticalDspacingPeaks.Checked = true;
+            checkBoxCombineIdenticalDspacingPeaks.CheckState = CheckState.Checked;
+            checkBoxCombineIdenticalDspacingPeaks.Name = "checkBoxCombineIdenticalDspacingPeaks";
+            toolTip.SetToolTip(checkBoxCombineIdenticalDspacingPeaks, resources.GetString("checkBoxCombineIdenticalDspacingPeaks.ToolTip"));
+            checkBoxCombineIdenticalDspacingPeaks.UseVisualStyleBackColor = true;
+            checkBoxCombineIdenticalDspacingPeaks.CheckedChanged += checkBoxCombineIdenticalDspacingPeaks_CheckedChanged;
+            //
             // checkBoxCombineSameDspacingPeaks
-            // 
+            //
             resources.ApplyResources(checkBoxCombineSameDspacingPeaks, "checkBoxCombineSameDspacingPeaks");
             checkBoxCombineSameDspacingPeaks.Name = "checkBoxCombineSameDspacingPeaks";
             checkBoxCombineSameDspacingPeaks.UseVisualStyleBackColor = true;
@@ -713,6 +727,7 @@ namespace PDIndexer
         public RadioButton radioButtonAngleThreshold; public CheckBox checkBoxShowPeakOverProfiles;
         public CheckBox checkBoxVariableRatioOfIntensity;
         public CheckBox checkBoxCombineSameDspacingPeaks;
+        public CheckBox checkBoxCombineIdenticalDspacingPeaks; // 261202Cl 追加
         public CheckBox checkBoxInvisibleWeakPeak;
         private Button buttonUpper;
         private Button buttonLower;

@@ -43,6 +43,10 @@ Seleziona se i picchi di diffrazione vengono disegnati sotto il profilo.
 
 Imposta l'altezza, in pixel (`pixel`), dei picchi disegnati sotto il profilo.
 
+### Combine peaks with identical d-spacings {#combine-identical-d}
+
+Seleziona se le riflessioni con esattamente la stessa distanza d vengono disegnate come un'unica linea con le intensità sommate. È attivata per impostazione predefinita. L'elenco delle riflessioni è costruito con il gruppo puntuale, quindi le riflessioni non equivalenti cristallograficamente ma sempre sovrapposte in un diffrattogramma di polveri restano riflessioni distinte: ad esempio (hkl) e (−h−k−l) di un cristallo senza centro di simmetria, (120) e (210) nel gruppo puntuale 23, o (333) e (511) nel sistema cubico. Se la casella è selezionata, vengono disegnate come un'unica linea e sono mostrati tutti i loro indici (ad es. `1 1 1 + 1 1 -1`); deselezionandola vengono disegnate e adattate separatamente. Se `Combina i picchi adiacenti` è attivo con una soglia maggiore di 0, quell'opzione ha la precedenza e unisce anche queste riflessioni.
+
 ### Combine adjacent peaks
 
 Seleziona se unire le intensità dei picchi che, pur essendo cristallograficamente non equivalenti, hanno valori di 2θ quasi identici o esattamente identici.

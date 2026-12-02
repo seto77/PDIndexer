@@ -43,6 +43,10 @@ Selects whether diffraction peaks are drawn below the profile.
 
 Sets the height, in pixels (`pixel`), of the peaks drawn below the profile.
 
+### Combine peaks with identical d-spacings {#combine-identical-d}
+
+Selects whether reflections with exactly the same d-spacing are drawn as one line with their intensities added. It is on by default. The list of reflections is made with the point group, so reflections that are not crystallographically equivalent but always overlap in a powder pattern stay separate reflections: for example (hkl) and (−h−k−l) of a crystal without a centre of symmetry, (120) and (210) in point group 23, or (333) and (511) in the cubic system. When this box is checked, they are drawn as one line and all their indices are shown (e.g. `1 1 1 + 1 1 -1`); uncheck it to draw and fit them as separate lines. When `Combine adjacent peaks` is on with a threshold greater than 0, that option takes precedence and also combines these reflections.
+
 ### Combine adjacent peaks
 
 Selects whether to merge the intensities of peaks that, although crystallographically inequivalent, have nearly identical or exactly identical 2θ values.

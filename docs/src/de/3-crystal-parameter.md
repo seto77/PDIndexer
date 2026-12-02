@@ -43,6 +43,10 @@ Legt fest, ob Beugungspeaks unterhalb des Profils gezeichnet werden.
 
 Legt die Höhe der unterhalb des Profils gezeichneten Peaks in Pixeln (`pixel`) fest.
 
+### Peaks mit identischem d-Wert zusammenfassen {#combine-identical-d}
+
+Legt fest, ob Reflexe mit exakt gleichem d-Wert als eine Linie mit addierten Intensitäten gezeichnet werden. Standardmäßig ist dies eingeschaltet. Die Liste der Reflexe wird mit der Punktgruppe erstellt; Reflexe, die kristallographisch nicht äquivalent sind, sich im Pulverdiagramm aber immer überlagern, bleiben daher getrennte Reflexe, z. B. (hkl) und (−h−k−l) eines Kristalls ohne Symmetriezentrum, (120) und (210) in der Punktgruppe 23 oder (333) und (511) im kubischen System. Ist das Kästchen aktiviert, werden sie als eine Linie gezeichnet und alle Indizes angezeigt (z. B. `1 1 1 + 1 1 -1`); ohne Haken werden sie als getrennte Linien gezeichnet und angepasst. Ist `Benachbarte Peaks zusammenfassen` mit einem Schwellenwert größer als 0 eingeschaltet, hat diese Option Vorrang und fasst auch diese Reflexe zusammen.
+
 ### Benachbarte Peaks zusammenfassen
 
 Legt fest, ob die Intensitäten von Peaks zusammengeführt werden, die zwar kristallographisch inäquivalent sind, aber nahezu identische oder exakt gleiche 2θ-Werte besitzen.

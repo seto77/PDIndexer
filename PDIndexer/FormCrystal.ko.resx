@@ -100,6 +100,15 @@
   <data name="radioButtonEnergyThreshold.Text" xml:space="preserve">
     <value>에너지 임계값</value>
   </data>
+  <data name="checkBoxCombineIdenticalDspacingPeaks.Text" xml:space="preserve">
+    <value>d 값이 완전히 같은 피크 결합</value>
+  </data>
+  <data name="checkBoxCombineIdenticalDspacingPeaks.ToolTip" xml:space="preserve">
+    <value>d 값이 완전히 같은 반사를 강도를 더한 한 개의 선으로 그립니다.
+예: 대칭 중심이 없는 결정의 hkl과 -h-k-l, 점군 23의 120과 210,
+입방정의 333과 511. 지수는 모두 표시합니다(예: 1 1 1 + 1 1 -1).
+끄면 각각 다른 선으로 그립니다.</value>
+  </data>
   <data name="checkBoxCombineSameDspacingPeaks.Text" xml:space="preserve">
     <value>인접한 피크 결합:</value>
   </data>

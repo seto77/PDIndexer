@@ -902,6 +902,50 @@ of  diffraction peaks based on crystal structures</value>
   <data name="&gt;&gt;numericBoxThresholdIntesity.ZOrder" xml:space="preserve">
     <value>6</value>
   </data>
+  <data name="checkBoxCombineIdenticalDspacingPeaks.AutoSize" type="System.Boolean, mscorlib">
+    <value>True</value>
+  </data>
+  <data name="checkBoxCombineIdenticalDspacingPeaks.Font" type="System.Drawing.Font, System.Drawing">
+    <value>Segoe UI Symbol, 9.75pt</value>
+  </data>
+  <data name="checkBoxCombineIdenticalDspacingPeaks.ImeMode" type="System.Windows.Forms.ImeMode, System.Windows.Forms">
+    <value>NoControl</value>
+  </data>
+  <data name="checkBoxCombineIdenticalDspacingPeaks.Location" type="System.Drawing.Point, System.Drawing">
+    <value>3, 172</value>
+  </data>
+  <data name="checkBoxCombineIdenticalDspacingPeaks.Margin" type="System.Windows.Forms.Padding, System.Windows.Forms">
+    <value>3, 3, 3, 0</value>
+  </data>
+  <data name="checkBoxCombineIdenticalDspacingPeaks.Size" type="System.Drawing.Size, System.Drawing">
+    <value>262, 21</value>
+  </data>
+  <data name="checkBoxCombineIdenticalDspacingPeaks.TabIndex" type="System.Int32, mscorlib">
+    <value>0</value>
+  </data>
+  <data name="checkBoxCombineIdenticalDspacingPeaks.Text" xml:space="preserve">
+    <value>Combine peaks with identical d-spacings</value>
+  </data>
+  <data name="checkBoxCombineIdenticalDspacingPeaks.ToolTip" xml:space="preserve">
+    <value>Draws reflections whose d-spacings are exactly equal
+as one line with the summed intensity, e.g. hkl and -h-k-l
+of a crystal without a centre of symmetry, 120 and 210
+in point group 23, or 333 and 511 of a cubic crystal.
+All their indices are shown (e.g. 1 1 1 + 1 1 -1).
+Turn it off to show them as separate lines.</value>
+  </data>
+  <data name="&gt;&gt;checkBoxCombineIdenticalDspacingPeaks.Name" xml:space="preserve">
+    <value>checkBoxCombineIdenticalDspacingPeaks</value>
+  </data>
+  <data name="&gt;&gt;checkBoxCombineIdenticalDspacingPeaks.Type" xml:space="preserve">
+    <value>System.Windows.Forms.CheckBox, System.Windows.Forms, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </data>
+  <data name="&gt;&gt;checkBoxCombineIdenticalDspacingPeaks.Parent" xml:space="preserve">
+    <value>flowLayoutPanel4</value>
+  </data>
+  <data name="&gt;&gt;checkBoxCombineIdenticalDspacingPeaks.ZOrder" xml:space="preserve">
+    <value>7</value>
+  </data>
   <data name="checkBoxCombineSameDspacingPeaks.AutoSize" type="System.Boolean, mscorlib">
     <value>True</value>
   </data>
@@ -936,7 +980,7 @@ of  diffraction peaks based on crystal structures</value>
     <value>flowLayoutPanel4</value>
   </data>
   <data name="&gt;&gt;checkBoxCombineSameDspacingPeaks.ZOrder" xml:space="preserve">
-    <value>7</value>
+    <value>8</value>
   </data>
   <data name="flowLayoutPanel1.AutoSize" type="System.Boolean, mscorlib">
     <value>True</value>
@@ -1188,7 +1232,7 @@ of  diffraction peaks based on crystal structures</value>
     <value>flowLayoutPanel4</value>
   </data>
   <data name="&gt;&gt;flowLayoutPanel1.ZOrder" xml:space="preserve">
-    <value>8</value>
+    <value>9</value>
   </data>
   <data name="checkBoxShowPeakIndices.AutoSize" type="System.Boolean, mscorlib">
     <value>True</value>
@@ -1224,7 +1268,7 @@ of  diffraction peaks based on crystal structures</value>
     <value>flowLayoutPanel4</value>
   </data>
   <data name="&gt;&gt;checkBoxShowPeakIndices.ZOrder" xml:space="preserve">
-    <value>9</value>
+    <value>10</value>
   </data>
   <data name="flowLayoutPanel2.AutoSize" type="System.Boolean, mscorlib">
     <value>True</value>
@@ -1332,7 +1376,7 @@ of  diffraction peaks based on crystal structures</value>
     <value>flowLayoutPanel4</value>
   </data>
   <data name="&gt;&gt;flowLayoutPanel2.ZOrder" xml:space="preserve">
-    <value>10</value>
+    <value>11</value>
   </data>
   <data name="flowLayoutPanel4.Dock" type="System.Windows.Forms.DockStyle, System.Windows.Forms">
     <value>Top</value>

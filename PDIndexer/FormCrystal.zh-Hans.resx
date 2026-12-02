@@ -100,6 +100,15 @@
   <data name="radioButtonEnergyThreshold.Text" xml:space="preserve">
     <value>能量阈值</value>
   </data>
+  <data name="checkBoxCombineIdenticalDspacingPeaks.Text" xml:space="preserve">
+    <value>合并 d 值完全相同的峰</value>
+  </data>
+  <data name="checkBoxCombineIdenticalDspacingPeaks.ToolTip" xml:space="preserve">
+    <value>将 d 值完全相同的衍射画成强度相加的一条线，
+例如无对称中心晶体的 hkl 与 -h-k-l、点群 23 的 120 与 210、
+立方晶体的 333 与 511。会显示全部指数（例如 1 1 1 + 1 1 -1）。
+取消勾选则分别画成不同的线。</value>
+  </data>
   <data name="checkBoxCombineSameDspacingPeaks.Text" xml:space="preserve">
     <value>合并相邻峰:</value>
   </data>

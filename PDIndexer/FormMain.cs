@@ -1444,6 +1444,7 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         if (!double.IsFinite((double)formCrystal.numericBoxThresholdIntesity.Value)) // 261201Cl 追加: 有限でない値だと、すべての回折線が隠れてしまう
             formCrystal.numericBoxThresholdIntesity.Value = threshold;
         Reg.RW(key, mode, () => formCrystal.checkBoxInvisibleWeakPeak.Checked); // 261201Cl 追加
+        Reg.RW(key, mode, () => formCrystal.checkBoxCombineIdenticalDspacingPeaks.Checked); // 261202Cl 追加 (値が無ければ既定のオンのまま)
         #endregion
 
         #region マクロ
@@ -2532,12 +2533,24 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                 //Crystal cry = dataSet.DataTableCrystal.Items[i];
                 Crystal cry = crystals[i]; // 261111Cl
 
-                if (formCrystal.radioButtonAngleThreshold.Checked)
-                    cry.SetPlanes(dMax, dMin, true, true, false, formCrystal.checkBoxCombineSameDspacingPeaks.Checked, HorizontalAxis.Angle,
+                //if (formCrystal.radioButtonAngleThreshold.Checked) // 261202Cl 変更前
+                //    cry.SetPlanes(dMax, dMin, true, true, false, formCrystal.checkBoxCombineSameDspacingPeaks.Checked, HorizontalAxis.Angle,
+                //        (double)formCrystal.numericBoxAngleThreshold.Value / 180 * Math.PI, horizontalAxisUserControl.WaveLength);
+                //else if (formCrystal.radioButtonEnergyThreshold.Checked)
+                //    cry.SetPlanes(dMax, dMin, true, true, false, formCrystal.checkBoxCombineSameDspacingPeaks.Checked, HorizontalAxis.EnergyXray,
+                //       (double)formCrystal.numericBoxEnergyThreshold.Value, horizontalAxisUserControl.TakeoffAngle);
+                // 261202Cl 変更 (作者の指示): 「近接するピークを結合」がしきい値 > 0 で働くときはそれで結合する (d 値の等しい反射も含む)。
+                //   そうでなければ、「完全に d 値の等しいピークは結合」(既定でオン) のとき、d の差が丸めの誤差 (1e-10 nm) 以下の反射を 1 本にする。
+                //   反射の一覧は点群で作るので、結晶学的に等価でない反射 (対称心の無い結晶の hkl と -h-k-l、点群 23 の 120 と 210 など) は別の反射として残り、結合しても指数は「1 1 1 + 1 1 -1」のように示される
+                var adjacent = formCrystal.checkBoxCombineSameDspacingPeaks.Checked;
+                if (adjacent && formCrystal.radioButtonAngleThreshold.Checked && formCrystal.numericBoxAngleThreshold.Value > 0)
+                    cry.SetPlanes(dMax, dMin, true, true, false, true, HorizontalAxis.Angle,
                         (double)formCrystal.numericBoxAngleThreshold.Value / 180 * Math.PI, horizontalAxisUserControl.WaveLength);
-                else if (formCrystal.radioButtonEnergyThreshold.Checked)
-                    cry.SetPlanes(dMax, dMin, true, true, false, formCrystal.checkBoxCombineSameDspacingPeaks.Checked, HorizontalAxis.EnergyXray,
+                else if (adjacent && formCrystal.radioButtonEnergyThreshold.Checked && formCrystal.numericBoxEnergyThreshold.Value > 0)
+                    cry.SetPlanes(dMax, dMin, true, true, false, true, HorizontalAxis.EnergyXray,
                        (double)formCrystal.numericBoxEnergyThreshold.Value, horizontalAxisUserControl.TakeoffAngle);
+                else
+                    cry.SetPlanes(dMax, dMin, true, true, false, formCrystal.checkBoxCombineIdenticalDspacingPeaks.Checked, HorizontalAxis.d, 1e-10, 0);
 
                 if (formCrystal.checkBoxVariableRatioOfIntensity.Checked == false)
                     cry.DiffractionPeakIntensity = UpperY;
