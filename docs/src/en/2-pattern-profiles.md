@@ -14,7 +14,7 @@ A profile is a one-dimensional "horizontal axis vs. intensity" dataset obtained 
 - Flight time for the neutron time-of-flight (TOF) method
 - In every case, the data can also be handled internally after conversion to the lattice spacing \( d \) or the scattering vector \( q \)
 
-The vertical axis is the diffraction intensity, which can be shown as `Raw Counts` or as counts divided by the exposure time in seconds (`Count per Step (CPS)`), on either a linear or logarithmic scale (see `Vertical Axis` on the [Main window](1-main-window.md) page).
+The vertical axis is the diffraction intensity, which can be shown as `Raw Counts` or as counts divided by the exposure time in seconds (`Count per Step (CPS)`), on either a linear or logarithmic scale (see `Vertical Axis` on the [Main window](1-main-window.md) page). The energy axis for neutrons is not available at present, because its conversion is not correct; use TOF or d.
 
 ## Supported input formats
 
@@ -81,15 +81,24 @@ The dialog sets the following items.
 | `Deconvolution` | Kα2 removal has moved to the [Profile Parameter](4-profile-parameter.md) form. To remove it, select Kα1 as the X-ray source. |
 | `Low energy cutoff` under `For SSD data` | Discards the low-energy side of the EDX spectrum below the threshold (eV) at right. |
 
-When the horizontal-axis type is energy-dispersive (white X-rays, EDX), enter the energy-calibration coefficients of `E = a₀ + a₁ n + a₂ n²` (E: energy in eV, n: channel number) to convert channel numbers into energy. Click `OK` to apply the settings and convert the data, or `Cancel` to abort the import.
+When the horizontal-axis type is energy-dispersive (white X-rays, EDX), enter the energy-calibration coefficients of `E = a₀ + a₁ n + a₂ n²` (E: energy in eV, n: channel number) to convert channel numbers into energy. Click `OK` to apply the settings and convert the data, or `Cancel` to abort the import. For `nxs`, the coefficients are set for each detector. The coefficients and the low-energy cutoff are in eV, regardless of the displayed unit. The number of the detector (such as `ch00`) is added to the name of each profile.
+
+The coefficients for `nxs` can also be taken from a text file with the history of the calibrations: press the `Calibration history…` button and select an entry. The format of the file is as follows (text after `#` or `;` is a comment). In the `History` column, select which detector of the history (`d1`, `d2`, …) corresponds to each detector of the data (`ch00`, `ch01`, …). At first, `d2` is set for `ch00` and `d1` for `ch01`; your selection is remembered. If any line cannot be read, the whole file is not used.
+
+```text
+[May 2025]
+a0_d1 = 12.0
+a1_d1 = 40.15
+a2_d1 = -7.2E-06
+```
 
 ## Exporting profiles
 
 - `File` ▸ `Save profile(s)` — Saves all loaded profiles in PDIndexer's native `pdi2` format. Axis settings and processing information are preserved.
 - `File` ▸ `Export the selected profile(s)` — Exports profiles in one of the following formats:
-  - `as CSV (comma separated values) file` — Saves the checked profiles as comma-separated values (X, Y), either together in one file or one file per profile. After you choose the destination, answer `Yes` to merge them or `No` to save them separately. X is the coordinate of the displayed horizontal axis. Numbers always use `.` as the decimal separator, regardless of the regional settings.
+  - `as CSV (comma separated values) file` — Saves the checked profiles as comma-separated values (X, Y), either together in one file or one file per profile. After you choose the destination, answer `Yes` to merge them or `No` to save them separately. X is the coordinate of the displayed horizontal axis. Numbers always use `.` as the decimal separator, regardless of the regional settings. On the logarithmic intensity axis, you can choose between the linear intensity (default) and the displayed values (log10). When saving one file per profile, you are asked once before existing files are overwritten.
   - `as TSV (tab separated values) file` — Saves the same content with tab separators.
-  - `as GSAS file` — Writes the selected profile in GSAS (Rietveld) data format. Export is possible only when the horizontal axis is 2θ or neutron TOF.
+  - `as GSAS file` — Writes the selected profile in GSAS (Rietveld) data format. Export is possible only when the horizontal axis is 2θ or neutron TOF. The intensity is written on the linear scale, and the TOF in µs. The file is not written if there are points with a negative intensity and no measured error. For points without a measured error, √I is written as the error for counts, and √(I/T) for CPS (T is the exposure time per step).
 
 !!! note "Saving the figure"
     To save the rendered figure rather than the profile data, use `File` ▸ `Copy to Clipboard` or `File` ▸ `Save as Metafile` (EMF). EMF is a vector format that can be imported into PowerPoint and Word.

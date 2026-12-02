@@ -43,6 +43,10 @@ Seleciona se os picos de difração são desenhados abaixo do perfil.
 
 Define a altura, em pixels (`pixel`), dos picos desenhados abaixo do perfil.
 
+### Combinar peaks com d idêntico {#combine-identical-d}
+
+Seleciona se as reflexões com exatamente a mesma distância d são desenhadas como uma única linha com as intensidades somadas. Fica ativada por padrão. A lista de reflexões é construída com o grupo pontual; por isso, reflexões que não são cristalograficamente equivalentes, mas que sempre se sobrepõem num difratograma de pó, permanecem reflexões distintas, por exemplo (hkl) e (−h−k−l) de um cristal sem centro de simetria, (120) e (210) no grupo pontual 23, ou (333) e (511) no sistema cúbico. Com a caixa marcada, elas são desenhadas como uma única linha e todos os índices são mostrados (p. ex. `1 1 1 + 1 1 -1`); desmarcada, são desenhadas e ajustadas separadamente. Se `Combinar peaks adjacentes` estiver ativado com um limiar maior que 0, essa opção tem prioridade e também combina essas reflexões.
+
 ### Combinar peaks adjacentes
 
 Seleciona se as intensidades de picos que, embora sejam cristalograficamente não equivalentes, têm valores de 2θ quase idênticos ou exatamente idênticos, devem ser combinadas.

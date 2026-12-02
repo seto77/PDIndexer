@@ -51,6 +51,7 @@ public partial class FormEOS : FormBase //260604Cl Form→FormBase (F1ヘルプ�
 
     private void FormEOS_FormClosing(object sender, FormClosingEventArgs e)
     {
+        if (e.CloseReason == CloseReason.FormOwnerClosing) return; // 261201Cl 追加: 主画面が閉じるときは主画面に任せる (終了を取り消したときに、この画面だけ隠れないように)
         e.Cancel = true;
         formMain.toolStripButtonEquationOfState.Checked = false;
     }

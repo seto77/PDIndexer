@@ -8,7 +8,7 @@
 Mit der Schaltfläche `Sequentielle Analyse` in der Symbolleiste des Hauptfensters öffnen und schließen Sie dieses Fenster.
 
 !!! note "Gemeinsam mit [Beugungspeak-Anpassung](6-fitting-diffraction-peaks.md)"
-    Die sequentielle Analyse teilt ihre Anpassungseinstellungen mit dem Fenster `Reflexe anpassen`. Öffnen Sie zuerst das Fenster `Reflexe anpassen`, wählen Sie den Zielkristall aus und markieren Sie die Beugungslinien (Peaks), die Sie anpassen möchten. Sind diese nicht vorbereitet, wenn Sie `Ausführen` drücken, weist Sie eine Meldung darauf hin.
+    Die sequentielle Analyse teilt ihre Anpassungseinstellungen mit dem Fenster `Reflexe anpassen`. Öffnen Sie zuerst das Fenster `Reflexe anpassen`, wählen Sie den Zielkristall aus und markieren Sie die Beugungslinien (Peaks), die Sie anpassen möchten. Sind diese nicht vorbereitet, wenn Sie `Ausführen` drücken, weist Sie eine Meldung darauf hin. Die Analyse kann bei logarithmischer Intensitätsachse oder bei fehlendem Häkchen am ausgewählten Kristall nicht ausgeführt werden. Profile, die während der Analyse von IPAnalyzer eintreffen, werden nach Abschluss der Analyse eingelesen.
 
 ## Grundlegender Arbeitsablauf
 
@@ -35,7 +35,7 @@ Die Steuerelemente rund um die Schaltfläche `Ausführen` regeln den Analysebere
 
 ## Ausgabe-Registerkarten
 
-Jede Registerkarte ist eine Tabelle für eine Ausgabegröße. Jede Zeile entspricht einem Profil (dem Profilnamen), und jede Spalte entspricht einer ausgewählten Beugungslinie (hkl-Index oder `Peak No.` bei einem flexiblen Kristall). Die Tabellen werden als tabulatorgetrennter Text gehalten. `Kopieren` legt sie als tabulatorgetrennten Text in die Zwischenablage, und `Speichern` schreibt eine kommagetrennte Datei (CSV).
+Jede Registerkarte ist eine Tabelle für eine Ausgabegröße. Jede Zeile entspricht einem Profil (dem Profilnamen), und jede Spalte entspricht einer ausgewählten Beugungslinie (hkl-Index oder `Peak No.` bei einem flexiblen Kristall). Die Tabellen werden als tabulatorgetrennter Text gehalten. `Kopieren` legt sie als tabulatorgetrennten Text in die Zwischenablage, und `Speichern` schreibt eine kommagetrennte Datei (CSV). Die Spalten entsprechen den beim Start markierten Beugungslinien. Werte, die sich nicht bestimmen ließen, werden als `NaN` ausgegeben. Dies gilt auch für die Gitterkonstanten und den Druck eines flexiblen Kristalls sowie für die Halbwertsbreite und die integrierte Intensität im Modus `Einfache Suche`.
 
 ### 2θ (°)
 
@@ -80,7 +80,7 @@ Der aus den Gitterkonstanten jedes Profils mithilfe einer [Zustandsgleichung](5-
 Die Ergebnisse von Singhs Analyse von einachsiger Spannung / Gitterverzerrung. Die abschließende Zahl jedes Profilnamens wird als Azimutwinkel \( \psi \) (Grad) interpretiert, und für jeden Reflex wird die Beziehung zwischen Azimut und d-Wert nach der Methode der kleinsten Quadrate (Levenberg–Marquardt) angepasst. Für jeden Reflex ergeben sich der spannungsfreie Netzebenenabstand `d0`, der Azimut der maximalen Verzerrung `Ψmax` und eine zur Spannung proportionale Größe `t/6Ghkl` (das Verhältnis der Differenzspannung \( t \) zum Schubmodul \( G_{hkl} \)). Die angepassten Kurven werden außerdem im Diagramm auf der Registerkarte gezeichnet.
 
 !!! note "Wann die Singh-Gleichung gilt"
-    Endet der Name des ersten Profils auf `whole`, wechselt der Lauf in den „Spannungsanalyse-Modus". In diesem Modus wird das erste Profil übersprungen, und der Text nach dem letzten Bindestrich jedes übrigen Profilnamens (zum Beispiel `30` in `...-30`) wird als Azimut in Grad gelesen. Ein gewöhnlicher Lauf, der nicht im Spannungsanalyse-Modus ist, leert diese Registerkarte.
+    Endet der Name des ersten Profils auf `whole`, wechselt der Lauf in den „Spannungsanalyse-Modus". In diesem Modus wird das erste Profil übersprungen, und der Text nach dem letzten Bindestrich jedes übrigen Profilnamens (zum Beispiel `30` in `...-30`) wird als Azimut in Grad gelesen. Ein gewöhnlicher Lauf, der nicht im Spannungsanalyse-Modus ist, leert diese Registerkarte. Auch wenn das Profil `whole` nicht an erster Stelle steht, wird der Spannungsanalyse-Modus gewählt, sofern sich der Winkel aus den Namen aller übrigen Profile ablesen lässt.
 
 Der durch die Singh-Gleichung ausgedrückte azimutabhängige Netzebenenabstand lautet näherungsweise
 

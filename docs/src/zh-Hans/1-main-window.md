@@ -35,9 +35,10 @@
 | `衍射峰拟合 (F)` | 开关峰拟合窗口，用于拟合衍射峰（位置、半高宽、强度）。 | [衍射峰拟合](6-fitting-diffraction-peaks.md) |
 | `晶胞查找器` | 开关晶胞查找器窗口，根据峰位置搜索晶格常数。 | — |
 | `连续分析` | 开关连续分析窗口，对一系列文件进行批处理。 | [连续分析](7-sequential-analysis.md) |
+| `物相检索 (K)` | 打开或关闭物相检索窗口，根据峰在数据库中检索物相。 | [物相检索](9-phase-finder.md) |
 
 !!! note
-    主要窗口也可以用键盘快捷键开关：`Ctrl+Shift+C`（晶体参数）、`Ctrl+Shift+E`（状态方程）、`Ctrl+Shift+F`（拟合参数）、`Ctrl+Shift+D`（切换峰模式）、`Ctrl+Shift+S`（连续分析）。此外，`Ctrl+Shift+Space` 切换所选晶体的勾选状态，`Ctrl+Alt+Space` 切换峰拟合窗口反射列表中所选反射的勾选状态，`Ctrl+Shift+V` 将剪贴板中的文本作为谱图读取。 <!-- 261124Cl added: shortcuts in FormMain_KeyDown that were missing from this list -->
+    主要窗口也可以用键盘快捷键开关：`Ctrl+Shift+C`（晶体参数）、`Ctrl+Shift+E`（状态方程）、`Ctrl+Shift+F`（拟合参数）、`Ctrl+Shift+D`（切换峰模式）、`Ctrl+Shift+S`（连续分析）。`Ctrl+Shift+K` 打开物相检索窗口（已打开时将其置于最前）。此外，`Ctrl+Shift+Space` 切换所选晶体的勾选状态，`Ctrl+Alt+Space` 切换峰拟合窗口反射列表中所选反射的勾选状态，`Ctrl+Shift+V` 将剪贴板中的文本作为谱图读取。 <!-- 261124Cl added: shortcuts in FormMain_KeyDown that were missing from this list -->
 
 ## 菜单栏
 

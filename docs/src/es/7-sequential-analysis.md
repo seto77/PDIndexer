@@ -8,7 +8,7 @@
 Use el botón `Análisis secuencial` de la barra de herramientas de la ventana principal para abrir y cerrar esta ventana.
 
 !!! note "Compartido con [Ajuste de picos de difracción](6-fitting-diffraction-peaks.md)"
-    El análisis secuencial comparte su configuración de ajuste con la ventana `Ajuste de picos de difracción`. Abra primero la ventana `Ajuste de picos de difracción`, seleccione el cristal de destino y marque las líneas de difracción (picos) que desea ajustar. Si no están preparadas cuando pulse `Ejecutar`, un mensaje le pedirá que lo haga.
+    El análisis secuencial comparte su configuración de ajuste con la ventana `Ajuste de picos de difracción`. Abra primero la ventana `Ajuste de picos de difracción`, seleccione el cristal de destino y marque las líneas de difracción (picos) que desea ajustar. Si no están preparadas cuando pulse `Ejecutar`, un mensaje le pedirá que lo haga. El análisis no se puede ejecutar si el eje de intensidad es logarítmico o si no está marcada la casilla del cristal seleccionado. Los perfiles recibidos de IPAnalyzer durante el análisis se leen una vez finalizado.
 
 ## Flujo de trabajo básico
 
@@ -35,7 +35,7 @@ Los controles que rodean el botón `Ejecutar` rigen el rango de análisis y el t
 
 ## Pestañas de salida
 
-Cada pestaña es una tabla para una magnitud de salida. Cada fila corresponde a un perfil (el nombre del perfil) y cada columna corresponde a una línea de difracción seleccionada (índice hkl, o `Peak No.` para un cristal flexible). Las tablas se mantienen como texto separado por tabuladores. `Copiar` las coloca en el portapapeles como texto separado por tabuladores, y `Guardar` escribe un archivo separado por comas (CSV).
+Cada pestaña es una tabla para una magnitud de salida. Cada fila corresponde a un perfil (el nombre del perfil) y cada columna corresponde a una línea de difracción seleccionada (índice hkl, o `Peak No.` para un cristal flexible). Las tablas se mantienen como texto separado por tabuladores. `Copiar` las coloca en el portapapeles como texto separado por tabuladores, y `Guardar` escribe un archivo separado por comas (CSV). Las columnas corresponden a las líneas de difracción marcadas al inicio. Los valores que no se pudieron determinar se indican como `NaN`. También toman este valor los parámetros de red y la presión de un cristal flexible, así como la anchura a media altura y la intensidad integrada en el modo `Búsqueda simple`.
 
 ### 2θ (°)
 
@@ -80,7 +80,7 @@ La presión derivada de las constantes de celda de cada perfil mediante una [ecu
 Los resultados del análisis de esfuerzo uniaxial / deformación de la red de Singh. El número final de cada nombre de perfil se interpreta como el ángulo azimutal \( \psi \) (grados), y para cada reflexión la relación azimut-versus-d se ajusta por mínimos cuadrados (Levenberg–Marquardt). Para cada reflexión proporciona el espaciado de red libre de esfuerzo `d0`, el azimut de deformación máxima `Ψmax` y una magnitud proporcional al esfuerzo `t/6Ghkl` (la razón entre el esfuerzo diferencial \( t \) y el módulo de corte \( G_{hkl} \)). Las curvas ajustadas también se dibujan en el gráfico de la pestaña.
 
 !!! note "Cuándo se aplica la ecuación de Singh"
-    Si el nombre del primer perfil termina en `whole`, la ejecución entra en "modo de análisis de esfuerzo". En este modo se omite el primer perfil, y el texto que sigue al último guion del nombre de cada perfil restante (por ejemplo `30` en `...-30`) se lee como el azimut en grados. Una ejecución ordinaria que no está en modo de análisis de esfuerzo vacía esta pestaña.
+    Si el nombre del primer perfil termina en `whole`, la ejecución entra en "modo de análisis de esfuerzo". En este modo se omite el primer perfil, y el texto que sigue al último guion del nombre de cada perfil restante (por ejemplo `30` en `...-30`) se lee como el azimut en grados. Una ejecución ordinaria que no está en modo de análisis de esfuerzo vacía esta pestaña. Aunque el perfil `whole` no sea el primero, se selecciona el modo de análisis de esfuerzo si el ángulo se puede leer en el nombre de cada uno de los demás perfiles.
 
 El espaciado de red dependiente del azimut expresado por la ecuación de Singh es aproximadamente
 

@@ -85,11 +85,11 @@ Wenn `Nach dem Laden des Profils horizontale Achse anpassen` auf dem Reiter `Hor
 ### Was ist der Unterschied zwischen dem Reiter `Horizontale Achse` des Hauptfensters und `Achseneinstellung` im Fenster Profilparameter?
 
 - Der Reiter `Horizontale Achse` (Hauptfenster) legt nur fest, **wie die Daten angezeigt werden**; die Profildaten selbst ändern sich nicht.
-- [`Achseneinstellung`](../4-profile-parameter.md#axis-setting) (Fenster Profilparameter) schreibt **die Bedingungen um, unter denen das Profil gemessen wurde** (Strahlungstyp, Wellenlänge, Take-off-Winkel usw.). Wenn Sie beim Lesen der Datei die falsche Strahlung oder Wellenlänge gewählt haben, korrigieren Sie sie hier. Wenn Sie Werte in der falschen **Einheit** eingegeben haben, lesen Sie die Originaldatei erneut ein.
+- [`Achseneinstellung`](../4-profile-parameter.md#axis-setting) (Fenster Profilparameter) schreibt **die Bedingungen um, unter denen das Profil gemessen wurde** (Strahlungstyp, Wellenlänge, Take-off-Winkel usw.). Wenn Sie beim Lesen der Datei die falsche Strahlung oder Wellenlänge gewählt haben, korrigieren Sie sie hier. Wenn Sie für die eingegebenen Werte die falsche **Einheit** gewählt haben, können Sie diese hier ebenfalls korrigieren (die gemessenen X-Werte bleiben dabei unverändert).
 
 ### Energiedispersive Daten (weiße Röntgenstrahlung, `.npd` / `.nxs`) haben eine falsche horizontale Achse, oder es erscheinen keine Beugungslinien.
 
-Prüfen Sie im Dialog, der beim Lesen der Datei erscheint, ob die **Energieeinheit (eV / keV)**, **2θ** und bei `.nxs` die **Kalibrierungskoeffizienten von Kanal zu Energie** zur Messung passen. `.npd`-Dateien verwenden die Energiespalte der Datei; prüfen Sie daher auch die Werte und die Einheit in der Originaldatei. Eine falsche Einheit verschiebt die Peak-Positionen stark.
+Prüfen Sie im Dialog, der beim Lesen der Datei erscheint, ob die **Energieeinheit (eV / keV)**, **2θ** und bei `.nxs` die **Kalibrierungskoeffizienten von Kanal zu Energie** zur Messung passen. `.npd`-Dateien verwenden die Energiespalte der Datei; prüfen Sie daher auch die Werte und die Einheit in der Originaldatei. Eine falsche Einheit verschiebt die Peak-Positionen stark. Die Koeffizienten für `.nxs` beziehen sich unabhängig von der angezeigten Einheit auf eV.
 
 ### Kann PDIndexer GSAS-Dateien `.gsa` (2θ in Zenti-Grad) oder Daten auf einer q-Achse (Wellenzahl) lesen?
 
@@ -134,11 +134,11 @@ Die Peaks aller angehakten Kristalle werden angepasst (wenn die Musterzerlegung 
 
 ### Ich habe eine Spannungsanalyse an nach Azimut aufgeteilten Profilen ausgeführt, aber die Registerkarte `Singh-Gleichung` ist leer.
 
-Der Spannungsanalyse-Modus wird nur gewählt, wenn **der Name des ersten Profils in der Profilliste auf `whole` endet**. Beim zweiten und allen weiteren Profilen wird der Text **nach dem letzten Bindestrich** des Namens als Azimut in Grad gelesen (z. B. `sample-30`). Prüfen Sie außerdem, ob mindestens vier Profile geladen sind und das Fenster der Peak-Anpassung geöffnet ist. Bei einem gewöhnlichen Lauf (nicht im Spannungsmodus) bleibt die Registerkarte `Singh-Gleichung` leer. Einzelheiten siehe [Sequentielle Analyse](../7-sequential-analysis.md).
+Der Spannungsanalyse-Modus wird nur gewählt, wenn **der Name des ersten Profils in der Profilliste auf `whole` endet**. Beim zweiten und allen weiteren Profilen wird der Text **nach dem letzten Bindestrich** des Namens als Azimut in Grad gelesen (z. B. `sample-30`). Prüfen Sie außerdem, ob mindestens vier Profile geladen sind und das Fenster der Peak-Anpassung geöffnet ist. Bei einem gewöhnlichen Lauf (nicht im Spannungsmodus) bleibt die Registerkarte `Singh-Gleichung` leer. Einzelheiten siehe [Sequentielle Analyse](../7-sequential-analysis.md). Steht das Profil `whole` nicht an erster Stelle, wird der Spannungsanalyse-Modus nur gewählt, wenn sich der Azimut aus den Namen aller übrigen Profile ablesen lässt.
 
 ### Mit dem Komma als Dezimaltrennzeichen sind die Spalten der CSV-Datei der sequentiellen Analyse verschoben.
 
-Die CSV-Datei der sequentiellen Analyse verwendet die auf dem Bildschirm angezeigten Zahlen, daher lassen sich bei einem Komma als Dezimaltrennzeichen (`1,5`) die Dezimalstellen nicht von den Spaltentrennzeichen unterscheiden. Verwenden Sie vorerst `Kopieren` auf der Ergebnis-Registerkarte, um die Tabelle als tabulatorgetrennten Text zu kopieren, und fügen Sie sie in Ihre Tabellenkalkulation als tabulatorgetrennte Daten ein. Der CSV-Export der Profile selbst (`Datei` ▸ `Ausgewählte Profil(e) exportieren`) schreibt unabhängig von den Regionseinstellungen immer `.` als Dezimaltrennzeichen.
+In der aktuellen Version wird sowohl in den CSV-Dateien der sequentiellen Analyse als auch in denen der Profile unabhängig von den Regionseinstellungen immer `.` als Dezimaltrennzeichen verwendet. Sind die Spalten verschoben, aktualisieren Sie das Programm auf die neueste Version.
 
 ### In welcher Sprache werden Makros geschrieben? Wie schreibe ich Dateipfade?
 
@@ -151,6 +151,17 @@ Makros werden in **Python (IronPython)** geschrieben. Schreiben Sie Windows-Pfad
 Einige Zustandsgleichungen (EOS) haben in der Originalarbeit keinen Temperaturterm (isotherme Gleichungen), und die eingegebene Temperatur wird nicht verwendet. Zustandsgleichungen, die Tabellen aus der Literatur interpolieren, liefern **außerhalb des Temperatur- und Volumenbereichs der Tabelle ungenaue Drücke**. Prüfen Sie die Quelle und den Gültigkeitsbereich der Zustandsgleichung unter [Zustandsgleichung](../5-equation-of-states.md).
 
 ## Weitere Fragen {#others}
+
+### Nach der Aktualisierung erhalte ich andere Werte oder das Programm verhält sich anders.
+
+In der Version für .NET 11 (ab Dezember 2026) wurden zahlreiche Fehler in den Berechnungen und bei der Dateiverarbeitung behoben. Dadurch haben sich einige Werte und Verhaltensweisen geändert. Die wichtigsten Änderungen sind nachfolgend aufgeführt.
+
+- Bei `.nxs` beziehen sich die Kalibrierungskoeffizienten und der Niederenergie-Grenzwert unabhängig von der angezeigten Einheit **auf eV**. Wenn Sie in einer älteren Version Koeffizienten für keV eingegeben haben, multiplizieren Sie jeden der drei Koeffizienten mit 1000 (z. B. `0, 0.0666, 0` → `0, 66.6, 0`).
+- Beim Öffnen einer `pdi2`-Datei werden die Punkte mit Intensität null an beiden Enden, die Fehler, die Wellenlänge und die Untergrundeinstellungen wie gespeichert eingelesen. Nur der Untergrund aus einem Referenzprofil ist zunächst deaktiviert.
+- Auch bei logarithmischer Intensitätsachse werden für Profiloperationen, die Peaksubtraktion und den Export die linearen Intensitäten verwendet.
+- `Simple Search` misst nur die Peakposition. Werte, die sich bei der sequentiellen Analyse nicht bestimmen ließen, werden als `NaN` ausgegeben.
+- Korrigiert wurden außerdem die Gewichte und Fehler bei der Verfeinerung der Gitterkonstanten, die Zustandsgleichungen, die Intensitäten der Elektronenbeugung, die 2θ-Kalibrierung, die Fehler bei Profiloperationen und der GSAS-Export.
+- Die 2θ-Korrektur wird jetzt auf das gemessene 2θ angewendet, vor der Umrechnung und der Verschiebung der horizontalen Achse. Bei Profilen mit Korrektur ändern sich die Positionen auf anderen Achsen als 2θ in Grad sowie bei Verschiebung. Dort gesetzte Untergrundpunkte bitte prüfen.
 
 ### Was sollte ich senden, wenn ich einen Fehler melde?
 

@@ -100,6 +100,17 @@ tituir
   <data name="radioButtonEnergyThreshold.Text" xml:space="preserve">
     <value>Limiar de energia</value>
   </data>
+  <data name="checkBoxCombineIdenticalDspacingPeaks.Text" xml:space="preserve">
+    <value>Combinar peaks com d idêntico</value>
+  </data>
+  <data name="checkBoxCombineIdenticalDspacingPeaks.ToolTip" xml:space="preserve">
+    <value>Desenha as reflexões com d exatamente igual como uma única
+linha com a intensidade somada, p. ex. hkl e -h-k-l de um cristal
+sem centro de simetria, 120 e 210 no grupo pontual 23,
+ou 333 e 511 de um cristal cúbico.
+Todos os índices são mostrados (p. ex. 1 1 1 + 1 1 -1).
+Desmarque para mostrá-las como linhas separadas.</value>
+  </data>
   <data name="checkBoxCombineSameDspacingPeaks.Text" xml:space="preserve">
     <value>Combinar peaks adjacentes:</value>
   </data>

@@ -12,6 +12,7 @@
 |------|------------|-----------------|
 | Load and display a measured profile | [2. Pattern profiles](2-pattern-profiles.md) | [1. Main window](1-main-window.md), [File formats](appendix/file-formats.md) |
 | Identify phases by overlaying known crystals | [3. Crystal parameter](3-crystal-parameter.md) | [2. Pattern profiles](2-pattern-profiles.md) |
+| Search the database for phases from the peaks | [9. Phase Finder](9-phase-finder.md) | [3. Crystal parameter](3-crystal-parameter.md) |
 | Process / calibrate a profile | [4. Profile parameter](4-profile-parameter.md) | [3. Crystal parameter](3-crystal-parameter.md) |
 | Fit peaks and refine lattice constants | [6. Fitting diffraction peaks](6-fitting-diffraction-peaks.md) | [3. Crystal parameter](3-crystal-parameter.md) |
 | Estimate pressure from a standard material | [5. Equation of states](5-equation-of-states.md) | [6. Fitting diffraction peaks](6-fitting-diffraction-peaks.md) |
@@ -29,6 +30,7 @@
 - [6. Fitting diffraction peaks](6-fitting-diffraction-peaks.md) — peak fitting and lattice refinement
 - [7. Sequential analysis](7-sequential-analysis.md) — batch analysis over a profile series
 - [8. Macro](8-macro.md) — IronPython scripting and function reference
+- [9. Phase Finder](9-phase-finder.md) — search of the database for phases from the peaks of a profile
 
 ### Appendix
 

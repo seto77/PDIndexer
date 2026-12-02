@@ -18,6 +18,7 @@ PDIndexer offre les fonctionnalités suivantes.
 | --- | --- |
 | Affichage et comparaison des profils | Superposez et comparez plusieurs profils de diffraction. Les échelles de l'axe horizontal (\(2\theta\) / \(d\) / \(q\)) et de l'axe vertical peuvent être commutées de manière flexible. |
 | Comparaison avec des cristaux connus | Calculez les raies de diffraction de cristaux connus et superposez-les au profil observé pour l'identification. Voir [Paramètres du cristal](3-crystal-parameter.md) pour plus de détails. |
+| Recherche de phases | Recherche des phases dans la base de données (AMCSD, COD) d'après les positions et les intensités des pics, et liste les candidats. Voir [Recherche de phases](9-phase-finder.md). |
 | Étalonnage avec des étalons | À l'aide d'équations d'état (EOS) telles que NaCl EOS et Pt EOS, estimez la pression à partir du volume de maille mesuré d'un matériau étalon à la température indiquée. Voir [Équation d'état (EOS)](5-equation-of-states.md) pour plus de détails. |
 | Ajustement des pics | Ajustez la position, la largeur à mi-hauteur (FWHM) et l'intensité des pics de diffraction. Voir [Ajustement des pics de diffraction](6-fitting-diffraction-peaks.md) pour plus de détails. |
 | Affinement des paramètres de maille | Affinez les paramètres de maille à partir des positions des pics par moindres carrés. Le `Cell Finder` peut également rechercher les paramètres de maille à partir des positions des pics. |

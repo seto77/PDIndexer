@@ -18,6 +18,7 @@ PDIndexer offre le seguenti funzioni.
 | --- | --- |
 | Visualizzazione e confronto dei profili | Sovrapponi e confronta più profili di diffrazione. L'asse orizzontale (\(2\theta\) / \(d\) / \(q\)) e le scale dell'asse verticale possono essere commutati in modo flessibile. |
 | Confronto con cristalli noti | Calcola le linee di diffrazione di cristalli noti e le sovrappone al profilo osservato per l'identificazione. Per i dettagli, vedi [Parametri del cristallo](3-crystal-parameter.md). |
+| Ricerca di fasi | Cerca fasi nel database (AMCSD, COD) in base alle posizioni e alle intensità dei picchi ed elenca i candidati. Vedere [Ricerca di fasi](9-phase-finder.md). |
 | Calibrazione con materiali standard | Utilizzando equazioni di stato (EOS) come NaCl EOS e Pt EOS, stima la pressione dal volume di cella misurato di un materiale standard alla temperatura specificata. Per i dettagli, vedi [Equazione di stato (EOS)](5-equation-of-states.md). |
 | Fitting dei picchi | Fitta la posizione, la larghezza a metà altezza (FWHM) e l'intensità dei picchi di diffrazione. Per i dettagli, vedi [Fitting](6-fitting-diffraction-peaks.md). |
 | Raffinamento dei parametri reticolari | Raffina i parametri reticolari dalle posizioni dei picchi con i minimi quadrati. Il `Cell Finder` può anche cercare i parametri reticolari a partire dalle posizioni dei picchi. |

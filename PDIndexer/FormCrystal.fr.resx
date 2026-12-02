@@ -100,6 +100,17 @@ placer
   <data name="radioButtonEnergyThreshold.Text" xml:space="preserve">
     <value>Seuil d'énergie</value>
   </data>
+  <data name="checkBoxCombineIdenticalDspacingPeaks.Text" xml:space="preserve">
+    <value>Fusionner les pics de d identique</value>
+  </data>
+  <data name="checkBoxCombineIdenticalDspacingPeaks.ToolTip" xml:space="preserve">
+    <value>Dessine les réflexions de d exactement égal comme une seule
+raie d'intensité sommée, p. ex. hkl et -h-k-l d'un cristal sans
+centre de symétrie, 120 et 210 dans le groupe ponctuel 23,
+ou 333 et 511 d'un cristal cubique.
+Tous les indices sont affichés (p. ex. 1 1 1 + 1 1 -1).
+Décochez pour les afficher comme des raies séparées.</value>
+  </data>
   <data name="checkBoxCombineSameDspacingPeaks.Text" xml:space="preserve">
     <value>Fusionner les pics adjacents:</value>
   </data>

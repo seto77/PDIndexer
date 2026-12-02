@@ -43,6 +43,10 @@ Selecciona si los picos de difracción se dibujan debajo del perfil.
 
 Establece la altura, en píxeles (`pixel`), de los picos dibujados debajo del perfil.
 
+### Combinar picos con d idéntico {#combine-identical-d}
+
+Selecciona si las reflexiones con exactamente la misma distancia d se dibujan como una sola línea con las intensidades sumadas. Está activada por defecto. La lista de reflexiones se construye con el grupo puntual, por lo que las reflexiones que no son cristalográficamente equivalentes pero que siempre se superponen en un diagrama de polvo quedan como reflexiones distintas; por ejemplo, (hkl) y (−h−k−l) de un cristal sin centro de simetría, (120) y (210) en el grupo puntual 23, o (333) y (511) en el sistema cúbico. Si la casilla está marcada, se dibujan como una sola línea y se muestran todos sus índices (p. ej. `1 1 1 + 1 1 -1`); si se desmarca, se dibujan y ajustan por separado. Si `Combinar picos adyacentes` está activado con un umbral mayor que 0, esa opción tiene prioridad y también combina estas reflexiones.
+
 ### Combinar picos adyacentes
 
 Selecciona si se fusionan las intensidades de picos que, aunque cristalográficamente no equivalentes, tienen valores de 2θ casi idénticos o exactamente idénticos.

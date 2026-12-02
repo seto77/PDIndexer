@@ -85,11 +85,11 @@ Se nella scheda `Asse orizzontale` è attivo `Dopo la lettura del profilo, cambi
 ### Qual è la differenza tra la scheda `Asse orizzontale` della finestra principale e `Impostazione assi` nella finestra dei parametri del profilo?
 
 - La scheda `Asse orizzontale` (finestra principale) decide solo **come vengono visualizzati i dati**; i dati del profilo non cambiano.
-- [`Impostazione assi`](../4-profile-parameter.md#axis-setting) (finestra dei parametri del profilo) riscrive **le condizioni in cui il profilo è stato misurato** (tipo di radiazione, lunghezza d'onda, angolo di take-off, ecc.). Se alla lettura del file hai scelto la radiazione o la lunghezza d'onda sbagliata, correggila qui. Se hai inserito valori nell'**unità** sbagliata, rileggi il file originale.
+- [`Impostazione assi`](../4-profile-parameter.md#axis-setting) (finestra dei parametri del profilo) riscrive **le condizioni in cui il profilo è stato misurato** (tipo di radiazione, lunghezza d'onda, angolo di take-off, ecc.). Se alla lettura del file hai scelto la radiazione o la lunghezza d'onda sbagliata, correggila qui. Se hai scelto l'**unità** sbagliata per i valori inseriti, puoi correggerla qui (i valori misurati di X rimangono invariati).
 
 ### I dati a dispersione di energia (raggi X bianchi) (`.npd` / `.nxs`) hanno un asse orizzontale errato, oppure non compaiono linee di diffrazione.
 
-Nella finestra di dialogo mostrata alla lettura del file, controlla che l'**unità dell'energia (eV / keV)**, il **2θ** e, per `.nxs`, i **coefficienti di calibrazione canale-energia** corrispondano alla misura. I file `.npd` usano la colonna dell'energia presente nel file, quindi controlla anche i valori e l'unità nel file originale. Un'unità errata sposta di molto le posizioni dei picchi.
+Nella finestra di dialogo mostrata alla lettura del file, controlla che l'**unità dell'energia (eV / keV)**, il **2θ** e, per `.nxs`, i **coefficienti di calibrazione canale-energia** corrispondano alla misura. I file `.npd` usano la colonna dell'energia presente nel file, quindi controlla anche i valori e l'unità nel file originale. Un'unità errata sposta di molto le posizioni dei picchi. I coefficienti per `.nxs` sono riferiti agli eV, indipendentemente dall'unità visualizzata.
 
 ### PDIndexer può leggere i file GSAS `.gsa` (2θ in centesimi di grado) o dati su un asse q (numero d'onda)?
 
@@ -134,11 +134,11 @@ Vengono fittati i picchi di tutti i cristalli spuntati (con la separazione dei p
 
 ### Ho eseguito un'analisi degli sforzi su profili suddivisi per azimut, ma la scheda `Equazione di Singh` è vuota.
 
-La modalità analisi degli sforzi viene selezionata solo quando **il nome del primo profilo nell'elenco dei profili termina con `whole`**. Per il secondo profilo e i successivi, il testo **dopo l'ultimo trattino** del nome viene letto come azimut in gradi (ad es. `sample-30`). Controlla anche che siano caricati almeno quattro profili e che la finestra di fitting dei picchi sia aperta. In un'esecuzione ordinaria (non in modalità sforzi), la scheda `Equazione di Singh` resta vuota. Vedi [Analisi sequenziale](../7-sequential-analysis.md) per i dettagli.
+La modalità analisi degli sforzi viene selezionata solo quando **il nome del primo profilo nell'elenco dei profili termina con `whole`**. Per il secondo profilo e i successivi, il testo **dopo l'ultimo trattino** del nome viene letto come azimut in gradi (ad es. `sample-30`). Controlla anche che siano caricati almeno quattro profili e che la finestra di fitting dei picchi sia aperta. In un'esecuzione ordinaria (non in modalità sforzi), la scheda `Equazione di Singh` resta vuota. Vedi [Analisi sequenziale](../7-sequential-analysis.md) per i dettagli. Se il profilo `whole` non è il primo, la modalità analisi degli sforzi viene selezionata solo se è possibile leggere l'azimut dal nome di ciascuno degli altri profili.
 
 ### Con la virgola come separatore decimale, le colonne del CSV dell'analisi sequenziale risultano sfalsate.
 
-Il CSV dell'analisi sequenziale riutilizza i numeri mostrati a schermo, quindi con la virgola come separatore decimale (`1,5`) i decimali non si distinguono dai separatori di colonna. Per ora, usa `Copia` nella scheda dei risultati per copiare la tabella come testo separato da tabulazioni e incollala nel foglio di calcolo come dati separati da tabulazioni. L'esportazione CSV dei profili stessi (`File` ▸ `Esporta il/i profilo/i selezionato/i`) scrive sempre `.` come separatore decimale, indipendentemente dalle impostazioni internazionali.
+Nella versione attuale, sia i file CSV dell'analisi sequenziale sia quelli dei profili usano sempre `.` come separatore decimale, indipendentemente dalle impostazioni internazionali. Se le colonne risultano sfalsate, aggiorna il programma all'ultima versione.
 
 ### In quale linguaggio si scrivono le macro? Come devo scrivere i percorsi dei file?
 
@@ -151,6 +151,17 @@ Le macro si scrivono in **Python (IronPython)**. Scrivi i percorsi di Windows co
 Alcune equazioni di stato (EOS) non hanno un termine di temperatura nell'articolo originale (equazioni isoterme), e la temperatura inserita non viene usata. Le EOS che interpolano tabelle della letteratura danno **pressioni inaccurate al di fuori dell'intervallo di temperatura e di volume della tabella**. Controlla la fonte e l'intervallo di validità dell'EOS in [Equazioni di stato](../5-equation-of-states.md).
 
 ## Altre domande {#others}
+
+### Dopo l'aggiornamento alcuni valori o comportamenti sono cambiati.
+
+La versione per .NET 11 (da dicembre 2026 in poi) corregge numerosi errori nei calcoli e nella gestione dei file. Di conseguenza, alcuni valori e comportamenti sono cambiati. Le modifiche principali sono le seguenti.
+
+- Per `.nxs`, i coefficienti di calibrazione e la soglia di taglio a bassa energia sono definiti **in eV**, indipendentemente dall'unità visualizzata. Se in una versione precedente hai inserito coefficienti riferiti ai keV, moltiplica ciascuno dei tre coefficienti per 1000 (ad esempio `0, 0.0666, 0` → `0, 66.6, 0`).
+- All'apertura di un file `pdi2`, i punti di intensità zero alle due estremità, gli errori, la lunghezza d'onda e le impostazioni del fondo vengono letti così come sono stati salvati. Solo il fondo ricavato da un profilo di riferimento è inizialmente disattivato.
+- Anche quando l'asse dell'intensità è logaritmico, le operazioni sui profili, la rimozione dei picchi e l'esportazione utilizzano le intensità in scala lineare.
+- `Simple Search` misura solo la posizione del picco. I valori che non è stato possibile determinare nell'analisi sequenziale sono indicati con `NaN`.
+- Sono stati corretti anche i pesi e gli errori del raffinamento dei parametri reticolari, le equazioni di stato, le intensità di diffrazione elettronica, la calibrazione di 2θ, gli errori delle operazioni sui profili e l'esportazione in formato GSAS.
+- La correzione 2θ viene ora applicata al 2θ misurato, prima della conversione e dello spostamento dell'asse orizzontale. Nei profili con correzione cambiano le posizioni sugli assi diversi da 2θ in gradi e in presenza di spostamento. Controllare i punti di fondo posizionati su di essi.
 
 ### Cosa devo inviare quando segnalo un bug?
 

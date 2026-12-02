@@ -12,6 +12,7 @@
 |------|------------|-----------------|
 | 측정 프로파일을 불러와 표시하기 | [2. 회절 프로파일](2-pattern-profiles.md) | [1. 메인 창](1-main-window.md), [파일 형식](appendix/file-formats.md) |
 | 기존 결정을 겹쳐 표시하여 상을 동정하기 | [3. 결정 파라미터](3-crystal-parameter.md) | [2. 회절 프로파일](2-pattern-profiles.md) |
+| 피크로 데이터베이스의 결정상을 검색 | [9. 결정상 검색](9-phase-finder.md) | [3. 결정 파라미터](3-crystal-parameter.md) |
 | 프로파일을 처리·보정하기 | [4. 프로파일 파라미터](4-profile-parameter.md) | [3. 결정 파라미터](3-crystal-parameter.md) |
 | 피크를 피팅하여 격자 상수를 정밀화하기 | [6. 회절 피크 피팅](6-fitting-diffraction-peaks.md) | [3. 결정 파라미터](3-crystal-parameter.md) |
 | 표준 물질로부터 압력을 추정하기 | [5. 상태 방정식](5-equation-of-states.md) | [6. 회절 피크 피팅](6-fitting-diffraction-peaks.md) |
@@ -29,6 +30,7 @@
 - [6. 회절 피크 피팅](6-fitting-diffraction-peaks.md) — 피크 피팅과 격자 상수 정밀화
 - [7. 연속 분석](7-sequential-analysis.md) — 프로파일 계열의 일괄 분석
 - [8. 매크로](8-macro.md) — IronPython 스크립트와 함수 레퍼런스
+- [9. 결정상 검색](9-phase-finder.md) — 프로파일의 피크로 데이터베이스의 결정상을 검색
 
 ### 부록
 

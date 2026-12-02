@@ -18,8 +18,8 @@ La lista del lado izquierdo de la ventana muestra la misma información que la l
 
 | Elemento | Descripción |
 | --- | --- |
-| `↑` `↓` (botones de flecha arriba/abajo) | Cambian el orden de los perfiles en la lista. |
-| `Eliminar` | Elimina el perfil seleccionado. |
+| `↑` `↓` (botones de flecha arriba/abajo) | Cambian el orden de los perfiles en la lista. Seleccione varias filas con `Ctrl` o `Shift` para moverlas juntas. También puede moverlas con `Alt` + `↑` / `↓`. |
+| `Eliminar` | Elimina el perfil seleccionado. Si el perfil que va a eliminar se utiliza como fondo de otros perfiles, se desactiva la sustracción del fondo de esos perfiles tras pedir confirmación. |
 | `Eliminar todo` | Elimina todos los perfiles. |
 
 En el área `Propiedades básicas` situada debajo de la lista se editan los atributos básicos del perfil seleccionado.
@@ -45,7 +45,7 @@ En la pestaña `Procesamiento de perfil` se aplican diversos procesamientos num�
 
 $$ \Delta(2\theta) = a_0 + a_1 \tan\theta + a_2 \tan^2\theta $$
 
-Si el perfil contiene un estándar interno (una muestra con parámetros de red conocidos), pulse el botón `Calibración con un patrón interno` y siga los mensajes; los coeficientes de la función cuadrática se determinan entonces automáticamente. En el cuadro de diálogo de calibración, las posiciones de pico observadas se hacen corresponder con las posiciones de pico teóricas del estándar, y los coeficientes se ajustan.
+Si el perfil contiene un estándar interno (una muestra con parámetros de red conocidos), pulse el botón `Calibración con un patrón interno` y siga los mensajes; los coeficientes de la función cuadrática se determinan entonces automáticamente. En el cuadro de diálogo de calibración, las posiciones de pico observadas se hacen corresponder con las posiciones de pico teóricas del estándar, y los coeficientes se ajustan. Para la calibración, ajuste el eje horizontal a 2θ en grados para la longitud de onda de la medición. Los coeficientes no cambian si hay menos reflexiones marcadas que coeficientes, si el residuo no disminuye o si los coeficientes actuales dan un residuo menor. La corrección se aplica al 2θ medido (en grados, a la longitud de onda de la medición) antes de la conversión del eje horizontal, por lo que también actúa con otros ejes, como d, y otras unidades. El desplazamiento del eje horizontal se suma después. Si el desplazamiento está activado durante la calibración, los coeficientes se eligen para que las posiciones desplazadas coincidan con las líneas del patrón (el desplazamiento pasa a a0).
 
 ![Cuadro de diálogo de calibración de 2θ](../assets/cap-es-auto/FormTwoThetaCalibration.png)
 
@@ -111,7 +111,7 @@ También puede cambiar los puntos de control manualmente. Arrastre con el ratón
 
 #### Reference
 
-Puede especificar otro perfil como fondo del perfil seleccionado. Al marcar `Mostrar perfil de fondo` se muestra el perfil que se está utilizando como fondo.
+Puede especificar otro perfil como fondo del perfil seleccionado. Al marcar `Mostrar perfil de fondo` se muestra el perfil que se está utilizando como fondo. Solo se pueden utilizar como referencia los perfiles de la lista. Al abrir un archivo `pdi2`, se desactiva el fondo tomado de un perfil de referencia. Vuelva a seleccionar el perfil de referencia.
 
 !!! note
     La sustracción de fondo (paso 6) queda excluida de la aplicación en bloque que realiza el botón `Aplicar a todos los perfiles (sin ajuste de fondo)` descrito más abajo.
@@ -140,12 +140,12 @@ En la pestaña `Configuración de ejes` se restablecen el tipo de eje horizontal
 
 | Elemento | Descripción |
 | --- | --- |
-| `Configuración del eje horizontal` | Establece el tipo de eje horizontal de origen, la longitud de onda y el ángulo de salida; `Cambiar` los escribe de vuelta en el perfil seleccionado. Con `Desplazar` también puede desplazar todo el eje horizontal. |
+| `Configuración del eje horizontal` | Establece el tipo de eje horizontal de origen, la longitud de onda y el ángulo de salida; `Cambiar` los escribe de vuelta en el perfil seleccionado. Con `Desplazar` también puede desplazar todo el eje horizontal. El desplazamiento se suma en la unidad del eje mostrado (en Å si se muestra d). En los perfiles medidos en 2θ, corrija un desfase constante con a0 del [1. Desplazamiento de 2θ](#two-theta-offset): se aplica al 2θ medido, por lo que es correcto en cualquier eje. El desplazamiento es para los perfiles a los que no se aplica el desplazamiento de 2θ (dispersión de energía, TOF y otros). |
 | `Exposure Time` | Establece el tiempo de exposición (`sec.`) usado en el modo CPS (`(for CPS mode)`). |
 | `Configuración del eje vertical` | Ajustes relacionados con el eje vertical. |
 
 !!! note
-    Al hacer clic en `Cambiar` se escriben de vuelta en el perfil el tipo de eje de origen, el ángulo de salida, la longitud de onda y el tiempo de exposición. A diferencia del cambio de ejes de solo visualización de la ventana principal, afecta a cómo se interpretan los datos en sí. Dado que la longitud de onda y el ángulo de salida influyen directamente en el cálculo de las posiciones de las líneas de difracción, establezca los valores correctos. Una unidad de entrada incorrecta elegida al importar no se puede corregir aquí; vuelva a abrir el archivo de origen.
+    Al hacer clic en `Cambiar` se escriben de vuelta en el perfil el tipo de eje de origen, el ángulo de salida, la longitud de onda y el tiempo de exposición. A diferencia del cambio de ejes de solo visualización de la ventana principal, afecta a cómo se interpretan los datos en sí. Dado que la longitud de onda y el ángulo de salida influyen directamente en el cálculo de las posiciones de las líneas de difracción, establezca los valores correctos. Aquí también puede corregir una unidad de entrada mal elegida durante la importación (los valores medidos de X no cambian).
 
 ---
 
@@ -153,7 +153,7 @@ En la pestaña `Configuración de ejes` se restablecen el tipo de eje horizontal
 
 En la pestaña `Operador de perfiles` se realiza el promediado de varios perfiles y operaciones aritméticas entre perfiles.
 
-Tras especificar los perfiles objetivo del cálculo y la operación que desea realizar, pulse el botón `Calcular`; el resultado se añade como un nuevo perfil.
+Tras especificar los perfiles objetivo del cálculo y la operación que desea realizar, pulse el botón `Calcular`; el resultado se añade como un nuevo perfil. Las operaciones utilizan las intensidades en escala lineal, incluso cuando el eje de intensidad es logarítmico. Si falta el error de uno de los perfiles o un punto queda fuera de su rango de medición, el error del resultado también queda sin determinar (NaN) en ese punto.
 
 | Modo | Descripción |
 | --- | --- |

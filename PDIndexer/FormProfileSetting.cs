@@ -1,5 +1,7 @@
 ﻿using System;
+using System.Linq; // 261201Cl 追加
 using System.ComponentModel;
+using System.Collections.Generic; // 261201Cl
 using System.Data;
 using System.Drawing;
 using System.Windows.Forms;
@@ -38,6 +40,7 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
     }
     private void FormProfileSetting_FormClosing(object sender, FormClosingEventArgs e)
     {
+        if (e.CloseReason == CloseReason.FormOwnerClosing) return; // 261201Cl 追加: 主画面が閉じるときは主画面に任せる (終了を取り消したときに、この画面だけ隠れないように)
         e.Cancel = true;
         formMain.checkBoxProfileParameter.Checked = false;
     }
@@ -47,14 +50,40 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
     private void buttonDeleteProfile_Click(object sender, EventArgs e)
     {
         if (bindingSourceProfile.Position >= 0)
+        {
+            // 261201Cl 追加: 背景として参照されているものを消すと、参照している側の背景の差し引きがオフになるので、先に確かめる
+            var referrers = LinearProfiles.Referrers(dataSetProfile.DataTableProfile.Items, formMain.CurrentProfile);
+            if (referrers.Count > 0 && MessageBox.Show(this, Crystallography.Localization.Loc(
+                en: $"{formMain.CurrentProfile.Name} is used as the background of: {string.Join(", ", referrers.Take(5).Select(d => d.Name))}\r\nIf it is deleted, their background subtraction will be turned off. Delete it?",
+                ja: $"{formMain.CurrentProfile.Name} は、次の測定の背景に使われています: {string.Join(", ", referrers.Take(5).Select(d => d.Name))}\r\n削除すると、それらの背景の差し引きはオフになります。削除しますか?",
+                de: $"{formMain.CurrentProfile.Name} wird als Untergrund verwendet von: {string.Join(", ", referrers.Take(5).Select(d => d.Name))}\r\nBeim Löschen wird deren Untergrundabzug ausgeschaltet. Löschen?", fr: $"{formMain.CurrentProfile.Name} est utilisé comme fond de : {string.Join(", ", referrers.Take(5).Select(d => d.Name))}\r\nS'il est supprimé, leur soustraction du fond sera désactivée. Le supprimer ?", es: $"{formMain.CurrentProfile.Name} se usa como fondo de: {string.Join(", ", referrers.Take(5).Select(d => d.Name))}\r\nSi se elimina, se desactivará la sustracción del fondo de esos perfiles. ¿Eliminarlo?",
+                pt: $"{formMain.CurrentProfile.Name} é usado como fundo de: {string.Join(", ", referrers.Take(5).Select(d => d.Name))}\r\nSe for excluído, a subtração de fundo deles será desativada. Excluir?", it: $"{formMain.CurrentProfile.Name} è usato come fondo di: {string.Join(", ", referrers.Take(5).Select(d => d.Name))}\r\nSe viene eliminato, la sottrazione del fondo di questi profili verrà disattivata. Eliminarlo?", ru: $"{formMain.CurrentProfile.Name} используется как фон для: {string.Join(", ", referrers.Take(5).Select(d => d.Name))}\r\nПри удалении вычитание фона у них будет отключено. Удалить?",
+                zhHans: $"{formMain.CurrentProfile.Name} 被用作以下谱图的背景: {string.Join(", ", referrers.Take(5).Select(d => d.Name))}\r\n删除后，它们的背景扣除将被关闭。是否删除？", zhHant: $"{formMain.CurrentProfile.Name} 被用作以下譜圖的背景: {string.Join(", ", referrers.Take(5).Select(d => d.Name))}\r\n刪除後，它們的背景扣除將被關閉。是否刪除？", ko: $"{formMain.CurrentProfile.Name}은(는) 다음 프로파일의 배경으로 사용되고 있습니다: {string.Join(", ", referrers.Take(5).Select(d => d.Name))}\r\n삭제하면 이들의 배경 빼기가 꺼집니다. 삭제하시겠습니까?"),
+                PdiText.TitleWarning, MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) != DialogResult.OK) return;
             DeleteProfiles(bindingSourceProfile.Position);
+        }
     }
     public void DeleteProfiles(int n)
     {
         if (n >= 0 && n < bindingSourceProfile.Count)
         {
+            // 261201Cl 追加: 消すものを背景に参照しているものは、差し引きをオフにする (残すと、軸や縦軸を替えた後も、最後の軸の値を引き続けた)
+            var referrers = LinearProfiles.Referrers(dataSetProfile.DataTableProfile.Items, dataSetProfile.DataTableProfile.Items[n]);
             skipEvent = true;
             dataSetProfile.DataTableProfile.Rows.RemoveAt(n);
+            foreach (var d in referrers)
+            {
+                (d.SubtractBackground, d.BackgroundReferrenceProfile) = (false, null);
+                d.SetConvertedProfile(formMain.HorizontalAxisProperty);
+                UpdateDependents(d);
+            }
+            if (referrers.Count > 0)
+                formMain.ShowStatus(Crystallography.Localization.Loc(
+                    en: $"The background subtraction was turned off: {string.Join(", ", referrers.Take(5).Select(d => d.Name))}",
+                    ja: $"背景の差し引きをオフにしました: {string.Join(", ", referrers.Take(5).Select(d => d.Name))}",
+                    de: $"Der Untergrundabzug wurde ausgeschaltet: {string.Join(", ", referrers.Take(5).Select(d => d.Name))}", fr: $"La soustraction du fond a été désactivée : {string.Join(", ", referrers.Take(5).Select(d => d.Name))}", es: $"Se desactivó la sustracción del fondo: {string.Join(", ", referrers.Take(5).Select(d => d.Name))}",
+                    pt: $"A subtração de fundo foi desativada: {string.Join(", ", referrers.Take(5).Select(d => d.Name))}", it: $"La sottrazione del fondo è stata disattivata: {string.Join(", ", referrers.Take(5).Select(d => d.Name))}", ru: $"Вычитание фона отключено: {string.Join(", ", referrers.Take(5).Select(d => d.Name))}",
+                    zhHans: $"已关闭背景扣除: {string.Join(", ", referrers.Take(5).Select(d => d.Name))}", zhHant: $"已關閉背景扣除: {string.Join(", ", referrers.Take(5).Select(d => d.Name))}", ko: $"배경 빼기를 껐습니다: {string.Join(", ", referrers.Take(5).Select(d => d.Name))}"));
             //if (dataSet.DataTableProfile.Rows.Count == 1)
             bindingSourceProfile.Position = 0;
             if (n < dataSetProfile.DataTableProfile.Rows.Count)
@@ -141,6 +170,20 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
         formMain.ShowBackgroundProfile = (checkBoxShowBackgroundProfile.Checked && checkBoxBackgroundSubtraction.Checked);
         formMain.BackGroundPointSelectMode = radioButtonBagkgroundBSpline.Checked;
 
+        // 261201Cl 追加: 一覧に無い参照 (pdi2 に保存されていた曲線) は、どの横軸・縦軸の値か分からないので使わない
+        if (!skipEvent && checkBoxBackgroundSubtraction.Checked && radioButtonBackgroundReferrence.Checked && formMain.CurrentProfile is { BackgroundReferrenceProfile: not null } current
+            && !dataSetProfile.DataTableProfile.Items.Any(d => ReferenceEquals(d.Profile, current.BackgroundReferrenceProfile)) && comboBoxBackgroundReferrence.SelectedIndex < 0)
+        {
+            formMain.ShowStatus(Crystallography.Localization.Loc(
+                en: "The reference background stored in the file is not used, because its axes are not known. Please select the reference profile in the list.",
+                ja: "ファイルに保存されていた参照背景は、どの軸の値か分からないので使いません。一覧で参照先を選んでください。",
+                de: "Der in der Datei gespeicherte Referenz-Untergrund wird nicht verwendet, da seine Achsen unbekannt sind. Bitte das Referenzprofil in der Liste auswählen.", fr: "Le fond de référence enregistré dans le fichier n'est pas utilisé, car ses axes sont inconnus. Veuillez sélectionner le profil de référence dans la liste.", es: "El fondo de referencia guardado en el archivo no se usa, porque no se conocen sus ejes. Seleccione el perfil de referencia en la lista.",
+                pt: "O fundo de referência salvo no arquivo não é usado, pois seus eixos são desconhecidos. Selecione o perfil de referência na lista.", it: "Il fondo di riferimento salvato nel file non viene usato, perché i suoi assi non sono noti. Selezionare il profilo di riferimento nell'elenco.", ru: "Сохранённый в файле опорный фон не используется, так как его оси неизвестны. Выберите опорный профиль в списке.",
+                zhHans: "由于不知道其坐标轴，文件中保存的参考背景不会被使用。请在列表中选择参考谱图。", zhHant: "由於不知道其座標軸，檔案中儲存的參考背景不會被使用。請在清單中選擇參考譜圖。", ko: "파일에 저장된 참조 배경은 축을 알 수 없어 사용하지 않습니다. 목록에서 참조 프로파일을 선택하십시오."));
+            current.SubtractBackground = false;
+            return;
+        }
+
         SetCurrentProfile();
         formMain.SetDrawRangeLimit();
     }
@@ -172,6 +215,7 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
             dp.BgPointsNumber = numericBoxBgPointsNumber.ValueInteger;
             dp.getBgPointsAuto();
             dp.SetSmoothingProfile();
+            UpdateDependents(dp); // 261201Cl 追加
             formMain.Draw();
         }
     }
@@ -183,6 +227,14 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
         {
             setCommentOption((DiffractionProfile2)((DataRowView)bindingSourceProfile.Current).Row[1]);
         }
+    }
+
+    /// <summary>261201Cl 追加: dp の曲線が変わった後に、dp を背景として参照しているものを作り直し、当てはめの画面が出ていれば当てはめ直す</summary>
+    internal void UpdateDependents(DiffractionProfile2 dp)
+    {
+        foreach (var d in LinearProfiles.Dependents(dataSetProfile.DataTableProfile.Items, dp))
+            d.SetConvertedProfile(formMain.HorizontalAxisProperty);
+        formMain.formFitting.RefitIfChanged();
     }
 
     /// <summary>
@@ -204,7 +256,9 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
             setShiftOption(dp);
             setCommentOption(dp);
 
+            //formMain.KeepDegreesFor([dp]); // 261201Cl 追加 // 261202Cl 変更前
             dp.SetConvertedProfile(formMain.HorizontalAxisProperty);
+            UpdateDependents(dp); // 261201Cl 追加: 背景としてこのプロファイルを参照しているもの (以前は、変える前の背景を引いたまま残った)
             checkBoxRemoveKalpha2.ForeColor = dp.Kalpha2RemovalSkipped ? Color.Red : SystemColors.ControlText; // 261124Cl 追加: この横軸では Kα2 を除去できないことを示す
             formMain.ReportKalpha2RemovalSkipped(); // 261124Cl 追加
 
@@ -223,8 +277,12 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
             setTwoThetaOffsetOption(dp);
             setBandPassOption(dp);
             setShiftOption(dp);
-            dp.SetConvertedProfile(formMain.HorizontalAxisProperty); // 261124Cl 追加: setShiftOption から移した変換 (従来と同じく各プロファイル 1 回)
+            //dp.SetConvertedProfile(formMain.HorizontalAxisProperty); // 261124Cl 追加: setShiftOption から移した変換 (従来と同じく各プロファイル 1 回) // 261201Cl 変更前
         }
+        //formMain.KeepDegreesFor(dataSetProfile.DataTableProfile.Items); // 261201Cl 追加 // 261202Cl 変更前
+        foreach (var dp in LinearProfiles.InReferenceOrder(dataSetProfile.DataTableProfile.Items)) // 261201Cl 変更: 背景に参照されているものを先に変換する
+            dp.SetConvertedProfile(formMain.HorizontalAxisProperty);
+        formMain.formFitting.RefitIfChanged(); // 261201Cl 追加
         formMain.SetDrawRangeLimit();
         formMain.Draw();
     }
@@ -275,14 +333,46 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
     {
 
         //background関連
-        dp.SubtractBackground = checkBoxBackgroundSubtraction.Checked;
         dp.BgMode = radioButtonBagkgroundBSpline.Checked ? BackgroundMode.BSplineCurve : BackgroundMode.ReferrenceProfile;
-        if (comboBoxBackgroundReferrence.SelectedIndex >= 0 && comboBoxBackgroundReferrence.SelectedIndex != bindingSourceProfile.Position)
-            dp.BackgroundReferrenceProfile = ((DiffractionProfile2)dataSetProfile.DataTableProfile.Rows[comboBoxBackgroundReferrence.SelectedIndex][1]).Profile;
-        else
-            dp.BackgroundReferrenceProfile = null;
+        //if (comboBoxBackgroundReferrence.SelectedIndex >= 0 && comboBoxBackgroundReferrence.SelectedIndex != bindingSourceProfile.Position) // 261201Cl 変更前: どの設定を変えても、そのとき一覧に出ている参照先に書き換わった (pdi2 に保存された参照も失われた)
+        //    dp.BackgroundReferrenceProfile = ((DiffractionProfile2)dataSetProfile.DataTableProfile.Rows[comboBoxBackgroundReferrence.SelectedIndex][1]).Profile;
+        //else
+        //    dp.BackgroundReferrenceProfile = null;
+        // 261201Cl 変更: 参照先は、利用者が一覧から選んだとき (comboBoxBackgroundReferrence_SelectionChangeCommitted) と、参照の背景を使うのにまだ無いときだけ入れる
+        if (checkBoxBackgroundSubtraction.Checked && dp.BgMode == BackgroundMode.ReferrenceProfile && dp.BackgroundReferrenceProfile == null)
+            setBackgroundReferrence(dp);
+        dp.SubtractBackground = checkBoxBackgroundSubtraction.Checked
+            && (dp.BgMode != BackgroundMode.ReferrenceProfile || dp.BackgroundReferrenceProfile == null
+                || dataSetProfile.DataTableProfile.Items.Any(d => ReferenceEquals(d.Profile, dp.BackgroundReferrenceProfile))); // 261201Cl 条件を追加: 一覧に無い参照は引かない
         dp.BackgroundReferrenceScale = numericBoxBackgroundReferrenceScale.Value;
+        // 261201Cl 追加: 参照が循環するとき (参照先の背景が、直接または間接に、このプロファイルを参照している) は引かない
+        if (LinearProfiles.LoopedBy(dataSetProfile.DataTableProfile.Items, dp) is { } looped)
+        {
+            dp.SubtractBackground = false;
+            var skip = skipEvent;
+            skipEvent = true;
+            checkBoxBackgroundSubtraction.Checked = false;
+            skipEvent = skip;
+            formMain.ShowStatus(Crystallography.Localization.Loc(
+                en: $"The background was not subtracted, because the background of {looped.Name} refers to {dp.Name}. Please select another reference.",
+                ja: $"{looped.Name} の背景が {dp.Name} を参照しているので、背景を引きません。別の参照先を選んでください。",
+                de: $"Der Untergrund wurde nicht abgezogen, da der Untergrund von {looped.Name} auf {dp.Name} verweist. Bitte eine andere Referenz wählen.", fr: $"Le fond n'a pas été soustrait, car le fond de {looped.Name} renvoie à {dp.Name}. Veuillez choisir une autre référence.", es: $"No se restó el fondo, porque el fondo de {looped.Name} hace referencia a {dp.Name}. Seleccione otra referencia.",
+                pt: $"O fundo não foi subtraído, porque o fundo de {looped.Name} se refere a {dp.Name}. Selecione outra referência.", it: $"Il fondo non è stato sottratto, perché il fondo di {looped.Name} rimanda a {dp.Name}. Selezionare un altro riferimento.", ru: $"Фон не вычтен, так как фон {looped.Name} ссылается на {dp.Name}. Выберите другой опорный профиль.",
+                zhHans: $"由于 {looped.Name} 的背景参照了 {dp.Name}，因此未扣除背景。请选择其他参考。", zhHant: $"由於 {looped.Name} 的背景參照了 {dp.Name}，因此未扣除背景。請選擇其他參考。", ko: $"{looped.Name}의 배경이 {dp.Name}을(를) 참조하므로 배경을 빼지 않았습니다. 다른 참조를 선택하십시오."));
+        }
+    }
 
+    /// <summary>261201Cl 追加: 一覧で選ばれているプロファイルを、背景の参照先にする (自分自身は参照にしない)</summary>
+    private void setBackgroundReferrence(DiffractionProfile2 dp)
+        => dp.BackgroundReferrenceProfile = comboBoxBackgroundReferrence.SelectedIndex >= 0 && comboBoxBackgroundReferrence.SelectedIndex != bindingSourceProfile.Position
+            ? ((DiffractionProfile2)dataSetProfile.DataTableProfile.Rows[comboBoxBackgroundReferrence.SelectedIndex][1]).Profile : null;
+
+    /// <summary>261201Cl 追加: 利用者が参照先を選んだとき</summary>
+    private void comboBoxBackgroundReferrence_SelectionChangeCommitted(object sender, EventArgs e)
+    {
+        if (skipEvent || bindingSourceProfile.Position < 0) return;
+        setBackgroundReferrence((DiffractionProfile2)((DataRowView)bindingSourceProfile.Current).Row[1]);
+        SetCurrentProfile();
     }
     private void setShiftOption(DiffractionProfile2 dp)
     {
@@ -308,21 +398,95 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
     }
 
 
-    private void buttonUpper_Click(object sender, EventArgs e)
+    #region 261201Cl 変更前 (1 行ずつ)
+    //private void buttonUpper_Click(object sender, EventArgs e)
+    //{
+    //    int n = bindingSourceProfile.Position;
+    //    if (n < 1) return;
+    //    dataSetProfile.DataTableProfile.MoveItem(n, n - 1);
+    //    bindingSourceProfile.Position = n - 1;
+    //}
+
+    //private void buttonLower_Click(object sender, EventArgs e)
+    //{
+    //    int n = bindingSourceProfile.Position;
+    //    if (n < 0 || n >= dataSetProfile.DataTableProfile.Items.Count - 1) return;
+    //    dataSetProfile.DataTableProfile.MoveItem(n, n + 1);
+    //    bindingSourceProfile.Position = n + 1;
+
+    //}
+    #endregion
+
+    private void buttonUpper_Click(object sender, EventArgs e) => MoveSelectedProfiles(-1);
+    private void buttonLower_Click(object sender, EventArgs e) => MoveSelectedProfiles(1);
+
+    /// <summary>261201Cl 追加: 一覧で選んでいるプロファイル (複数可。Ctrl・Shift で選ぶ) を、まとめて 1 つ上 (-1) か下 (1) に動かす。続いて選んだものは 1 かたまりで動き、端に着いたかたまりだけが止まる。
+    /// 行の中身 (チェック・プロファイル・色) の実体を運ぶので、背景の参照は変わらない</summary>
+    internal void MoveSelectedProfiles(int direction)
     {
-        int n = bindingSourceProfile.Position;
-        if (n < 1) return;
-        dataSetProfile.DataTableProfile.MoveItem(n, n - 1);
-        bindingSourceProfile.Position = n - 1;
+        var table = dataSetProfile.DataTableProfile;
+        if (bindingSourceProfile.Position < 0 || formMain.formSequentialAnalysis is { Running: true }) return;
+        var selected = dataGridViewProfile.SelectedRows.Cast<DataGridViewRow>().Select(r => ((DataRowView)r.DataBoundItem).Row[1]).Append(formMain.CurrentProfile).ToHashSet(ReferenceEqualityComparer.Instance);
+        if (dataGridViewProfile.SelectedRows.Count == 0) selected = new HashSet<object>(ReferenceEqualityComparer.Instance) { formMain.CurrentProfile };
+        else if (!dataGridViewProfile.SelectedRows.Cast<DataGridViewRow>().Any(r => ReferenceEquals(((DataRowView)r.DataBoundItem).Row[1], formMain.CurrentProfile))) selected.Remove(formMain.CurrentProfile); // Ctrl+クリックで外した現在の行は動かさない
+
+        var items = table.Rows.Cast<DataRow>().Select(r => r.ItemArray).ToArray();
+        var order = Enumerable.Range(0, items.Length).ToArray();
+        bool isSelected(int k) => selected.Contains(items[order[k]][1]);
+        if (direction < 0)
+        {
+            for (int k = 1; k < order.Length; k++)
+                if (isSelected(k) && !isSelected(k - 1))
+                    (order[k - 1], order[k]) = (order[k], order[k - 1]);
+        }
+        else
+            for (int k = order.Length - 2; k >= 0; k--)
+                if (isSelected(k) && !isSelected(k + 1))
+                    (order[k + 1], order[k]) = (order[k], order[k + 1]);
+        if (order.SequenceEqual(Enumerable.Range(0, items.Length))) return;
+
+        var current = formMain.CurrentProfile;
+        object[] left = [.. listBoxTwoProfiles1.SelectedIndices.Cast<int>().Select(k => items[k][1])], right = [.. listBoxTwoProfiles2.SelectedIndices.Cast<int>().Select(k => items[k][1])]; // 演算の欄で選んでいるもの
+        skipEvent = true;
+        bindingSourceProfile.RaiseListChangedEvents = false;
+        try
+        {
+            for (int k = 0; k < order.Length; k++)
+                if (order[k] != k)
+                    for (int c = 0; c < items[order[k]].Length; c++)
+                        table.Rows[k][c] = items[order[k]][c];
+        }
+        finally { bindingSourceProfile.RaiseListChangedEvents = true; }
+        bindingSourceProfile.ResetBindings(false);
+        int indexOf(object dp) => Enumerable.Range(0, table.Rows.Count).First(k => ReferenceEquals(table.Rows[k][1], dp));
+        bindingSourceProfile.Position = formMain.SelectedProfileIndex = indexOf(current);
+        dataGridViewProfile.ClearSelection();
+        foreach (DataGridViewRow r in dataGridViewProfile.Rows)
+            r.Selected = selected.Contains(((DataRowView)r.DataBoundItem).Row[1]);
+        foreach (var dp in left) listBoxTwoProfiles1.SetSelected(indexOf(dp), true);
+        foreach (var dp in right) listBoxTwoProfiles2.SetSelected(indexOf(dp), true);
+        skipEvent = false;
+
+        bindingSource_CurrentChanged(this, EventArgs.Empty); // 背景の参照先の欄などを、いまの並びに合わせる
+        formMain.SetDrawRangeLimit();
+        formMain.Draw();
     }
 
-    private void buttonLower_Click(object sender, EventArgs e)
-    {
-        int n = bindingSourceProfile.Position;
-        if (n < 0 || n >= dataSetProfile.DataTableProfile.Items.Count - 1) return;
-        dataSetProfile.DataTableProfile.MoveItem(n, n + 1);
-        bindingSourceProfile.Position = n + 1;
+    /// <summary>261201Cl 追加: 元の横軸の欄に、選んだときに出した値</summary>
+    private HorizontalAxisProperty loadedAxis;
 
+    /// <summary>261201Cl 追加: 2θ の補正の係数を 3 つまとめて入れ、そのプロファイル (と、背景として参照しているもの) を変換し直す</summary>
+    internal void ApplyTwoThetaOffset(DiffractionProfile2 dp, bool does, double c0, double c1, double c2)
+    {
+        (dp.DoesTwoThetaOffset, dp.TwoThetaOffsetCoeff0, dp.TwoThetaOffsetCoeff1, dp.TwoThetaOffsetCoeff2) = (does, c0, c1, c2);
+        //formMain.KeepDegreesFor([dp]); // 261201Cl 追加 // 261202Cl 変更前
+        dp.SetConvertedProfile(formMain.HorizontalAxisProperty);
+        foreach (var d in LinearProfiles.Dependents(dataSetProfile.DataTableProfile.Items, dp))
+            d.SetConvertedProfile(formMain.HorizontalAxisProperty);
+        if (ReferenceEquals(formMain.CurrentProfile, dp))
+            bindingSource_CurrentChanged(this, EventArgs.Empty); // 欄に出し、当てはめ直す
+        formMain.SetDrawRangeLimit();
+        formMain.Draw();
     }
 
     private void buttonChangeSouceXAxis_Click(object sender, EventArgs e)
@@ -330,9 +494,32 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
         if (bindingSourceProfile.Position >= 0)
         {
             DiffractionProfile2 dp = (DiffractionProfile2)((DataRowView)bindingSourceProfile.Current).Row[1];
-            dp.SrcProperty.AxisMode = xAxisUserControl.AxisMode;
-            dp.SrcProperty.EnergyTakeoffAngle = xAxisUserControl.TakeoffAngle;
-            dp.SrcProperty.WaveLength = xAxisUserControl.WaveLength;
+            //dp.SrcProperty.AxisMode = xAxisUserControl.AxisMode; // 261201Cl 変更前: 線源・線種・単位などの訂正が反映されなかった
+            //dp.SrcProperty.EnergyTakeoffAngle = xAxisUserControl.TakeoffAngle;
+            //dp.SrcProperty.WaveLength = xAxisUserControl.WaveLength;
+            // 261201Cl 変更: 選んだときに画面に出した値から、利用者が変えた項目だけを書き戻す (画面で表せない値や丸めで、触っていない項目が変わらないように)
+            var (a, b, p) = (loadedAxis, xAxisUserControl.HorizontalAxisProperty, dp.SrcProperty);
+            if (FormMain.IsNeutronEnergy(b))
+            {
+                formMain.WarnNeutronEnergy();
+                return;
+            }
+            if (a.AxisMode != b.AxisMode) p.AxisMode = b.AxisMode;
+            if (a.WaveSource != b.WaveSource) p.WaveSource = b.WaveSource;
+            if (a.WaveColor != b.WaveColor) p.WaveColor = b.WaveColor;
+            if (a.WaveLength != b.WaveLength) p.WaveLength = b.WaveLength;
+            if (a.XrayElementNumber != b.XrayElementNumber) p.XrayElementNumber = b.XrayElementNumber;
+            if (a.XrayLine != b.XrayLine) p.XrayLine = b.XrayLine;
+            if (a.ElectronAccVolatage != b.ElectronAccVolatage) p.ElectronAccVolatage = b.ElectronAccVolatage;
+            if (a.EnergyTakeoffAngle != b.EnergyTakeoffAngle) p.EnergyTakeoffAngle = b.EnergyTakeoffAngle;
+            if (a.TofAngle != b.TofAngle) p.TofAngle = b.TofAngle;
+            if (a.TofLength != b.TofLength) p.TofLength = b.TofLength;
+            if (a.TwoThetaUnit != b.TwoThetaUnit) p.TwoThetaUnit = b.TwoThetaUnit;
+            if (a.DspacingUnit != b.DspacingUnit) p.DspacingUnit = b.DspacingUnit;
+            if (a.WaveNumberUnit != b.WaveNumberUnit) p.WaveNumberUnit = b.WaveNumberUnit;
+            if (a.EnergyUnit != b.EnergyUnit) p.EnergyUnit = b.EnergyUnit;
+            if (a.TofTimeUnit != b.TofTimeUnit) p.TofTimeUnit = b.TofTimeUnit;
+            (dp.SrcProperty, loadedAxis) = (p, b);
             dp.ExposureTime = numericBoxExposureTime.Value;
 
             formMain.horizontalAxisUserControl_AxisPropertyChanged();
@@ -342,6 +529,11 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
     private void dataGridViewProfile_CellClick(object sender, DataGridViewCellEventArgs e)
     {
         textBoxComment.Enabled = e.RowIndex >= 0;//コメント欄を有効にするかどうか
+        if ((ModifierKeys & (Keys.Control | Keys.Shift)) != 0) // 261201Cl 追加: 複数を選ぶクリックでは、チェックを変えない
+        {
+            formMain.SelectedProfileIndex = bindingSourceProfile.Position;
+            return;
+        }
         formMain.dataGridViewProfiles_CellClick(sender, e);
     }
 
@@ -384,6 +576,14 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
             checkBoxBackgroundSubtraction.Checked = flowLayoutPanelBackgroundSubtraction.Visible = dp.SubtractBackground;
             radioButtonBagkgroundBSpline.Checked = flowLayoutPanelBackgroundBSpline.Enabled = dp.BgMode == BackgroundMode.BSplineCurve;
             radioButtonBackgroundReferrence.Checked = flowLayoutPanelBackgroundReferrence.Enabled = dp.BgMode == BackgroundMode.ReferrenceProfile;
+            // 261201Cl 追加: 参照先と倍率も、選んだプロファイルのものを画面に出す (一覧に無い参照 (pdi2 に保存されたもの) のときは、空欄にする)
+            if (dp.BackgroundReferrenceProfile != null)
+                comboBoxBackgroundReferrence.SelectedIndex = -1;
+            if (dp.BackgroundReferrenceProfile != null)
+                for (int i = 0; i < dataSetProfile.DataTableProfile.Rows.Count && i < comboBoxBackgroundReferrence.Items.Count; i++)
+                    if (ReferenceEquals(((DiffractionProfile2)dataSetProfile.DataTableProfile.Rows[i][1]).Profile, dp.BackgroundReferrenceProfile))
+                        comboBoxBackgroundReferrence.SelectedIndex = i;
+            numericBoxBackgroundReferrenceScale.Value = dp.BackgroundReferrenceScale;
 
             //FFT関連
             checkBoxBandPassFilter.Checked = flowLayoutPanelBandPassFilter.Visible = dp.DoesBandpassFilter;
@@ -428,14 +628,16 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
             numericBoxExposureTime.Value = dp.ExposureTime;
 
             //横軸関連
-            xAxisUserControl.AxisMode = dp.SrcProperty.AxisMode;
-            xAxisUserControl.WaveSource = dp.SrcProperty.WaveSource;
-            xAxisUserControl.WaveColor = dp.SrcProperty.WaveColor;
-            xAxisUserControl.XrayNumber = dp.SrcProperty.XrayElementNumber;
-            xAxisUserControl.XrayLine = dp.SrcProperty.XrayLine;
-            if (dp.SrcProperty.XrayElementNumber == 0)
-                xAxisUserControl.WaveLength = dp.SrcProperty.WaveLength;
-            xAxisUserControl.TakeoffAngle = dp.SrcProperty.EnergyTakeoffAngle;
+            //xAxisUserControl.AxisMode = dp.SrcProperty.AxisMode;
+            //xAxisUserControl.WaveSource = dp.SrcProperty.WaveSource;
+            //xAxisUserControl.WaveColor = dp.SrcProperty.WaveColor;
+            //xAxisUserControl.XrayNumber = dp.SrcProperty.XrayElementNumber;
+            //xAxisUserControl.XrayLine = dp.SrcProperty.XrayLine;
+            //if (dp.SrcProperty.XrayElementNumber == 0)
+            //    xAxisUserControl.WaveLength = dp.SrcProperty.WaveLength;
+            //xAxisUserControl.TakeoffAngle = dp.SrcProperty.EnergyTakeoffAngle; // 261201Cl 変更前 (ここまで): 単位・TOF の角度と距離などが、前に選んだ測定のまま残った
+            xAxisUserControl.HorizontalAxisProperty = dp.SrcProperty; // 261201Cl 変更
+            loadedAxis = xAxisUserControl.HorizontalAxisProperty;
 
             //   if(xAxisUserControl.WaveSource== WaveSource.Xray && xAxisUserControl.XrayWaveSourceElementNumber!=0 && xAxisUserControl.XrayWaveSourceLine == XrayLine.Ka)
             //       numericBoxKalpha1.Value = 
@@ -555,6 +757,49 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
 
         var p = new Profile();
 
+        // 261201Cl 変更: 演算は、リニアの強度に変換した複製で行う (結果は追加のときに画面の設定で変換される。以前は対数表示のとき、対数の値どうしを演算していた)。
+        //   背景に他のプロファイルを参照しているものは参照先から順に変換し、参照が循環しているときは演算しない
+        var selected = listBoxTwoProfiles1.SelectedIndices.Cast<int>().Concat(radioButtonTwoProfiles.Checked ? listBoxTwoProfiles2.SelectedIndices.Cast<int>() : [])
+            .Distinct().Select(i => (DiffractionProfile2)dataSetProfile.DataTableProfile.Rows[i][1]).ToArray();
+        if (!LinearProfiles.TryCreate(dataSetProfile.DataTableProfile.Items, selected, formMain.HorizontalAxisProperty, out var linear, out var reason))
+        {
+            MessageBox.Show(this, reason, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        if (!calculateProfiles(p, linear)) return;
+
+        var output = new DiffractionProfile2
+        {
+            SourceProfile = p,
+            Name = textBoxOutputFilename.Text,
+            ColorARGB = c.ToArgb(),
+
+        };
+
+        //output.SrcProperty.WaveSource = formMain.WaveSource;
+        //output.SrcProperty.WaveColor = formMain.WaveColor;
+        //output.SrcProperty.AxisMode = formMain.AxisMode;
+        //output.SrcProperty.XrayElementNumber = formMain.XraySourceElementNumber;
+        //output.SrcProperty.XrayLine = formMain.XraySourceLine;
+        //output.SrcProperty.WaveLength = formMain.WaveLength;
+        //output.SrcProperty.EnergyTakeoffAngle = formMain.TakeoffAngle;
+        //output.SrcProperty.TofAngle = formMain.TakeoffAngle;
+        //output.SrcProperty.TofLength = formMain.TofLength;
+        output.SrcProperty = formMain.HorizontalAxisProperty;
+
+        formMain.AddProfileToCheckedListBox(output, true, true);
+
+        // 260712Cl 記法近代化: try/catch+Convert.ToInt32 → int.TryParse (例外を制御フローに使わない)
+        if (textBoxOutputFilename.Text.Length >= 2 && int.TryParse(textBoxOutputFilename.Text[^2..], out var seqNo)) //260712Cl 旧: out var n (同メソッド内の誤差計算ループの n と衝突するため改名)
+            textBoxOutputFilename.Text = $"{textBoxOutputFilename.Text[..^2]}{seqNo + 1:00}";
+    }
+
+    /// <summary>261201Cl 追加: 誤差を使えるか。誤差が強度と対になっていないもの、全部 0 のもの (誤差の無い測定から作られたもの) は、誤差が無いとみなす</summary>
+    private static bool HasErrors(Profile p) => p.Err.Count == p.Pt.Count && p.Err.Any(e => e.Y > 0);
+
+    /// <summary>261201Cl 追加: buttonCalculate_Click から分けた演算の本体。演算に使うプロファイルは linear (リニアの強度の複製) から取る。演算できないときは false</summary>
+    private bool calculateProfiles(Profile p, Dictionary<DiffractionProfile2, DiffractionProfile2> linear)
+    {
         if (radioButtonAverage.Checked && listBoxTwoProfiles1.SelectedIndices.Count >= 1)
         {
             var baseIndex = -1; // 261124Cl 変更: 旧 0 (点の無いプロファイルを基準に選ぶと Pt[^1] で例外)
@@ -562,7 +807,7 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
             var dp = new DiffractionProfile2[listBoxTwoProfiles1.SelectedIndices.Count];
             for (int i = 0; i < listBoxTwoProfiles1.SelectedIndices.Count; i++)
             {
-                dp[i] = (DiffractionProfile2)dataSetProfile.DataTableProfile.Rows[listBoxTwoProfiles1.SelectedIndices[i]][1];
+                dp[i] = linear[(DiffractionProfile2)dataSetProfile.DataTableProfile.Rows[listBoxTwoProfiles1.SelectedIndices[i]][1]];
                 if (dp[i].Profile.Pt.Count == 0) continue; // 261124Cl 追加: 点の無いプロファイルは基準にしない
                 if (max < dp[i].Profile.Pt[^1].X - dp[i].Profile.Pt[0].X)
                 {
@@ -570,7 +815,8 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
                     baseIndex = i;
                 }
             }
-            if (baseIndex < 0) return; // 261124Cl 追加: 選んだプロファイルがどれも空
+            //if (baseIndex < 0) return; // 261201Cl 変更前
+            if (baseIndex < 0) return false; // 261201Cl ← 261124Cl 追加: 選んだプロファイルがどれも空
             // 261124Cl 変更前: 各出力点ごとに GetValue と GetErr で入力列を線形探索していた (P 本 × N 点で最悪 O(PN²))。
             //   誤差は err != 0 で数えていたので NaN も足していた
             //p.Pt.Capacity = p.Err.Capacity = dp[baseIndex].Profile.Pt.Count; //260712Cl 初期容量指定 (数万点のList再割当てを抑制)
@@ -604,13 +850,16 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
             var sum = new double[xs.Length];
             var errSq = new double[xs.Length];
             var errN = new int[xs.Length];
+            static bool inRange(Profile q, double x) => q.Pt.Count > 0 && x >= q.Pt[0].X && x <= q.Pt[^1].X; // 261201Cl 追加: 測った範囲の外では、共有の補間が端の誤差を返す
             for (int i = 0; i < dp.Length; i++)
             {
                 var (values, errors) = dp[i].Profile.GetValuesAndErrors(xs);
+                var hasErr = HasErrors(dp[i].Profile); // 261201Cl 追加
                 for (int j = 0; j < xs.Length; j++)
                 {
                     sum[j] += values[j] / dp.Length;
-                    if (double.IsFinite(errors[j]) && errors[j] != 0) // NaN の σ (測っていない点) は数えない
+                    //if (double.IsFinite(errors[j]) && errors[j] != 0) // NaN の σ (測っていない点) は数えない // 261201Cl 変更前: 実測の 0 も数えず、欠測が混じると、測ったものだけの誤差になっていた
+                    if (hasErr && double.IsFinite(errors[j]) && errors[j] >= 0 && inRange(dp[i].Profile, xs[j])) // 261201Cl 変更
                     {
                         errSq[j] += errors[j] * errors[j];
                         errN[j]++;
@@ -621,7 +870,8 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
             for (int j = 0; j < xs.Length; j++)
             {
                 p.Pt.Add(new PointD(xs[j], sum[j]));
-                p.Err.Add(new PointD(xs[j], errN[j] != 0 ? Math.Sqrt(errSq[j]) / errN[j] : 0));
+                //p.Err.Add(new PointD(xs[j], errN[j] != 0 ? Math.Sqrt(errSq[j]) / errN[j] : 0)); // 261201Cl 変更前: 誤差が無いのに 0 (誤差が無限に小さい) と書いていた
+                p.Err.Add(new PointD(xs[j], errN[j] == dp.Length ? Math.Sqrt(errSq[j]) / dp.Length : double.NaN)); // 261201Cl 変更: 全部の測定に誤差がある点だけ (1 本でも欠測なら、平均の誤差も欠測)
             }
         }
         else if (radioButtonTwoProfiles.Checked
@@ -630,13 +880,15 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
         {
             // 260712Cl 記法近代化: 配列初期化子 → コレクション式
             DiffractionProfile2[] dp = [
-                (DiffractionProfile2)dataSetProfile.DataTableProfile.Rows[listBoxTwoProfiles1.SelectedIndex][1],
-                (DiffractionProfile2)dataSetProfile.DataTableProfile.Rows[listBoxTwoProfiles2.SelectedIndex][1]];
+                linear[(DiffractionProfile2)dataSetProfile.DataTableProfile.Rows[listBoxTwoProfiles1.SelectedIndex][1]],
+                linear[(DiffractionProfile2)dataSetProfile.DataTableProfile.Rows[listBoxTwoProfiles2.SelectedIndex][1]]];
 
+            bool hasErr0 = HasErrors(dp[0].Profile), hasErr = HasErrors(dp[1].Profile); // 261201Cl 追加
             for (int j = 0; j < dp[0].Profile.Pt.Count; j++)
             {
                 p.Pt.Add(new PointD(dp[0].Profile.Pt[j].X, dp[0].Profile.Pt[j].Y));//参照渡しを避けるため
-                p.Err.Add(new PointD(dp[0].Profile.Pt[j].X, j < dp[0].Profile.Err.Count ? dp[0].Profile.Err[j].Y : 0));
+                //p.Err.Add(new PointD(dp[0].Profile.Pt[j].X, j < dp[0].Profile.Err.Count ? dp[0].Profile.Err[j].Y : 0)); // 261201Cl 変更前
+                p.Err.Add(new PointD(dp[0].Profile.Pt[j].X, hasErr0 ? dp[0].Profile.Err[j].Y : double.NaN)); // 261201Cl 変更: 誤差が無いときは欠測 (GSAS などで、誤差 0 の測定値として扱われないように)
             }
 
             #region 261111Cl 変更前
@@ -690,23 +942,24 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
             // (2) 割り算で RemoveAt した後に j-- が無く、次の点を飛ばしていた (3) ラジオボタンの状態をループの外で読む
             bool isAddition = radioButtonAddition.Checked, isSubtraction = radioButtonSubtraction.Checked,
                 isMultiplication = radioButtonMutiplication.Checked, isDivision = radioButtonDivision.Checked;
+            double getErr(double x) => hasErr && x >= dp[1].Profile.Pt[0].X && x <= dp[1].Profile.Pt[^1].X ? dp[1].Profile.GetErr(x) : double.NaN; // 261201Cl 追加 (測った範囲の外も、誤差なしとする)
             for (int j = 0; j < p.Pt.Count; j++)
                 if (isAddition)//足し算
                 {
                     p.Pt[j] = new PointD(p.Pt[j].X, p.Pt[j].Y + dp[1].Profile.GetValue(p.Pt[j].X, 1, 0));
-                    double err1 = p.Err[j].Y, err2 = dp[1].Profile.GetErr(p.Pt[j].X);
+                    double err1 = p.Err[j].Y, err2 = getErr(p.Pt[j].X); // 261201Cl ← dp[1].Profile.GetErr
                     p.Err[j] = new PointD(p.Err[j].X, Math.Sqrt(err1 * err1 + err2 * err2));
                 }
                 else if (isSubtraction)//引き算
                 {
                     p.Pt[j] = new PointD(p.Pt[j].X, p.Pt[j].Y - dp[1].Profile.GetValue(p.Pt[j].X, 1, 0));
-                    double err1 = p.Err[j].Y, err2 = dp[1].Profile.GetErr(p.Pt[j].X);
+                    double err1 = p.Err[j].Y, err2 = getErr(p.Pt[j].X); // 261201Cl ← dp[1].Profile.GetErr
                     p.Err[j] = new PointD(p.Err[j].X, Math.Sqrt(err1 * err1 + err2 * err2));
                 }
                 else if (isMultiplication)//掛け算
                 {
                     double x = p.Pt[j].Y, y = dp[1].Profile.GetValue(p.Pt[j].X, 1, 0);
-                    double sx = p.Err[j].Y, sy = dp[1].Profile.GetErr(p.Pt[j].X);
+                    double sx = p.Err[j].Y, sy = getErr(p.Pt[j].X); // 261201Cl ← dp[1].Profile.GetErr
                     p.Pt[j] = new PointD(p.Pt[j].X, x * y);
                     p.Err[j] = new PointD(p.Err[j].X, Math.Sqrt(y * sx * (y * sx) + x * sy * (x * sy)));
                 }
@@ -722,7 +975,7 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
                     else
                     {
                         double z = p.Pt[j].Y / y;
-                        double sx = p.Err[j].Y, sy = dp[1].Profile.GetErr(p.Pt[j].X);
+                        double sx = p.Err[j].Y, sy = getErr(p.Pt[j].X); // 261201Cl ← dp[1].Profile.GetErr
                         p.Pt[j] = new PointD(p.Pt[j].X, z);
                         p.Err[j] = new PointD(p.Err[j].X, Math.Sqrt(sx * sx + z * sy * (z * sy)) / Math.Abs(y));
                     }
@@ -730,11 +983,13 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
         }
         else if (radioButtonProfileAndValue.Checked && listBoxTwoProfiles1.SelectedIndex >= 0)
         {
-            var dp = (DiffractionProfile2)dataSetProfile.DataTableProfile.Rows[listBoxTwoProfiles1.SelectedIndex][1];
+            var dp = linear[(DiffractionProfile2)dataSetProfile.DataTableProfile.Rows[listBoxTwoProfiles1.SelectedIndex][1]];
+            var hasErr = HasErrors(dp.Profile); // 261201Cl 追加
             for (int j = 0; j < dp.Profile.Pt.Count; j++)
             {
                 p.Pt.Add(new PointD(dp.Profile.Pt[j].X, dp.Profile.Pt[j].Y));//参照渡しを避けるため
-                p.Err.Add(new PointD(dp.Profile.Pt[j].X, j < dp.Profile.Err.Count ? dp.Profile.Err[j].Y : 0));
+                //p.Err.Add(new PointD(dp.Profile.Pt[j].X, j < dp.Profile.Err.Count ? dp.Profile.Err[j].Y : 0)); // 261201Cl 変更前
+                p.Err.Add(new PointD(dp.Profile.Pt[j].X, hasErr ? dp.Profile.Err[j].Y : double.NaN)); // 261201Cl 変更
             }
 
             //for (int j = 0; j < p.Pt.Count; j++)
@@ -757,36 +1012,13 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
                 else if (isMultiplication)
                 {
                     p.Pt[j] = new PointD(p.Pt[j].X, p.Pt[j].Y * targetValue);
-                    p.Err[j] = new PointD(p.Err[j].X, p.Err[j].Y * targetValue);
+                    p.Err[j] = new PointD(p.Err[j].X, p.Err[j].Y * Math.Abs(targetValue)); // 261201Cl 絶対値に変更: 負の数を掛けると誤差が負になった
                 }
         }
         else
-            return;
+            return false;
 
-        var output = new DiffractionProfile2
-        {
-            SourceProfile = p,
-            Name = textBoxOutputFilename.Text,
-            ColorARGB = c.ToArgb(),
-
-        };
-
-        //output.SrcProperty.WaveSource = formMain.WaveSource;
-        //output.SrcProperty.WaveColor = formMain.WaveColor;
-        //output.SrcProperty.AxisMode = formMain.AxisMode;
-        //output.SrcProperty.XrayElementNumber = formMain.XraySourceElementNumber;
-        //output.SrcProperty.XrayLine = formMain.XraySourceLine;
-        //output.SrcProperty.WaveLength = formMain.WaveLength;
-        //output.SrcProperty.EnergyTakeoffAngle = formMain.TakeoffAngle;
-        //output.SrcProperty.TofAngle = formMain.TakeoffAngle;
-        //output.SrcProperty.TofLength = formMain.TofLength;
-        output.SrcProperty = formMain.HorizontalAxisProperty;
-
-        formMain.AddProfileToCheckedListBox(output, true, true);
-
-        // 260712Cl 記法近代化: try/catch+Convert.ToInt32 → int.TryParse (例外を制御フローに使わない)
-        if (textBoxOutputFilename.Text.Length >= 2 && int.TryParse(textBoxOutputFilename.Text[^2..], out var seqNo)) //260712Cl 旧: out var n (同メソッド内の誤差計算ループの n と衝突するため改名)
-            textBoxOutputFilename.Text = $"{textBoxOutputFilename.Text[..^2]}{seqNo + 1:00}";
+        return true;
     }
 
     #region マスク関連
@@ -961,6 +1193,16 @@ public partial class FormProfileSetting : FormBase //260604Cl Form→FormBase (F
     private void buttonTwoThetaOffsetReset_Click(object sender, EventArgs e)
         => TwoThetaOffsetCoeff0 = TwoThetaOffsetCoeff1 = TwoThetaOffsetCoeff2 = 0;
 
-    private void dataGridViewProfile_KeyDown(object sender, KeyEventArgs e) => formMain.dataGridViewProfiles_KeyDown(sender, e);
+    //private void dataGridViewProfile_KeyDown(object sender, KeyEventArgs e) => formMain.dataGridViewProfiles_KeyDown(sender, e); // 261201Cl 変更前
+    private void dataGridViewProfile_KeyDown(object sender, KeyEventArgs e) // 261201Cl 変更: 複数の選択 (Shift+上下、Ctrl+A) は一覧に任せ、Alt+上下で選んだものを動かす
+    {
+        if (e.Alt && e.KeyCode is Keys.Up or Keys.Down)
+        {
+            MoveSelectedProfiles(e.KeyCode == Keys.Up ? -1 : 1);
+            e.Handled = true;
+        }
+        else if (!(e.Shift && e.KeyCode is Keys.Up or Keys.Down || e.Control && e.KeyCode == Keys.A))
+            formMain.dataGridViewProfiles_KeyDown(sender, e);
+    }
 
 }

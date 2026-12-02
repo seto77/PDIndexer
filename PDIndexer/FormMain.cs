@@ -42,6 +42,18 @@ public partial record struct FileProperty
     [MemoryPackConstructor]
     public FileProperty()
     { }
+
+    /// <summary>261201Cl 追加: 横軸の種類・線源と、その横軸で使う単位が、決められた値のどれかであるか (壊れた設定の値を使わないため。使っていない単位は問わない)</summary>
+    public static bool IsDefined(HorizontalAxisProperty p)
+        => Enum.IsDefined(p.AxisMode) && Enum.IsDefined(p.WaveSource) && Enum.IsDefined(p.WaveColor) && p.AxisMode switch
+        {
+            HorizontalAxis.Angle => Enum.IsDefined(p.TwoThetaUnit),
+            HorizontalAxis.d => p.DspacingUnit is LengthUnitEnum.Angstrom or LengthUnitEnum.NanoMeter,
+            HorizontalAxis.WaveNumber => p.WaveNumberUnit is LengthUnitEnum.AngstromInverse or LengthUnitEnum.NanoMeterInverse,
+            HorizontalAxis.EnergyXray or HorizontalAxis.EnergyElectron or HorizontalAxis.EnergyNeutron => p.EnergyUnit is EnergyUnitEnum.eV or EnergyUnitEnum.KeV or EnergyUnitEnum.MeV,
+            HorizontalAxis.NeutronTOF => Enum.IsDefined(p.TofTimeUnit),
+            _ => true
+        };
 }
 #endregion
 
@@ -76,12 +88,16 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
     public FormSequentialAnalysis formSequentialAnalysis;
     public FormMacro FormMacro;
     public FormTwoThetaCalibration formTwoThetaCalibration;
+    public FormPhaseFinder formPhaseFinder; // 261201Cl 追加 (試作)
 
 
     Crystallography.Controls.CommonDialog initialDialog;
 
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public FileProperty[] FileProperties { get; set; } = new FileProperty[Enum.GetValues<FileType>().Length];
+
+    /// <summary>261201Cl 追加: nxs の検出器ごとの係数・有効/無効・低エネルギー側の閾値・較正履歴</summary>
+    public EdxSettings EdxSettings { get; set; } = new();
 
     public bool BackGroundPointSelectMode { get; set; } = false;
     public int[] SelectedMaskingBoundaryIndex { set; get; } = [-1, -1];
@@ -177,6 +193,7 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
     {
         set
         {
+            if (!FileProperty.IsDefined(value)) return; // 261201Cl 追加: 壊れた設定などで範囲外の値が来たら、いまの値を保つ
             if (value != HorizontalAxisProperty)
                 horizontalAxisUserControl.HorizontalAxisProperty = value;
         }
@@ -526,7 +543,14 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         get => formSequentialAnalysis.textBoxDirectory.Text;
         set => formSequentialAnalysis.textBoxDirectory.Text = value;
     }
-    public void RunSequentialAnalysis() => formSequentialAnalysis.buttonExecute.PerformClick();
+    //public void RunSequentialAnalysis() => formSequentialAnalysis.buttonExecute.PerformClick(); // 261201Cl 変更前: 実行できなかったときも、前回の表が今回の結果として読めた
+    public void RunSequentialAnalysis() // 261201Cl 変更: 実行できなかったときは、マクロをそこで止める
+    {
+        formSequentialAnalysis.Completed = false;
+        formSequentialAnalysis.buttonExecute.PerformClick();
+        if (!formSequentialAnalysis.Completed)
+            throw new InvalidOperationException("The sequential analysis was not completed.");
+    }
     public string GetSequentialCsv(int index) => formSequentialAnalysis.GetText(true, index);
 
     public bool SeqAutoSaveTwoTheta      { get => formSequentialAnalysis.checkBoxAutoSaveTwoTheta.Checked; set => formSequentialAnalysis.checkBoxAutoSaveTwoTheta.Checked = value; }
@@ -579,6 +603,103 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
     #endregion
 
     #region クリップボードおよびディレクトリの監視
+    /// <summary>261201Cl 追加: 逐次解析の間に届いたもの (解析の対象が途中で入れ替わらないように、終わってから処理する)</summary>
+    private readonly Queue<(byte[] Bytes, byte[] MacroTrigger)> clipboardQueue = new();
+
+    private bool receiving; // 261201Cl 追加: 届いたものを処理している途中か (途中で次が届いても、混ざらないように順に処理する)
+
+    /// <summary>261201Cl 追加: 届いたものを、届いた順に 1 つずつ処理する。逐次解析の間は処理しない (解析が終わったときに呼ばれる)</summary>
+    internal void ProcessClipboardQueue()
+    {
+        while (clipboardQueue.Count > 0 && !receiving && formSequentialAnalysis is not { Running: true } && !IsDisposed)
+        {
+            var (bytes, macroTrigger) = clipboardQueue.Dequeue();
+            receiving = macroTrigger == null; // マクロは長く動くことがあるので、その間に届いたものも受け取る
+            try { ApplyClipboard(bytes, macroTrigger); }
+            catch { MessageBox.Show(PdiText.ClipboardFail); }
+            finally { receiving = false; }
+        }
+    }
+
+    /// <summary>261201Cl 追加 (WndProc から分けた): クリップボードで届いた、プロファイル・結晶 (bytes) かマクロの実行の指示 (macroTrigger) を処理する</summary>
+    private void ReceiveClipboard(byte[] bytes, byte[] macroTrigger)
+    {
+        clipboardQueue.Enqueue((bytes, macroTrigger));
+        ProcessClipboardQueue();
+    }
+
+    private void ApplyClipboard(byte[] bytes, byte[] macroTrigger)
+    {
+        if (bytes != null)
+        {
+            //先頭バイトで判定
+            //DiffractionProfile2[]配列の時
+            if (bytes[0] == DiffractionProfile2.ID)
+            {
+                var dp = MemoryPackEx.Deserialize<DiffractionProfile2[]>(bytes[1..]);
+
+                if (dp != null && dp.Length >= 1)
+                {
+                    if (dp[0].Name != null && dp[0].Name.EndsWith("whole"))
+                    {
+                        radioButtonMultiProfileMode.Checked = false;
+                        radioButtonMultiProfileMode_CheckChanged(new object(), new EventArgs());
+                        AddProfileToCheckedListBox(dp[0], true, true);
+                        radioButtonMultiProfileMode.Checked = true;
+                        radioButtonMultiProfileMode_CheckChanged(new object(), new EventArgs());
+                        for (int i = 1; i < dp.Length; i++)
+                            AddProfileToCheckedListBox(dp[i], false, true);
+                        bindingSourceProfile.Position = 0;
+                    }
+                    else
+                    {
+                        if (dp.Length == 1)
+                            AddProfileToCheckedListBox(dp[0], true, true);
+                        else
+                        {
+                            skipAxisPropertyChangedEvent = true;
+                            try // 261201Cl 追加: 途中で例外になっても、軸の変更のイベントを止めたままにしない
+                            {
+                                for (int i = 0; i < dp.Length - 1; i++)
+                                    AddProfileToCheckedListBox(dp[i], false, false);
+                            }
+                            finally { skipAxisPropertyChangedEvent = false; }
+                            AddProfileToCheckedListBox(dp[^1], false, true);
+                            horizontalAxisUserControl_AxisPropertyChanged();
+                        }
+                    }
+                }
+
+            }
+            //Crystal2クラスの時
+            //else if (bytes[0] == Crystal2.ID && formCrystal.Visible)
+            // 261111Cl 変更: 自分 (CrystalControl の「他のソフトへ送る」/原子位置検索) が送った結晶を受け取って置き換えない (ReciPro の 261105Cl 監査 #23 と同じ)
+            else if (bytes[0] == Crystal2.ID && formCrystal.Visible
+                && !(CrystalControl.LastSentToClipboard is { } sentByControl && bytes.AsSpan().SequenceEqual(sentByControl))
+                && !(FormAtomicPositionFinder.LastSentToClipboard is { } sentByFinder && bytes.AsSpan().SequenceEqual(sentByFinder)))
+            {
+                //var c2 = Crystal2.Deserialize(bytes[1..]); // 261202Cl 変更前
+                //formCrystal.crystalControl.Crystal = Crystal2.GetCrystal(c2);
+                if (Crystal2.Deserialize(bytes[1..]) is { } c2 && Crystal2.GetCrystal(c2) is { } received) // 261202Cl 変更: 版の違う相手が送った結晶は読めない (null)
+                    formCrystal.crystalControl.Crystal = received;
+            }
+        }
+        else
+        {
+            var trigger = macroTrigger != null ? MacroTrigger.Deserialize(macroTrigger) : null;
+
+            if (trigger != null && trigger.Target == "PDI")
+            {
+                macro.Obj = trigger.Obj;
+                FormMacro.Visible = true;
+                if (string.IsNullOrEmpty(trigger.MacroName))
+                    FormMacro.RunMacro(trigger.Debug);
+                else
+                    FormMacro.RunMacroName(trigger.MacroName, trigger.Debug);
+            }
+        }
+    }
+
     protected override void WndProc(ref Message msg)
     {
         switch (msg.Msg)
@@ -591,58 +712,10 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                     {
                         try
                         {
-                            if (Clipboard.GetDataObject().GetDataPresent(typeof(byte[])))
-                            {
-                                var dataObject = Clipboard.GetDataObject();
-                                var bytes = (byte[])dataObject.GetData(typeof(byte[]));
-
-                                //先頭バイトで判定
-                                //DiffractionProfile2[]配列の時
-                                if (bytes[0] == DiffractionProfile2.ID)
-                                {
-                                    var dp = MemoryPackEx.Deserialize<DiffractionProfile2[]>(bytes[1..]);
-
-                                    if (dp != null && dp.Length >= 1)
-                                    {
-                                        if (dp[0].Name != null && dp[0].Name.EndsWith("whole"))
-                                        {
-                                            radioButtonMultiProfileMode.Checked = false;
-                                            radioButtonMultiProfileMode_CheckChanged(new object(), new EventArgs());
-                                            AddProfileToCheckedListBox(dp[0], true, true);
-                                            radioButtonMultiProfileMode.Checked = true;
-                                            radioButtonMultiProfileMode_CheckChanged(new object(), new EventArgs());
-                                            for (int i = 1; i < dp.Length; i++)
-                                                AddProfileToCheckedListBox(dp[i], false, true);
-                                            bindingSourceProfile.Position = 0;
-                                        }
-                                        else
-                                        {
-                                            if (dp.Length == 1)
-                                                AddProfileToCheckedListBox(dp[0], true, true);
-                                            else
-                                            {
-                                                skipAxisPropertyChangedEvent = true;
-                                                for (int i = 0; i < dp.Length - 1; i++)
-                                                    AddProfileToCheckedListBox(dp[i], false, false);
-                                                skipAxisPropertyChangedEvent = false;
-                                                AddProfileToCheckedListBox(dp[^1], false, true);
-                                                horizontalAxisUserControl_AxisPropertyChanged();
-                                            }
-                                        }
-                                    }
-
-                                }
-                                //Crystal2クラスの時
-                                //else if (bytes[0] == Crystal2.ID && formCrystal.Visible)
-                                // 261111Cl 変更: 自分 (CrystalControl の「他のソフトへ送る」/原子位置検索) が送った結晶を受け取って置き換えない (ReciPro の 261105Cl 監査 #23 と同じ)
-                                else if (bytes[0] == Crystal2.ID && formCrystal.Visible
-                                    && !(CrystalControl.LastSentToClipboard is { } sentByControl && bytes.AsSpan().SequenceEqual(sentByControl))
-                                    && !(FormAtomicPositionFinder.LastSentToClipboard is { } sentByFinder && bytes.AsSpan().SequenceEqual(sentByFinder)))
-                                {
-                                    var c2 = Crystal2.Deserialize(bytes[1..]);
-                                    formCrystal.crystalControl.Crystal = Crystal2.GetCrystal(c2);
-                                }
-                            }
+                            // 261201Cl 変更: 受け取ったものの処理を ReceiveClipboard に分けた (逐次解析の間に届いたものは、終わってから処理する)
+                            var data = Clipboard.GetDataObject();
+                            if (data.GetDataPresent(typeof(byte[])))
+                                ReceiveClipboard((byte[])data.GetData(typeof(byte[])), null);
                             // 260414Cl MacroTrigger 受信
                             // 旧版: (MacroTrigger)Clipboard.GetData(typeof(MacroTrigger)) で
                             //       直接インスタンスを受け取っていたが、.NET 9 以降は
@@ -651,22 +724,8 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                             //       自身を JSON シリアライズして byte[] として登録する。
                             //       受信側は byte[] を取り出して Deserialize で復元する。
                             //       IPAnalyzer 側の送信コードは無変更のまま動作する。
-                            else if (Clipboard.GetDataObject().GetDataPresent(typeof(MacroTrigger)))
-                            {
-                                var trigger = Clipboard.GetDataObject().GetData(typeof(MacroTrigger)) is byte[] json
-                                    ? MacroTrigger.Deserialize(json)
-                                    : null;
-
-                                if (trigger != null && trigger.Target == "PDI")
-                                {
-                                    macro.Obj = trigger.Obj;
-                                    FormMacro.Visible = true;
-                                    if (string.IsNullOrEmpty(trigger.MacroName))
-                                        FormMacro.RunMacro(trigger.Debug);
-                                    else
-                                        FormMacro.RunMacroName(trigger.MacroName, trigger.Debug);
-                                }
-                            }
+                            else if (data.GetDataPresent(typeof(MacroTrigger)))
+                                ReceiveClipboard(null, data.GetData(typeof(MacroTrigger)) as byte[]);
                             else if ((Clipboard.GetDataObject()).GetDataPresent(typeof(string)))
                             {
                                 if ((string)Clipboard.GetDataObject().GetData(typeof(string)) == "IPAnalyzer")
@@ -782,6 +841,7 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                 catch (DirectoryNotFoundException) { break; }
                 catch { await Task.Delay(100); }
             }
+            while (formSequentialAnalysis is { Running: true }) await Task.Delay(200); // 261201Cl 追加: 逐次解析の間は一覧を変えない (終わってから読む)
             lock (watchQueue) watchPending.Remove(path);
             if (unlocked && watchReadANewProfileToolStripMenuItem.Checked)
             {
@@ -801,12 +861,21 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         if (!DesignMode)
         {
             var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey("Software\\Crystallography\\PDIndexer");
-            try
+            //try // 261201Cl 変更前: 版が無い・読めないだけで、マクロや装置の係数も含めて設定をすべて消していた
+            //{
+            //    if (4440 > Convert.ToInt32(key.GetValue("Version", "0"))) //260712Cl no-op Replace 除去
+            //        ClearRegistry();
+            //}
+            //catch { ClearRegistry(); }
+            // 261201Cl 変更: 消すのは、4440 より前の版と分かるときだけ。消す前に写しを PDIndexer_backup に残す。版が無い・読めないときは、読める値をそのまま使う
+            // 写しを取れなかったときは消さない
+            object savedVersion = null;
+            try { savedVersion = key?.GetValue("Version"); } catch { }
+            if (int.TryParse(savedVersion?.ToString(), out var version) && version < 4440)
             {
-                if (4440 > Convert.ToInt32(key.GetValue("Version", "0"))) //260712Cl no-op Replace 除去
-                    ClearRegistry();
+                if (BackupRegistry()) ClearRegistry();
+                else suppressRegistrySave = true; // 終了時にも上書きせず、次の起動でもう一度写しを取る
             }
-            catch { ClearRegistry(); }
             Registry(Reg.Mode.Read);
         }
 
@@ -845,6 +914,9 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
     }
 
     //メインがロードされたときに実行
+    /// <summary>261201Cl 追加: 起動時に結晶リスト (default.xml) を読めず、写しも残せなかったとき true。終了時の自動保存で元のファイルを上書きしない</summary>
+    private bool suppressCrystalListAutoSave;
+
     private void FormMain_Load(object sender, System.EventArgs e)
     {
         if (DesignMode) return;
@@ -919,6 +991,10 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         initialDialog.progressBar.Value = (int)(initialDialog.progressBar.Maximum * 0.87);
         formTwoThetaCalibration = new FormTwoThetaCalibration { formMain = this, Visible = false, Owner = this };
 
+        toolStripButtonPhaseFinder.Text = PhaseFinderText.ToolStrip; // 261201Cl 追加
+        toolStripButtonPhaseFinder.ToolTipText = PhaseFinderText.ToolStripTip;
+        formPhaseFinder = new FormPhaseFinder { formMain = this, Visible = false, Owner = this }; // 261201Cl 追加 (試作)
+
 
         initialDialog.Text = "Now Loading... Initializing 'Data Converter' form.";
         formDataConverter = new FormDataConverter();
@@ -938,16 +1014,66 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
 
         //ユーザーパスにxmlファイルをコピー
         var appPath = Path.GetDirectoryName(Assembly.GetEntryAssembly().Location) + @"\";
-        if (File.Exists(appPath + "default.xml"))
-            File.Copy(appPath + "default.xml", UserAppDataPath + "initial.xml", true);
-        if (!File.Exists(UserAppDataPath + "default.xml") || new FileInfo(UserAppDataPath + "default.xml").Length < 200)
-            File.Copy(appPath + "default.xml", UserAppDataPath + "default.xml", true);
+        try // 261201Cl 追加: 置き換えられなくても起動は続ける
+        {
+            if (File.Exists(appPath + "default.xml"))
+                File.Copy(appPath + "default.xml", UserAppDataPath + "initial.xml", true);
+        }
+        catch { }
+        // 261201Cl 追加: 読めない default.xml を初期の一覧で置き換える (下の Copy・終了時の自動保存) 前に、写しを残す。残せたら (残す中身が無いときも) true
+        string unreadableListBackup = null;
+        bool backupDefaultXml()
+        {
+            if (unreadableListBackup != null) return true; // 1 回の起動で残すのは、最初の中身だけ
+            try
+            {
+                var info = new FileInfo(UserAppDataPath + "default.xml");
+                if (!info.Exists || info.Length == 0) return true;
+                if (info.Length <= 10_000_000) // 同じ中身の写しがあれば、増やさない
+                {
+                    var bytes = File.ReadAllBytes(info.FullName);
+                    foreach (var f in Directory.GetFiles(UserAppDataPath, "default_unreadable_*.xml"))
+                        if (new FileInfo(f).Length == bytes.Length && File.ReadAllBytes(f).AsSpan().SequenceEqual(bytes))
+                        {
+                            unreadableListBackup = f;
+                            return true;
+                        }
+                }
+                var name = $"{UserAppDataPath}default_unreadable_{DateTime.Now:yyyyMMddHHmmss}";
+                var backup = name + ".xml";
+                for (int n = 2; File.Exists(backup); n++)
+                    backup = $"{name}_{n}.xml";
+                if (info.Length > 10_000_000) // 大きすぎるもの (読み込みの上限を超えるもの) は、写さずに名前を変える (毎回写して容量を使わない)
+                    File.Move(info.FullName, backup);
+                else
+                    File.Copy(info.FullName, backup, false);
+                unreadableListBackup = backup;
+                return true;
+            }
+            catch { return false; }
+        }
+        bool isShort() => !File.Exists(UserAppDataPath + "default.xml") || new FileInfo(UserAppDataPath + "default.xml").Length < 200; // 261201Cl 追加
+        if (isShort())
+        {
+            //File.Copy(appPath + "default.xml", UserAppDataPath + "default.xml", true); // 261201Cl 変更前: 短いファイルを、写しの有無にかかわらず上書きしていた
+            // 261201Cl 変更: 写しを残せないときは、元のファイルに触らない (終了時の自動保存もしない)
+            try
+            {
+                if (backupDefaultXml())
+                    File.Copy(appPath + "default.xml", UserAppDataPath + "default.xml", true);
+                else
+                    suppressCrystalListAutoSave = true;
+            }
+            catch { } // 読み取り専用などで置き換えられなくても、起動は続ける (下で初期の一覧を読む)
+        }
 
         if (File.Exists(UserAppDataPath + "PDIndexerSetup.msi")) //260712Cl バグ修正: 旧 !File.Exists (条件反転で「存在しない時だけ削除」=デッドコード。残留インストーラが削除されなかった)
             File.Delete(UserAppDataPath + "PDIndexerSetup.msi");
 
         //StdDbをコピー
-        File.Copy(appPath + "AMCSD.cdb3", UserAppDataPath + "AMCSD.cdb3", true);
+        //try { File.Copy(appPath + "AMCSD.cdb3", UserAppDataPath + "AMCSD.cdb3", true); } // 261201Cl try を追加: 写せなくても起動は続ける // 261202Cl 変更前
+        try { File.Copy(appPath + "AMCSD.cdb4", UserAppDataPath + "AMCSD.cdb4", true); } // 261202Cl 変更 (cdb4)
+        catch { }
 
         //UserAppDataPathに空フォルダがあったら削除
         foreach (var dir in Directory.GetDirectories(UserAppDataPath))
@@ -956,20 +1082,58 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
 
 
         //結晶ファイル読み込み
-        try
+        // 261201Cl 追加: 自動保存の設定は Registry(Read) (この後) で復元されるので、どちらのファイルを読むかを決める前に、この値だけ先に復元する
+        using (var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey("Software\\Crystallography\\PDIndexer"))
+            if (key != null)
+                Reg.RW(key, Reg.Mode.Read, () => automaticallySaveTheCrystalListToolStripMenuItem.Checked);
+        bool autoSave = automaticallySaveTheCrystalListToolStripMenuItem.Checked; // 261201Cl 追加
+        //try // 261201Cl 変更前
+        //{
+        //    if (autoSave)
+        //        readCrystal(UserAppDataPath + "default.Xml", false, true);
+        //    else
+        //        readCrystal(UserAppDataPath + "initial.Xml", false, true);
+        //
+        //    if (bindingSourceCrystal.Count is 0) //260317Cl == 0 → is 0
+        //        readCrystal(UserAppDataPath + "initial.Xml", false, true);
+        //}
+        //catch
+        //{
+        //    readCrystal(UserAppDataPath + "initial.Xml", false, true);
+        //}
+        // 261201Cl 変更: 保存された一覧を読めないときは、写しを残してから初期の一覧を読む。写しを残せなければ、終了時の自動保存で元のファイルを上書きしない
+        bool tryRead(string name)
         {
-            if (automaticallySaveTheCrystalListToolStripMenuItem.Checked)
-                readCrystal(UserAppDataPath + "default.Xml", false, true);
-            else
-                readCrystal(UserAppDataPath + "initial.Xml", false, true);
-
-            if (bindingSourceCrystal.Count is 0) //260317Cl == 0 → is 0
-                readCrystal(UserAppDataPath + "initial.Xml", false, true);
+            try { readCrystal(UserAppDataPath + name, false, true); return bindingSourceCrystal.Count > 0; }
+            catch { return false; }
         }
-        catch
+        var listRead = tryRead(autoSave ? "default.Xml" : "initial.Xml");
+        if (!listRead && autoSave)
         {
-            readCrystal(UserAppDataPath + "initial.Xml", false, true);
+            if (!backupDefaultXml()) suppressCrystalListAutoSave = true;
+            tryRead("initial.Xml");
         }
+        if ((unreadableListBackup != null || suppressCrystalListAutoSave || bindingSourceCrystal.Count == 0) && !GuiCapture.IsCapturing)
+            MessageBox.Show((bindingSourceCrystal.Count > 0
+                ? Crystallography.Localization.Loc(en: "The saved crystal list could not be read, so the initial list was loaded.", ja: "保存された結晶リストを読めなかったので、初期の結晶リストを読み込みました。",
+                    de: "Die gespeicherte Kristallliste konnte nicht gelesen werden, daher wurde die Anfangsliste geladen.", fr: "La liste des cristaux enregistrée n'a pas pu être lue ; la liste initiale a été chargée.", es: "No se pudo leer la lista de cristales guardada, por lo que se cargó la lista inicial.",
+                    pt: "Não foi possível ler a lista de cristais salva, portanto a lista inicial foi carregada.", it: "Impossibile leggere l'elenco dei cristalli salvato: è stato caricato l'elenco iniziale.", ru: "Не удалось прочитать сохранённый список кристаллов, поэтому загружен исходный список.",
+                    zhHans: "无法读取已保存的晶体列表，已加载初始列表。", zhHant: "無法讀取已儲存的結晶清單，已載入初始清單。", ko: "저장된 결정 목록을 읽을 수 없어 초기 목록을 불러왔습니다.")
+                : Crystallography.Localization.Loc(en: "The saved crystal list could not be read, and the initial list could not be read either.", ja: "保存された結晶リストを読めなかったので、初期の結晶リストを読み込もうとしましたが、それも読めませんでした。",
+                    de: "Weder die gespeicherte Kristallliste noch die Anfangsliste konnte gelesen werden.", fr: "Ni la liste des cristaux enregistrée ni la liste initiale n'ont pu être lues.", es: "No se pudo leer la lista de cristales guardada ni la lista inicial.",
+                    pt: "Não foi possível ler a lista de cristais salva nem a lista inicial.", it: "Impossibile leggere sia l'elenco dei cristalli salvato sia l'elenco iniziale.", ru: "Не удалось прочитать ни сохранённый список кристаллов, ни исходный список.",
+                    zhHans: "已保存的晶体列表和初始列表均无法读取。", zhHant: "已儲存的結晶清單與初始清單均無法讀取。", ko: "저장된 결정 목록과 초기 목록을 모두 읽을 수 없습니다."))
+                + "\n" + (unreadableListBackup != null
+                ? Crystallography.Localization.Loc(en: "The original file was kept as:", ja: "元のファイルは、次の名前で残してあります。",
+                    de: "Die ursprüngliche Datei wurde aufbewahrt als:", fr: "Le fichier d'origine a été conservé sous :", es: "El archivo original se conservó como:",
+                    pt: "O arquivo original foi mantido como:", it: "Il file originale è stato conservato come:", ru: "Исходный файл сохранён как:",
+                    zhHans: "原文件已保留为:", zhHant: "原檔案已保留為:", ko: "원래 파일은 다음 이름으로 남겨 두었습니다:") + "\n" + unreadableListBackup
+                : !suppressCrystalListAutoSave ? ""
+                : Crystallography.Localization.Loc(en: "The original file could not be copied, so it is left as it is, and the crystal list will not be saved automatically when PDIndexer is closed.", ja: "元のファイルの写しを残せなかったので、元のファイルはそのままにし、終了時の結晶リストの自動保存は行いません。",
+                    de: "Die ursprüngliche Datei konnte nicht kopiert werden und bleibt unverändert; die Kristallliste wird beim Schließen nicht automatisch gespeichert.", fr: "Le fichier d'origine n'a pas pu être copié ; il est laissé tel quel et la liste des cristaux ne sera pas enregistrée automatiquement à la fermeture.", es: "No se pudo copiar el archivo original, por lo que se deja como está, y la lista de cristales no se guardará automáticamente al cerrar PDIndexer.",
+                    pt: "Não foi possível copiar o arquivo original, portanto ele foi mantido, e a lista de cristais não será salva automaticamente ao fechar o PDIndexer.", it: "Non è stato possibile copiare il file originale, che resta invariato; l'elenco dei cristalli non verrà salvato automaticamente alla chiusura.", ru: "Исходный файл не удалось скопировать, поэтому он оставлен без изменений, и список кристаллов не будет сохраняться автоматически при закрытии.",
+                    zhHans: "无法复制原文件，因此保持原样，关闭 PDIndexer 时不会自动保存晶体列表。", zhHant: "無法複製原檔案，因此保持原樣，關閉 PDIndexer 時不會自動儲存結晶清單。", ko: "원래 파일을 복사할 수 없어 그대로 두며, PDIndexer를 닫을 때 결정 목록을 자동으로 저장하지 않습니다.")),
+                "PDIndexer", MessageBoxButtons.OK, MessageBoxIcon.Warning);
 
 
         initialDialog.Text = "Now Loading... Binding dataset between forms.";
@@ -1061,18 +1225,59 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
 
         toolStripStatusLabelCalcTime.Text = string.Format(PdiText.InitLoadTime, stopwatch.ElapsedMilliseconds); //260625Cl 多言語化
 
+        if ((suppressRegistrySave || suppressMacroSave) && !GuiCapture.IsCapturing) // 261201Cl 追加
+            MessageBox.Show(suppressRegistrySave
+                ? Crystallography.Localization.Loc(
+                    en: "The settings of the older version could not be backed up, so they are left as they are. The settings will not be saved when PDIndexer is closed.",
+                    ja: "古い版の設定の写しを残せなかったので、元の設定をそのままにします。終了時に設定は保存されません。",
+                    de: "Die Einstellungen der älteren Version konnten nicht gesichert werden und bleiben unverändert. Beim Schließen von PDIndexer werden keine Einstellungen gespeichert.", fr: "Les réglages de l'ancienne version n'ont pas pu être sauvegardés ; ils sont laissés tels quels. Les réglages ne seront pas enregistrés à la fermeture de PDIndexer.", es: "No se pudo hacer copia de la configuración de la versión anterior, por lo que se deja como está. La configuración no se guardará al cerrar PDIndexer.",
+                    pt: "Não foi possível fazer cópia das configurações da versão anterior, portanto elas foram mantidas. As configurações não serão salvas ao fechar o PDIndexer.", it: "Non è stato possibile salvare una copia delle impostazioni della versione precedente, che restano invariate. Le impostazioni non verranno salvate alla chiusura di PDIndexer.", ru: "Не удалось сохранить копию настроек старой версии, поэтому они оставлены без изменений. При закрытии PDIndexer настройки не сохранятся.",
+                    zhHans: "无法备份旧版本的设置，因此保持原样。关闭 PDIndexer 时不会保存设置。", zhHant: "無法備份舊版本的設定，因此保持原樣。關閉 PDIndexer 時不會儲存設定。", ko: "이전 버전의 설정을 백업할 수 없어 그대로 둡니다. PDIndexer를 닫을 때 설정은 저장되지 않습니다.")
+                : Crystallography.Localization.Loc(
+                    en: "The saved macros could not be read or backed up, so they are left as they are. Macros will not be saved when PDIndexer is closed.",
+                    ja: "保存されたマクロを読めず、写しも残せなかったので、元のマクロをそのままにします。終了時にマクロは保存されません。",
+                    de: "Die gespeicherten Makros konnten weder gelesen noch gesichert werden und bleiben unverändert. Beim Schließen von PDIndexer werden keine Makros gespeichert.", fr: "Les macros enregistrées n'ont pu être ni lues ni sauvegardées ; elles sont laissées telles quelles. Les macros ne seront pas enregistrées à la fermeture de PDIndexer.", es: "No se pudieron leer ni copiar las macros guardadas, por lo que se dejan como están. Las macros no se guardarán al cerrar PDIndexer.",
+                    pt: "As macros salvas não puderam ser lidas nem copiadas, portanto foram mantidas. As macros não serão salvas ao fechar o PDIndexer.", it: "Le macro salvate non sono state né lette né copiate e restano invariate. Le macro non verranno salvate alla chiusura di PDIndexer.", ru: "Сохранённые макросы не удалось ни прочитать, ни скопировать, поэтому они оставлены без изменений. При закрытии PDIndexer макросы не сохранятся.",
+                    zhHans: "无法读取也无法备份已保存的宏，因此保持原样。关闭 PDIndexer 时不会保存宏。", zhHant: "無法讀取也無法備份已儲存的巨集，因此保持原樣。關閉 PDIndexer 時不會儲存巨集。", ko: "저장된 매크로를 읽거나 백업할 수 없어 그대로 둡니다. PDIndexer를 닫을 때 매크로는 저장되지 않습니다."),
+                "PDIndexer", MessageBoxButtons.OK, MessageBoxIcon.Warning);
     }
 
     private void FormMain_FormClosing(object sender, FormClosingEventArgs e)
     {
+        // 261201Cl 追加: 逐次解析の途中では閉じない (途中の格子が結晶リストに保存される)。Windows の終了のときは、格子を開始時のものに戻してから続ける
+        if (formSequentialAnalysis is { Running: true })
+        {
+            if (e.CloseReason is not (CloseReason.WindowsShutDown or CloseReason.TaskManagerClosing))
+            {
+                e.Cancel = true;
+                ShowStatus(Crystallography.Localization.Loc(en: "PDIndexer cannot be closed during the sequential analysis.", ja: "連続分析の途中では、終了できません。",
+                    de: "PDIndexer kann während der seriellen Analyse nicht geschlossen werden.", fr: "PDIndexer ne peut pas être fermé pendant l'analyse séquentielle.", es: "PDIndexer no se puede cerrar durante el análisis secuencial.",
+                    pt: "O PDIndexer não pode ser fechado durante a análise sequencial.", it: "PDIndexer non può essere chiuso durante l'analisi sequenziale.", ru: "PDIndexer нельзя закрыть во время серийного анализа.",
+                    zhHans: "连续分析过程中无法关闭 PDIndexer。", zhHant: "連續解析過程中無法關閉 PDIndexer。", ko: "연속 해석 중에는 PDIndexer를 닫을 수 없습니다."));
+                return;
+            }
+            formSequentialAnalysis.RestoreCell?.Invoke();
+        }
+
         // 261124Cl 追加: 結晶リストの自動保存を先頭に移し、失敗したら利用者に選ばせる (従来は失敗しても黙って終了し、編集した結晶リストを失った)。
         //   プロファイルを消す前でないと終了を取り消せないので、ここで行う
         if (automaticallySaveTheCrystalListToolStripMenuItem.Checked
-            && !ConvertCrystalData.SaveCrystalListXml([.. dataSet.DataTableCrystal.Items], UserAppDataPath + "default.xml"))
+            //&& !ConvertCrystalData.SaveCrystalListXml([.. dataSet.DataTableCrystal.Items], UserAppDataPath + "default.xml")) // 261201Cl 変更前
+            && (suppressCrystalListAutoSave || !ConvertCrystalData.SaveCrystalListXml([.. dataSet.DataTableCrystal.Items], UserAppDataPath + "default.xml"))) // 261201Cl 変更: 元のファイルを守るために自動保存をしないときも、別のファイルに残せるようにする
         {
-            var answer = MessageBox.Show(this, Crystallography.Localization.Loc(
-                    en: "The crystal list could not be saved automatically.\nYes: save it to another file.  No: quit without saving.  Cancel: do not quit.",
-                    ja: "結晶リストを自動保存できませんでした。\nはい: 別のファイルに保存する  いいえ: 保存せずに終了する  キャンセル: 終了しない"),
+            var answer = MessageBox.Show(this, (suppressCrystalListAutoSave
+                    ? Crystallography.Localization.Loc(en: "The crystal list is not saved automatically, to keep the original file that could not be read.", ja: "読めなかった元のファイルを残すために、結晶リストを自動保存していません。",
+                        de: "Die Kristallliste wird nicht automatisch gespeichert, um die nicht lesbare Originaldatei zu erhalten.", fr: "La liste des cristaux n'est pas enregistrée automatiquement, afin de conserver le fichier d'origine qui n'a pas pu être lu.", es: "La lista de cristales no se guarda automáticamente, para conservar el archivo original que no se pudo leer.",
+                        pt: "A lista de cristais não é salva automaticamente, para preservar o arquivo original que não pôde ser lido.", it: "L'elenco dei cristalli non viene salvato automaticamente, per conservare il file originale che non è stato possibile leggere.", ru: "Список кристаллов не сохраняется автоматически, чтобы сохранить исходный файл, который не удалось прочитать.",
+                        zhHans: "为保留无法读取的原文件，晶体列表没有自动保存。", zhHant: "為保留無法讀取的原檔案，結晶清單沒有自動儲存。", ko: "읽을 수 없었던 원래 파일을 남기기 위해 결정 목록을 자동으로 저장하지 않습니다.")
+                    : Crystallography.Localization.Loc(en: "The crystal list could not be saved automatically.", ja: "結晶リストを自動保存できませんでした。",
+                        de: "Die Kristallliste konnte nicht automatisch gespeichert werden.", fr: "La liste des cristaux n'a pas pu être enregistrée automatiquement.", es: "No se pudo guardar automáticamente la lista de cristales.",
+                        pt: "Não foi possível salvar automaticamente a lista de cristais.", it: "Impossibile salvare automaticamente l'elenco dei cristalli.", ru: "Не удалось автоматически сохранить список кристаллов.",
+                        zhHans: "无法自动保存晶体列表。", zhHant: "無法自動儲存結晶清單。", ko: "결정 목록을 자동으로 저장할 수 없습니다."))
+                    + "\n" + Crystallography.Localization.Loc(en: "Yes: save it to another file.  No: quit without saving.  Cancel: do not quit.", ja: "はい: 別のファイルに保存する  いいえ: 保存せずに終了する  キャンセル: 終了しない",
+                        de: "Ja: in eine andere Datei speichern.  Nein: ohne Speichern beenden.  Abbrechen: nicht beenden.", fr: "Oui : enregistrer dans un autre fichier.  Non : quitter sans enregistrer.  Annuler : ne pas quitter.", es: "Sí: guardar en otro archivo.  No: salir sin guardar.  Cancelar: no salir.",
+                        pt: "Sim: salvar em outro arquivo.  Não: sair sem salvar.  Cancelar: não sair.", it: "Sì: salva in un altro file.  No: esci senza salvare.  Annulla: non uscire.", ru: "Да: сохранить в другой файл.  Нет: выйти без сохранения.  Отмена: не выходить.",
+                        zhHans: "是: 保存到其他文件。  否: 不保存并退出。  取消: 不退出。", zhHant: "是: 儲存到其他檔案。  否: 不儲存並結束。  取消: 不結束。", ko: "예: 다른 파일에 저장합니다.  아니요: 저장하지 않고 종료합니다.  취소: 종료하지 않습니다."),
                 "PDIndexer", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Warning);
             if (answer == DialogResult.Cancel)
             {
@@ -1090,16 +1295,18 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
             }
         }
 
-        SkipDrawing = true; // (260624Ch) 終了処理中の再描画で破棄済み画像を PictureBox に戻さない
-        foreach (var form in EnumerateCaptureDependentForms().Prepend(this)) // (260624Ch)
-            DetachPictureBoxImagesForClosing(form); // (260624Ch)
-
-        timerBlinkDiffraction.Stop();
-        //formFitting.Close();
-        //formCrystal.Close();
-        //formProfile.Close();
-        //formEOS.Close();
-        dataSet.DataTableProfile.Clear();
+        // 261201Cl 変更: 画像の切り離し・タイマーの停止・プロファイルの削除は、閉じることが決まった後 (FormClosed) に移した。
+        //   Windows の終了の問い合わせで FormClosing が呼ばれた後、他のアプリが終了を中止すると、この画面は開いたまま、測定だけが消えていた
+        //SkipDrawing = true; // (260624Ch) 終了処理中の再描画で破棄済み画像を PictureBox に戻さない
+        //foreach (var form in EnumerateCaptureDependentForms().Prepend(this)) // (260624Ch)
+        //    DetachPictureBoxImagesForClosing(form); // (260624Ch)
+        //
+        //timerBlinkDiffraction.Stop();
+        ////formFitting.Close();
+        ////formCrystal.Close();
+        ////formProfile.Close();
+        ////formEOS.Close();
+        //dataSet.DataTableProfile.Clear();
 
         e.Cancel = false;
 
@@ -1126,16 +1333,55 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
     //フォームクローズ時
     private void FormMain_FormClosed(object sender, FormClosedEventArgs e)
     {
+        // 261201Cl 追加: FormClosing から移した
+        SkipDrawing = true; // (260624Ch) 終了処理中の再描画で破棄済み画像を PictureBox に戻さない
+        foreach (var form in EnumerateCaptureDependentForms().Prepend(this)) // (260624Ch)
+            DetachPictureBoxImagesForClosing(form); // (260624Ch)
+        timerBlinkDiffraction.Stop();
+        dataSet.DataTableProfile.Clear();
+
         //クリップボードを切る
         ChangeClipboardChain(this.Handle, NextHandle);
         if (!clearRegistryToolStripMenuItem.Checked)//Flagが立っていなければレジストリに書き込み
             Registry(Reg.Mode.Write);
         else
+        {
             ClearRegistry();
+            if (RestartRequested) // 261201Cl 追加: 設定を消す印があっても、いま選んだ言語だけは次の起動に渡す
+                using (var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey("Software\\Crystallography\\PDIndexer"))
+                    Reg.RW(key, Reg.Mode.Write, () => Thread.CurrentThread.CurrentUICulture.Name);
+        }
     }
     #endregion
 
     #region レジストリ操作
+
+    /// <summary>261201Cl 追加: 設定のキーの値 (only を指定したときはその値だけ) を、PDIndexer_backup の下に日時の名前で写す (前の控えは上書きしない)。すべて写せたら true</summary>
+    private static bool BackupRegistry(string only = null)
+    {
+        try
+        {
+            using var src = Microsoft.Win32.Registry.CurrentUser.OpenSubKey("Software\\Crystallography\\PDIndexer");
+            var names = src.GetValueNames().Where(n => only == null || n.Equals(only, StringComparison.OrdinalIgnoreCase)).ToArray(); // 値の名前は大文字と小文字を区別しない
+            using var dst = Microsoft.Win32.Registry.CurrentUser.CreateSubKey($"Software\\Crystallography\\PDIndexer_backup\\{DateTime.Now:yyyyMMddHHmmssfff}_{Environment.ProcessId}");
+            foreach (var name in names)
+                dst.SetValue(name, src.GetValue(name, null, Microsoft.Win32.RegistryValueOptions.DoNotExpandEnvironmentNames), src.GetValueKind(name));
+            return only == null || names.Length > 0;
+        }
+        catch { return false; }
+    }
+
+    /// <summary>261201Cl 追加: nxs の設定の値があるのに読めなかったとき true。旧い設定からの移行をしない (検出器の番号が違うかもしれないため)</summary>
+    private bool edxUnreadable;
+
+    /// <summary>261201Cl 追加: 古い版の設定の写しを残せなかったとき true。終了時に設定を書き込まない</summary>
+    private bool suppressRegistrySave;
+
+    /// <summary>261201Cl 追加: レジストリのマクロを読めず、写しも残せなかったとき true。終了時に元の値を上書きしない</summary>
+    private bool suppressMacroSave;
+
+    /// <summary>261201Cl 追加: レジストリの nxs の設定を読めず、写しも残せなかったとき true。終了時に元の値を上書きしない</summary>
+    private bool suppressEdxSave;
 
     private static void ClearRegistry()
     {
@@ -1149,6 +1395,11 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
     {
         var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey("Software\\Crystallography\\PDIndexer");
         if (key == null) return;
+        if (mode == Reg.Mode.Write && suppressRegistrySave) // 261201Cl 追加
+        {
+            if (RestartRequested) Reg.RW(key, mode, () => Thread.CurrentThread.CurrentUICulture.Name); // いま選んだ言語だけは次の起動に渡す
+            return;
+        }
 
         if (mode == Reg.Mode.Write)
             key.SetValue("Version", Version.VersionValue);
@@ -1188,17 +1439,43 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         Reg.RW(key, mode, () => formCrystal.checkBoxShowPeakUnderProfile.Checked);
         Reg.RW(key, mode, () => formCrystal.radioButtonAllCheckedCrystals.Checked);
         Reg.RW(key, mode, () => formCrystal.numericBoxHeightOfBottomPeak.Value);
+        var threshold = formCrystal.numericBoxThresholdIntesity.Value; // 261201Cl 追加
+        Reg.RW(key, mode, () => formCrystal.numericBoxThresholdIntesity.Value); // 261201Cl 追加 (作者の決定): 弱いピークを隠す設定も保存する
+        if (!double.IsFinite((double)formCrystal.numericBoxThresholdIntesity.Value)) // 261201Cl 追加: 有限でない値だと、すべての回折線が隠れてしまう
+            formCrystal.numericBoxThresholdIntesity.Value = threshold;
+        Reg.RW(key, mode, () => formCrystal.checkBoxInvisibleWeakPeak.Checked); // 261201Cl 追加
+        Reg.RW(key, mode, () => formCrystal.checkBoxCombineIdenticalDspacingPeaks.Checked); // 261202Cl 追加 (値が無ければ既定のオンのまま)
         #endregion
 
         #region マクロ
         if (mode == Reg.Mode.Read)
-            FormMacro.ZippedMacros = (byte[])key.GetValue("Macro", Array.Empty<byte>());
-        else
+            //FormMacro.ZippedMacros = (byte[])key.GetValue("Macro", Array.Empty<byte>()); // 261201Cl 変更前: 読めない値があると起動が止まった
+            try // 261201Cl 変更
+            {
+                var zipped = key.GetValue("Macro");
+                if (zipped is not (null or byte[])) throw new InvalidDataException(); // 型の違う値も、読めない値として写しを残す
+                FormMacro.ZippedMacros = (byte[])zipped ?? [];
+            }
+            catch { suppressMacroSave = !BackupRegistry("Macro"); } // 261201Cl 追加: 終了時の書き込みで元の値が失われる前に、写しを残す
+        else if (!suppressMacroSave) // 261201Cl 条件を追加
             key.SetValue("Macro", FormMacro.ZippedMacros);
         #endregion
 
         #region ファイルタイプごとのパラメータ
         Reg.RW(key, mode, () => FileProperties);
+        var edxBefore = EdxSettings; // 261201Cl 追加
+        if (mode == Reg.Mode.Read || !suppressEdxSave) // 261201Cl 条件を追加
+            Reg.RW(key, mode, () => EdxSettings); // 261201Cl 追加
+        if (mode == Reg.Mode.Read && ReferenceEquals(edxBefore, EdxSettings) && key.GetValue($"{Name}.{nameof(EdxSettings)}") != null) // 261201Cl 追加: 値はあるのに読めないときは、終了時に上書きする前に写しを残す
+        {
+            edxUnreadable = true;
+            suppressEdxSave = !BackupRegistry($"{Name}.{nameof(EdxSettings)}");
+        }
+        EdxSettings ??= new(); // 261201Cl 追加
+        EdxSettings.Detectors = [.. (EdxSettings.Detectors ?? []).Where(d => d != null).DistinctBy(d => d.Channel)]; // 261201Cl 追加
+        // 261201Cl 追加: 旧い設定は、並びの順 = 検出器の番号として、全部を最初に 1 回だけ移す (開いたファイルの行の順で補うと、別の検出器の係数が入る)
+        if (mode == Reg.Mode.Read && EdxSettings.Detectors.Length == 0 && !edxUnreadable && FileProperties?.ElementAtOrDefault((int)FileType.NXS) is { Valid: true, EGC: { Length: > 0 } legacyEgc })
+            EdxSettings.Detectors = [.. new[] { 0, EdxReader.Unnumbered }.SelectMany(first => legacyEgc.Select((egc, i) => new EdxDetectorSetting { Channel = first + i, EGC = EdxReader.RepairEGC(egc) }))]; // 番号の無い検出器にも
 
         if (FileProperties == null)
         {
@@ -1215,6 +1492,9 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         #region  レジストリが無効な場合には、初期化
         if (mode == Reg.Mode.Read)
         {
+            for (int i = 0; i < FileProperties.Length; i++) // 261201Cl 追加: 範囲外の単位などを含むものは、使わずに初期値に戻す
+                if (FileProperties[i] is { Valid: true } q && !FileProperty.IsDefined(q.HorizontalAxisProperty))
+                    FileProperties[i] = default;
             //RAS
             if (!FileProperties[(int)FileType.RAS].Valid)
 
@@ -1238,7 +1518,8 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                 {
                     Valid = true,
                     HorizontalAxisProperty = new HorizontalAxisProperty(WaveSource.Xray, 4.95 / 180 * Math.PI, EnergyUnitEnum.KeV),
-                    EGC = [[0, 0, 66.6, 0.0]]
+                    //EGC = [[0, 0, 66.6, 0.0]] // 261201Cl 変更前: 4 要素なので EDXControl が受け取らず、係数の欄の初期値 (0, 1, 0) が使われていた
+                    EGC = [[0, 66.6, 0]] // 261201Cl 変更 (eV/channel)
                 };
 
             //CHI
@@ -1372,7 +1653,8 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         MaximalX = maximalX;
         MinimalX = minimalX;//2行上のコメント参照
         MinimalY = Math.Min(0, minimalY);
-        MaximalY = maximalY * 1.1;
+        //MaximalY = maximalY * 1.1; // 261201Cl 変更前: 全部が負のとき、上限がデータより下になった
+        MaximalY = maximalY > 0 ? maximalY * 1.1 : maximalY + 0.1 * (maximalY - minimalY); // 261201Cl 変更
     }
 
     /// <summary>
@@ -1445,6 +1727,7 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         if (SkipDrawing)
             return;
         if (pictureBoxMain.Width <= 0 || pictureBoxMain.Height <= 0) return;
+        formPhaseFinder?.SyncTarget(); // 261201Cl 追加
         var previousBmpMain = BmpMain; // (260624Ch)
         pictureBoxMain.Image = null; // (260624Ch) 旧 Bitmap を破棄する前に PictureBox から外す
         //BmpMain = new Bitmap(pictureBoxMain.Width, pictureBoxMain.Height); // (260624Ch) 旧: 旧 Bitmap と Graphics を残したまま差し替えていた
@@ -1459,6 +1742,7 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                 this.DoubleBuffered = true;
 
                 DrawPictureBoxes();
+                formPhaseFinder?.DrawOverlay(gMain, pictureBoxMain.Size, pictureBoxMain.Height - OriginPos.Y); // 261201Cl 追加: 画面だけ (印刷・メタファイルには出さない)
             }
             finally
             {
@@ -1704,6 +1988,8 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                         }
                 }
                 startIndex--; endIndex++;
+                if (dp.Profile.Pt.Count == 0) continue; // 261202Cl 追加: 点が無い (2θ の補正で全部の点が範囲の外に出たときなど)
+                (startIndex, endIndex) = (Math.Clamp(startIndex, 0, dp.Profile.Pt.Count - 1), Math.Clamp(endIndex, 0, dp.Profile.Pt.Count - 1)); // 261202Cl 追加: マスクの端が曲線の端か外にあると、添字が範囲を出て例外になっていた
                 //b = formProfile.SelectedMaskIndex == i ? new SolidBrush(Color.FromArgb(128, Color.Pink)) : new SolidBrush(Color.FromArgb(64, Color.Pink)); // (260624Ch) 旧: Brush 再代入で前の Brush も未破棄
                 using var edgeBrush = formProfile.SelectedMaskIndex == i ? new SolidBrush(Color.FromArgb(128, Color.Pink)) : new SolidBrush(Color.FromArgb(64, Color.Pink)); // (260624Ch)
                 startX = ConvToPicBoxCoord(dp.Profile.Pt[Math.Max(startIndex - dp.InterpolationPoints, 0)].X, 0).X;
@@ -2247,12 +2533,24 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                 //Crystal cry = dataSet.DataTableCrystal.Items[i];
                 Crystal cry = crystals[i]; // 261111Cl
 
-                if (formCrystal.radioButtonAngleThreshold.Checked)
-                    cry.SetPlanes(dMax, dMin, true, true, false, formCrystal.checkBoxCombineSameDspacingPeaks.Checked, HorizontalAxis.Angle,
+                //if (formCrystal.radioButtonAngleThreshold.Checked) // 261202Cl 変更前
+                //    cry.SetPlanes(dMax, dMin, true, true, false, formCrystal.checkBoxCombineSameDspacingPeaks.Checked, HorizontalAxis.Angle,
+                //        (double)formCrystal.numericBoxAngleThreshold.Value / 180 * Math.PI, horizontalAxisUserControl.WaveLength);
+                //else if (formCrystal.radioButtonEnergyThreshold.Checked)
+                //    cry.SetPlanes(dMax, dMin, true, true, false, formCrystal.checkBoxCombineSameDspacingPeaks.Checked, HorizontalAxis.EnergyXray,
+                //       (double)formCrystal.numericBoxEnergyThreshold.Value, horizontalAxisUserControl.TakeoffAngle);
+                // 261202Cl 変更 (作者の指示): 「近接するピークを結合」がしきい値 > 0 で働くときはそれで結合する (d 値の等しい反射も含む)。
+                //   そうでなければ、「完全に d 値の等しいピークは結合」(既定でオン) のとき、d の差が丸めの誤差 (1e-10 nm) 以下の反射を 1 本にする。
+                //   反射の一覧は点群で作るので、結晶学的に等価でない反射 (対称心の無い結晶の hkl と -h-k-l、点群 23 の 120 と 210 など) は別の反射として残り、結合しても指数は「1 1 1 + 1 1 -1」のように示される
+                var adjacent = formCrystal.checkBoxCombineSameDspacingPeaks.Checked;
+                if (adjacent && formCrystal.radioButtonAngleThreshold.Checked && formCrystal.numericBoxAngleThreshold.Value > 0)
+                    cry.SetPlanes(dMax, dMin, true, true, false, true, HorizontalAxis.Angle,
                         (double)formCrystal.numericBoxAngleThreshold.Value / 180 * Math.PI, horizontalAxisUserControl.WaveLength);
-                else if (formCrystal.radioButtonEnergyThreshold.Checked)
-                    cry.SetPlanes(dMax, dMin, true, true, false, formCrystal.checkBoxCombineSameDspacingPeaks.Checked, HorizontalAxis.EnergyXray,
+                else if (adjacent && formCrystal.radioButtonEnergyThreshold.Checked && formCrystal.numericBoxEnergyThreshold.Value > 0)
+                    cry.SetPlanes(dMax, dMin, true, true, false, true, HorizontalAxis.EnergyXray,
                        (double)formCrystal.numericBoxEnergyThreshold.Value, horizontalAxisUserControl.TakeoffAngle);
+                else
+                    cry.SetPlanes(dMax, dMin, true, true, false, formCrystal.checkBoxCombineIdenticalDspacingPeaks.Checked, HorizontalAxis.d, 1e-10, 0);
 
                 if (formCrystal.checkBoxVariableRatioOfIntensity.Checked == false)
                     cry.DiffractionPeakIntensity = UpperY;
@@ -2264,7 +2562,8 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
     #endregion
 
     #region 座標変換関数
-    private PointF ConvToPicBoxCoord(double x, double y)
+    //private PointF ConvToPicBoxCoord(double x, double y) // 261201Cl 変更前
+    internal PointF ConvToPicBoxCoord(double x, double y)
     {//プロファイル座標をピクチャーボックスの座標系に変換
         return new PointF(
             (float)((pictureBoxMain.Width - OriginPos.X) / (UpperX - LowerX) * (x - LowerX)) + OriginPos.X,
@@ -2287,7 +2586,8 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
     }
 
 
-    private PointD ConvToRealCoord(int x, int y)
+    //private PointD ConvToRealCoord(int x, int y) // 261201Cl 変更前
+    internal PointD ConvToRealCoord(int x, int y)
     {//ピクチャーボックスの座標系をプロファイル座標に変換
         return new PointD(
             (double)(x - OriginPos.X) / (pictureBoxMain.Width - OriginPos.X) * (UpperX - LowerX) + LowerX,
@@ -2322,6 +2622,23 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         pictureBoxMain.Focus();
         var pt = ConvToRealCoord(e.X, e.Y);
 
+        if (formPhaseFinder is { Picking: true }) // 261201Cl 追加: 「結晶相検索」でピークを拾っている間。背景点・回折線・マスクの編集には渡さず、拡大と移動だけを許す
+        {
+            if (formPhaseFinder.GraphMouseDown(e, pt)) return;
+            if (e.Button == MouseButtons.Right)
+            {
+                MouseRangingMode = true;
+                mouseRangeStart = mouseRangeEnd = e.Location;
+            }
+            else if (e.Button == MouseButtons.Middle)
+            {
+                MouseMovingMode = true;
+                mouseMovingStartPt = pt;
+                pictureBoxMain.Cursor = Cursors.SizeAll;
+            }
+            return;
+        }
+
         #region Bg点モード
         if (ShowBackgroundProfile && BackGroundPointSelectMode && formProfile.Visible)//Bg点モードのとき
         {
@@ -2330,6 +2647,7 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                 DiffractionProfile2 dp = (DiffractionProfile2)((DataRowView)bindingSourceProfile.Current).Row[1];
                 dp.AddBgPoints(pt);
                 dp.SetBackGroundProfile();
+                formProfile.UpdateDependents(dp); // 261201Cl 追加
                 Draw();
             }
             else if (e.Button == MouseButtons.Left && e.Clicks == 1 && bindingSourceProfile.Position >= 0)
@@ -2352,6 +2670,7 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                 {
                     dp.DeleteBgPoints(i);
                     dp.SetBackGroundProfile();
+                    formProfile.UpdateDependents(dp); // 261201Cl 追加
                     Draw();
                     return;
                 }
@@ -2499,6 +2818,11 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
             Draw();
         }
 
+        if (IsBgPtSelected && CurrentProfile is { } moved) // 261201Cl 追加: 背景点を動かし終えたとき
+        {
+            formProfile.UpdateDependents(moved);
+            Draw();
+        }
         IsPlaneSelected = false;
         IsBgPtSelected = false;
         MouseMovingMode = false;
@@ -2648,7 +2972,9 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
 
         #region マウスカーソルの設定
         double dev = pt.X - ConvToRealCoord(e.X - 3, e.Y).X;
-        if (ShowBackgroundProfile && BackGroundPointSelectMode)//bg点選択モードのときは
+        if (formPhaseFinder is { Picking: true } && !MouseMovingMode) // 261201Cl 追加
+            pictureBoxMain.Cursor = Cursors.Cross;
+        else if (ShowBackgroundProfile && BackGroundPointSelectMode)//bg点選択モードのときは
             pictureBoxMain.Cursor = Cursors.Default;
 
         else if (MaskingMode && formProfile.Visible && formProfile.checkBoxShowMaskedRange.Checked && bindingSourceProfile.Position >= 0)//MaskRange選択時
@@ -2986,6 +3312,21 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
     }
 
 
+    // 261201Cl 追加 (試作)
+    private void toolStripButtonPhaseFinder_CheckedChanged(object sender, EventArgs e)
+    {
+        formPhaseFinder.Visible = toolStripButtonPhaseFinder.Checked;
+        if (formPhaseFinder.Visible)
+            formPhaseFinder.BringToFront();
+    }
+
+    /// <summary>261201Cl 追加: 「結晶相検索」の案内に使う、横軸の名前と単位</summary>
+    internal string AxisCaption => labelX.Text.TrimEnd(' ', ':');
+
+    /// <summary>261201Cl 追加: 複数のプロファイルをずらして描いているときの、そのプロファイルの縦のずれ</summary>
+    internal bool IsProfileShown(DiffractionProfile2 dp) => dataSet.DataTableProfile.CheckedItems.Contains(dp); // 261201Cl 追加
+    internal double ProfileOffset(DiffractionProfile2 dp) => IntervalOfProfiles * Math.Max(0, dataSet.DataTableProfile.CheckedItems.IndexOf(dp));
+
     private void toolStripButtonAtomicPositonFinder_CheckedChanged(object sender, EventArgs e)
     {
         if (toolStripButtonAtomicPositonFinder.Checked == false && formAtomicPositionFinder.WindowState == FormWindowState.Minimized)
@@ -3126,15 +3467,69 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         }
     }
 
+    private readonly List<string> readWarnings = []; // 261201Cl 追加: 読み込みで知らせること (まとめて読んだ後、所要時間と一緒に出す)
+
+    private readonly HashSet<DiffractionProfile2> newProfiles = new(ReferenceEqualityComparer.Instance); // 261201Cl 追加: いま読んでいるもの (表示範囲を決めるため)
+    private bool drawPending; // 261201Cl 追加: 一覧に加えたが、まだ表示に反映していないものがあるか
+    private bool readingMany; // 261201Cl 追加: 複数のファイルを続けて読んでいる途中か
+
+    /// <summary>261201Cl 追加: 読み込みで知らせることを、状態欄に出す (続けて読んでいるときは、全部読んだ後にも残す)</summary>
+    private void WarnRead(string text)
+    {
+        if (!readWarnings.Contains(text)) readWarnings.Add(text);
+        toolStripStatusLabel1.Text = string.Join("  ", readWarnings.Take(5)) + (readWarnings.Count > 5 ? $"  … ({readWarnings.Count})" : "");
+    }
+
     public void readProfile(string[] fileNames)
+    {
+        // 261201Cl 変更: 本体を分け、途中で例外になっても状態を戻す
+        readWarnings.Clear(); // 261201Cl 追加
+        newProfiles.Clear();
+        readingMany = true;
+        try { readProfilesCore(fileNames); }
+        finally
+        {
+            readingMany = false;
+            newProfiles.Clear();
+            if (axisStale) // まとめて読んでいる間に横軸が替わったときは、前からあるものも換算し直す
+                horizontalAxisUserControl_AxisPropertyChanged();
+            if (drawPending) // 最後のファイルを読めなかったときも、それまでに読んだものを表示する
+            {
+                SetDrawRangeLimit();
+                ResetDrawRange();
+                UpdateAfterAdding();
+            }
+        }
+    }
+
+    private void readProfilesCore(string[] fileNames)
     {
         stopwatch.Restart();
         var showFormDataConverter = true;
         Array.Sort(fileNames, StringComparer.OrdinalIgnoreCase);
 
+        // 261201Cl 追加: 途中まで書かれたファイルなど、読めないものがあっても、知らせて次に進む
+        void read(string fileName, bool showFormDataConverter, bool isChecked = true, bool isDrawn = true, bool changePos = true)
+        {
+            try { readProfile(fileName, showFormDataConverter, isChecked, isDrawn, changePos); }
+            catch (Exception ex)
+            {
+                var reason = ex is IOException or UnauthorizedAccessException ? ex.Message : Crystallography.Localization.Loc(en: "it may be incomplete or in another format", ja: "途中で切れているか、形式が違う可能性があります",
+                    de: "möglicherweise unvollständig oder in einem anderen Format", fr: "il est peut-être incomplet ou dans un autre format", es: "puede estar incompleto o en otro formato",
+                    pt: "pode estar incompleto ou em outro formato", it: "potrebbe essere incompleto o in un altro formato", ru: "возможно, он неполный или в другом формате",
+                    zhHans: "文件可能不完整或格式不同", zhHant: "檔案可能不完整或格式不同", ko: "파일이 불완전하거나 형식이 다를 수 있습니다");
+                var text = Crystallography.Localization.Loc(en: $"{Path.GetFileName(fileName)} could not be read ({reason}).", ja: $"{Path.GetFileName(fileName)} を読めませんでした ({reason})。",
+                    de: $"{Path.GetFileName(fileName)} konnte nicht gelesen werden ({reason}).", fr: $"{Path.GetFileName(fileName)} n'a pas pu être lu ({reason}).", es: $"No se pudo leer {Path.GetFileName(fileName)} ({reason}).",
+                    pt: $"Não foi possível ler {Path.GetFileName(fileName)} ({reason}).", it: $"Impossibile leggere {Path.GetFileName(fileName)} ({reason}).", ru: $"Не удалось прочитать {Path.GetFileName(fileName)} ({reason}).",
+                    zhHans: $"无法读取 {Path.GetFileName(fileName)} ({reason})。", zhHant: $"無法讀取 {Path.GetFileName(fileName)} ({reason})。", ko: $"{Path.GetFileName(fileName)}을(를) 읽을 수 없습니다 ({reason}).");
+                WarnRead(text);
+                if (fileNames.Length == 1) MessageBox.Show(this, text, "PDIndexer", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
         for (int i = 0; i < fileNames.Length - 1; i++)
         {
-            readProfile(fileNames[i], true, true, true, true);
+            read(fileNames[i], true, true, true, true); // 261201Cl ← readProfile (以下同じ)
 
             if (i % 10 == 0 && fileNames.Length > 1 && !fileNames[i].EndsWith(".pdi"))
             {
@@ -3143,22 +3538,39 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                     stopwatch.Restart();
                     showFormDataConverter = false;
                     SkipDrawing = skipAxisPropertyChangedEvent = true;
-                    for (i = i + 1; i < fileNames.Length - 1; i++)
+                    try // 261201Cl 追加: 途中で例外になっても、描画と軸の変更のイベントを止めたままにしない
                     {
-                        readProfile(fileNames[i], showFormDataConverter, true, false, false);
-                        Application.DoEvents();
+                        for (i = i + 1; i < fileNames.Length - 1; i++)
+                        {
+                            read(fileNames[i], showFormDataConverter, true, false, false);
+                            Application.DoEvents();
+                        }
                     }
+                    finally { SkipDrawing = skipAxisPropertyChangedEvent = false; }
                 }
             }
         }
         SkipDrawing = skipAxisPropertyChangedEvent = false;
 
-        readProfile(fileNames[^1], showFormDataConverter);
+        read(fileNames[^1], showFormDataConverter);
 
         if (fileNames.Length > 1)
             bindingSourceProfile.Position -= fileNames.Length - 1;
 
         toolStripStatusLabel1.Text = $"Time taken to read profiles: {stopwatch.ElapsedMilliseconds / 1000.0:f1} sec.";
+        if (readWarnings.Count > 0) // 261201Cl 追加
+            WarnRead(readWarnings[0]);
+    }
+
+    /// <summary>261201Cl 追加: XML のルートの要素の名前。XML として読めないときは null</summary>
+    private static string RootElementName(string fileName)
+    {
+        try
+        {
+            using var reader = System.Xml.XmlReader.Create(fileName, new System.Xml.XmlReaderSettings { DtdProcessing = System.Xml.DtdProcessing.Ignore, CheckCharacters = false });
+            return reader.MoveToContent() == System.Xml.XmlNodeType.Element ? reader.LocalName : null;
+        }
+        catch { return null; }
     }
 
     public void readProfile(string fileName, bool showFormDataConverter = true, bool isChecked = true, bool isDrawn = true, bool changePos = true)
@@ -3170,6 +3582,11 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
             return;
         }
 
+        if (!readingMany) // 261201Cl 追加
+        {
+            readWarnings.Clear();
+            newProfiles.Clear();
+        }
         formDataConverter.textBox.Text = "";
         //var ext = Path.GetExtension(fileName).ToLower()[1..]; //260712Cl 範囲演算子
         var ext = Path.GetExtension(fileName).ToLower().TrimStart('.'); // 261111Cl 変更: 拡張子なしのファイルで [1..] が ArgumentOutOfRangeException になっていた
@@ -3198,7 +3615,10 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                 dp.AddRange(XYFile.ReadPdi2File(fileName, ext == "pdi" ? 1 : 2));
                 if (dp.Count is 0) //260317Cl == 0 → is 0
                     return;
-                for (int i = 0; i < dp.Count; i++)
+                // 261201Cl 追加: 拡張子が pdi2 でも、中身が現行の形 (ArrayOfDiffractionProfile2) でないものは、旧い形式として読まれている
+                bool legacyPdi = ext == "pdi" || RootElementName(fileName) is { } root && root != "ArrayOfDiffractionProfile2"; // 見分けられないときは、測定点を削る旧い処理をしない
+                //for (int i = 0; i < dp.Count; i++) // 261201Cl 変更前: 現行の pdi2 でも、波長の換算・背景の差し引きの解除・両端の強度 0 の点の削除をしていた (保存し直すと測定点と設定が失われた)
+                for (int i = 0; legacyPdi && i < dp.Count; i++) // 261201Cl 変更: 旧い形式 (pdi) だけにする。pdi2 は保存した内容のまま読み、両端の 0 は最初の表示範囲からだけ外す (この下)
                 {
                     if (dp[i].SrcProperty.WaveSource == WaveSource.Xray && dp[i].SrcProperty.WaveLength > 1)
                         dp[i].SrcProperty.WaveLength = UniversalConstants.Convert.EnergyToXrayWaveLength(dp[i].SrcProperty.WaveLength * 10000);
@@ -3229,27 +3649,107 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                     if (trimErr) srcErr.RemoveRange(tail, srcPt.Count - tail); // 261111Cl 追加 (Pt を切る前に、同じ個数で)
                     srcPt.RemoveRange(tail, srcPt.Count - tail);
                 }
+                if (!legacyPdi) // 261201Cl 追加: 参照プロファイルの背景は、保存したときの横軸・縦軸の曲線がそのまま入っているので、従来どおりオフで始める (参照と倍率は残る。オンにすれば使える)
+                    foreach (var d in dp)
+                        if (d.BgMode == BackgroundMode.ReferrenceProfile)
+                            d.SubtractBackground = false;
+
+                // 261201Cl 追加: 一覧に加える前に (単一モードでは、加えるときに今の測定が消える)、背景を計算できるかを確かめる。できないものは、背景をオフにして読む (制御点は残る)
+                var failedBackgrounds = new List<string>();
+                bool convertible(DiffractionProfile2 d)
+                {
+                    try
+                    {
+                        (d.IsCPS, d.IsLogIntensity) = (radioButtonCountsPerStep.Checked, radioButtonLogarithm.Checked);
+                        d.SetConvertedProfile(d.SrcProperty);
+                        d.SetConvertedProfile(HorizontalAxisProperty);
+                        return true;
+                    }
+                    catch { return false; }
+                }
+                var unreadable = new List<string>();
+                foreach (var d in dp.ToArray())
+                    if (!convertible(d))
+                    {
+                        var hadBackground = d.SubtractBackground;
+                        d.SubtractBackground = false;
+                        if (hadBackground && convertible(d))
+                            failedBackgrounds.Add(d.Name);
+                        else
+                        {
+                            dp.Remove(d);
+                            unreadable.Add(d.Name);
+                        }
+                    }
+                if (failedBackgrounds.Count > 0)
+                    WarnRead(Crystallography.Localization.Loc(
+                        en: $"The background could not be calculated, so the subtraction was turned off: {string.Join(", ", failedBackgrounds.Take(5))}",
+                        ja: $"背景を計算できないので、背景の差し引きをオフにしました: {string.Join(", ", failedBackgrounds.Take(5))}",
+                        de: $"Der Untergrund konnte nicht berechnet werden, daher wurde der Abzug ausgeschaltet: {string.Join(", ", failedBackgrounds.Take(5))}", fr: $"Le fond n'a pas pu être calculé, la soustraction a donc été désactivée : {string.Join(", ", failedBackgrounds.Take(5))}", es: $"No se pudo calcular el fondo, por lo que se desactivó la sustracción: {string.Join(", ", failedBackgrounds.Take(5))}",
+                        pt: $"O fundo não pôde ser calculado, portanto a subtração foi desativada: {string.Join(", ", failedBackgrounds.Take(5))}", it: $"Impossibile calcolare il fondo, la sottrazione è stata disattivata: {string.Join(", ", failedBackgrounds.Take(5))}", ru: $"Не удалось вычислить фон, поэтому вычитание отключено: {string.Join(", ", failedBackgrounds.Take(5))}",
+                        zhHans: $"无法计算背景，已关闭背景扣除: {string.Join(", ", failedBackgrounds.Take(5))}", zhHant: $"無法計算背景，已關閉背景扣除: {string.Join(", ", failedBackgrounds.Take(5))}", ko: $"배경을 계산할 수 없어 배경 빼기를 껐습니다: {string.Join(", ", failedBackgrounds.Take(5))}"));
+                if (unreadable.Count > 0)
+                    WarnRead(Crystallography.Localization.Loc(
+                        en: $"These profiles could not be read: {string.Join(", ", unreadable.Take(5))}",
+                        ja: $"読めないプロファイルがありました: {string.Join(", ", unreadable.Take(5))}",
+                        de: $"Diese Profile konnten nicht gelesen werden: {string.Join(", ", unreadable.Take(5))}", fr: $"Ces profils n'ont pas pu être lus : {string.Join(", ", unreadable.Take(5))}", es: $"No se pudieron leer estos perfiles: {string.Join(", ", unreadable.Take(5))}",
+                        pt: $"Estes perfis não puderam ser lidos: {string.Join(", ", unreadable.Take(5))}", it: $"Impossibile leggere questi profili: {string.Join(", ", unreadable.Take(5))}", ru: $"Не удалось прочитать эти профили: {string.Join(", ", unreadable.Take(5))}",
+                        zhHans: $"无法读取这些谱图: {string.Join(", ", unreadable.Take(5))}", zhHant: $"無法讀取這些譜圖: {string.Join(", ", unreadable.Take(5))}", ko: $"읽을 수 없는 프로파일이 있습니다: {string.Join(", ", unreadable.Take(5))}"));
+                if (dp.Count is 0) return;
             }
             #endregion
 
             else
             #region RAS, CSV, NXSのいずれか
             {
-                var detectorNum = 1;
+                //var detectorNum = 1; // 261201Cl 変更前: ファイルを 2 回開き、閉じていなかった
 
-                if (ext == "nxs")//NXSファイルの場合は事前にチャンネル数を確認
+                //if (ext == "nxs")//NXSファイルの場合は事前にチャンネル数を確認
+                //{
+                //    var nxs = new HDF(fileName);
+
+                //    detectorNum = nxs.Datasets.Count(e => e.Path.Contains("/histogram")); //260712Cl Where().Count() → Count(述語)
+                //    //   nxs.Move("/entry/instrument/xspress3");
+                //    //  detectorNum = nxs.GetGroups().Length;
+                //}
+
+                //formDataConverter.EDXDetectorNumber = detectorNum;
+                // 261201Cl 変更: 1 回だけ開き、検出器を番号 (channelNN) で区別する
+                using var nxs = ext == "nxs" ? new HDF(fileName) : null;
+                (int Channel, HDF.H5DatasetAdv Dataset)[] histograms = [];
+                try { if (nxs != null) histograms = EdxReader.FindHistograms(nxs); }
+                catch (InvalidDataException ex) // 検出器の番号が重複する・読めない形のもの
                 {
-                    var nxs = new HDF(fileName);
-
-                    detectorNum = nxs.Datasets.Count(e => e.Path.Contains("/histogram")); //260712Cl Where().Count() → Count(述語)
-                    //   nxs.Move("/entry/instrument/xspress3");
-                    //  detectorNum = nxs.GetGroups().Length;
+                    MessageBox.Show(this, $"{Path.GetFileName(fileName)}\n{ex.Message}", "PDIndexer", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
                 }
-
-                formDataConverter.EDXDetectorNumber = detectorNum;
+                if (nxs != null && histograms.Length == 0)
+                {
+                    WarnRead(Crystallography.Localization.Loc(en: $"No histogram was found in {Path.GetFileName(fileName)}.", ja: $"{Path.GetFileName(fileName)} にヒストグラムがありません。",
+                        de: $"In {Path.GetFileName(fileName)} wurde kein Histogramm gefunden.", fr: $"Aucun histogramme n'a été trouvé dans {Path.GetFileName(fileName)}.", es: $"No se encontró ningún histograma en {Path.GetFileName(fileName)}.",
+                        pt: $"Nenhum histograma foi encontrado em {Path.GetFileName(fileName)}.", it: $"Nessun istogramma trovato in {Path.GetFileName(fileName)}.", ru: $"В {Path.GetFileName(fileName)} не найдено гистограмм.",
+                        zhHans: $"{Path.GetFileName(fileName)} 中没有直方图。", zhHant: $"{Path.GetFileName(fileName)} 中沒有直方圖。", ko: $"{Path.GetFileName(fileName)}에 히스토그램이 없습니다.")); // 261201Cl 変更
+                    return;
+                }
+                int[] channels = [.. histograms.Select(h => h.Channel)];
+                formDataConverter.EDXDetectorNumber = Math.Max(1, histograms.Length);
                 formDataConverter.SetProperty(FileProperties[fileTypeNum]);
+                var otherCutoff = (formDataConverter.LowEnergyCutoff, formDataConverter.LowEnergyCutoffValue); // 261201Cl 追加: nxs 以外の形式で使う閾値
+                if (nxs != null)
+                    formDataConverter.SetEdxSettings(EdxSettings, channels); // 261201Cl 追加
 
-                if (!showFormDataConverter || formDataConverter.ShowDialog() == DialogResult.OK)
+                //if (!showFormDataConverter || formDataConverter.ShowDialog() == DialogResult.OK) // 261201Cl 変更前
+                var accepted = !showFormDataConverter || formDataConverter.ShowDialog() == DialogResult.OK; // 261201Cl 変更
+                var (previousEdx, previousProperty) = (MemoryPackSerializer.Deserialize<EdxSettings>(MemoryPackSerializer.Serialize(EdxSettings)), FileProperties[fileTypeNum]); // 261201Cl 追加: 1 本も読めなかったときに戻す
+                if (nxs != null)
+                {
+                    if (formDataConverter.AxisMode != HorizontalAxis.EnergyXray) // 検出器の横軸はエネルギー (d などへの換算は、読んだ後の表示の横軸で行う)
+                        formDataConverter.AxisMode = HorizontalAxis.EnergyXray;
+                    if (accepted) formDataConverter.GetEdxSettings(EdxSettings, channels);
+                    (formDataConverter.LowEnergyCutoff, formDataConverter.LowEnergyCutoffValue) = otherCutoff; // nxs の閾値を、次に読む別の形式に使わない
+                    formDataConverter.VisibleCalibrationHistory = false;
+                }
+                if (accepted)
                 {
                     FileProperties[fileTypeNum] = formDataConverter.GetProperty();
 
@@ -3259,39 +3759,66 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                         dp.AddRange(XYFile.ReadCSVFile(fileName));
                     else if (ext == "nxs")
                     {
-                        var nxs = new HDF(fileName);
-                        int n = 0;
-                        foreach (var dataset in nxs.Datasets.Where(e => e.Path.Contains("/histogram")))
+                        // 261201Cl 変更: 係数は表示単位によらず eV 基準とし、最後に選んだ単位へ換算する (作者の決定。以前は keV を選ぶと eV の値を keV として登録していた)。
+                        //   フレームの和は long。名前は検出器の番号で区別する (以前は 2 台とも "… - System.Int32[,]" で、個別の CSV が上書きされた)
+                        var unit = formDataConverter.AxisMode == HorizontalAxis.EnergyXray ? formDataConverter.EnergyUnit : EnergyUnitEnum.eV;
+                        for (int n = 0; n < histograms.Length; n++)
                         {
-                            if (formDataConverter.EDXDetectorValid[n])
+                            if (!formDataConverter.EDXDetectorValid[n]) continue;
+                            var pts = EdxReader.MakePoints(EdxReader.SumFrames(histograms[n].Dataset.Read<int[,]>()), formDataConverter.EGC[n],
+                                EdxSettings.CutoffEnabled, EdxSettings.Cutoff, unit);
+                            if (pts.Count == 0) continue;
+                            dp.Add(new DiffractionProfile2
                             {
-                                double a0 = formDataConverter.EGC[n][0], a1 = formDataConverter.EGC[n][1], a2 = formDataConverter.EGC[n][2];
-                                var data = dataset.Read<int[,]>();
-
-                                if (data.Length > 0)
-                                {
-                                    var diffProf = new DiffractionProfile2 { Name = $"{Path.GetFileNameWithoutExtension(fileName)} - {data}" };
-
-                                    var sumData = new int[data.GetLength(1)];
-                                    for(int j=0; j<data.GetLength(0); j++)
-                                        for (int i = 0; i < data.GetLength(1); i++)
-                                            sumData[i] += data[j,i];
-
-                                    var pts = sumData.Select((y, x) => new PointD(a0 + a1 * x + a2 * x * x, y)).Where(p => p.X > 0).ToList();
-
-                                    //if (formDataConverter.LowEnergyCutoff) // 261124Cl 変更前: 閾値「未満」を残していた (他の形式と逆)。全点が落ちると RemoveAt(-1) で例外
-                                    //    pts = pts.Where(p => p.X < formDataConverter.LowEnergyCutoffValue).ToList();
-                                    //pts.RemoveAt(pts.Count - 1);
-                                    if (formDataConverter.LowEnergyCutoff) // 261124Cl 変更: 他の形式と同じく、閾値 (eV) より上を残す
-                                        pts = pts.Where(p => p.X > formDataConverter.LowEnergyCutoffValue).ToList();
-
-                                    if (pts.Count > 0) pts.RemoveAt(pts.Count - 1); // 261124Cl 変更: 末尾の 1 チャンネルを捨てるのは従来どおり (点が無いときは何もしない)
-                                    diffProf.SourceProfile.Pt = pts;
-                                    dp.Add(diffProf);
-                                }
-                            }
-                            n++;
+                                Name = $"{Path.GetFileNameWithoutExtension(fileName)} - {(histograms[n].Channel < EdxReader.Unnumbered ? $"ch{histograms[n].Channel:00}" : $"histogram {n + 1}")}",
+                                SourceProfile = new Profile { Pt = pts },
+                            });
                         }
+                        if (dp.Count == 0)
+                        {
+                            WarnRead(Crystallography.Localization.Loc( // 261201Cl 変更
+                                en: $"No data point remained in {Path.GetFileName(fileName)}. Please check the coefficients and the low energy cutoff.",
+                                ja: $"{Path.GetFileName(fileName)} に残る点がありません。係数と低エネルギーの下限を確かめてください。",
+                                de: $"In {Path.GetFileName(fileName)} ist kein Datenpunkt übrig geblieben. Bitte die Koeffizienten und den Niederenergie-Grenzwert prüfen.", fr: $"Il ne reste aucun point dans {Path.GetFileName(fileName)}. Veuillez vérifier les coefficients et la coupure basse énergie.", es: $"No quedó ningún punto en {Path.GetFileName(fileName)}. Compruebe los coeficientes y el corte de baja energía.",
+                                pt: $"Não restou nenhum ponto em {Path.GetFileName(fileName)}. Verifique os coeficientes e o corte de baixa energia.", it: $"Non è rimasto alcun punto in {Path.GetFileName(fileName)}. Controllare i coefficienti e il taglio a bassa energia.", ru: $"В {Path.GetFileName(fileName)} не осталось точек. Проверьте коэффициенты и отсечку низких энергий.",
+                                zhHans: $"{Path.GetFileName(fileName)} 中没有剩余的数据点。请检查系数和低能量截止。", zhHant: $"{Path.GetFileName(fileName)} 中沒有剩餘的資料點。請檢查係數與低能量截止。", ko: $"{Path.GetFileName(fileName)}에 남은 데이터 점이 없습니다. 계수와 저에너지 차단을 확인하십시오."));
+                            (EdxSettings, FileProperties[fileTypeNum]) = (previousEdx, previousProperty); // 261201Cl 追加: 読めなかった回の設定 (大きすぎる閾値など) を、次の読み込みに使わない
+                        }
+                        #region 261201Cl 変更前
+                        //var nxs = new HDF(fileName);
+                        //int n = 0;
+                        //foreach (var dataset in nxs.Datasets.Where(e => e.Path.Contains("/histogram")))
+                        //{
+                        //    if (formDataConverter.EDXDetectorValid[n])
+                        //    {
+                        //        double a0 = formDataConverter.EGC[n][0], a1 = formDataConverter.EGC[n][1], a2 = formDataConverter.EGC[n][2];
+                        //        var data = dataset.Read<int[,]>();
+
+                        //        if (data.Length > 0)
+                        //        {
+                        //            var diffProf = new DiffractionProfile2 { Name = $"{Path.GetFileNameWithoutExtension(fileName)} - {data}" };
+
+                        //            var sumData = new int[data.GetLength(1)];
+                        //            for(int j=0; j<data.GetLength(0); j++)
+                        //                for (int i = 0; i < data.GetLength(1); i++)
+                        //                    sumData[i] += data[j,i];
+
+                        //            var pts = sumData.Select((y, x) => new PointD(a0 + a1 * x + a2 * x * x, y)).Where(p => p.X > 0).ToList();
+
+                        //            //if (formDataConverter.LowEnergyCutoff) // 261124Cl 変更前: 閾値「未満」を残していた (他の形式と逆)。全点が落ちると RemoveAt(-1) で例外
+                        //            //    pts = pts.Where(p => p.X < formDataConverter.LowEnergyCutoffValue).ToList();
+                        //            //pts.RemoveAt(pts.Count - 1);
+                        //            if (formDataConverter.LowEnergyCutoff) // 261124Cl 変更: 他の形式と同じく、閾値 (eV) より上を残す
+                        //                pts = pts.Where(p => p.X > formDataConverter.LowEnergyCutoffValue).ToList();
+
+                        //            if (pts.Count > 0) pts.RemoveAt(pts.Count - 1); // 261124Cl 変更: 末尾の 1 チャンネルを捨てるのは従来どおり (点が無いときは何もしない)
+                        //            diffProf.SourceProfile.Pt = pts;
+                        //            dp.Add(diffProf);
+                        //        }
+                        //    }
+                        //    n++;
+                        //}
+                        #endregion
                     }
 
                     if (dp.Count > 0)
@@ -3309,14 +3836,59 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
             if (dp.Count > 0)
             {
                 //処理時間短縮のために、最後から一つ手前のDiffractionProfileまでを一気に入力
+                var skipped = skipAxisPropertyChangedEvent; // 261201Cl 追加
                 skipAxisPropertyChangedEvent = true;
-                for (int i = 0; i < dp.Count - 1; i++)
-                    AddProfileToCheckedListBox(dp[i], checkBoxAll.Checked, false, false);
-                skipAxisPropertyChangedEvent = false;
-                AddProfileToCheckedListBox(dp[^1], checkBoxAll.Checked, true, false);
+                try // 261201Cl 追加
+                {
+                    for (int i = 0; i < dp.Count - 1; i++)
+                        AddProfileToCheckedListBox(dp[i], checkBoxAll.Checked, false, false);
+                }
+                finally { skipAxisPropertyChangedEvent = skipped; } // 261201Cl 変更: 複数のファイルをまとめて読んでいる間は、止めたままにする
+                //AddProfileToCheckedListBox(dp[^1], checkBoxAll.Checked, true, false); // 261201Cl 変更前: まとめて読んでいる間も、1 ファイルごとに全部の測定から表示範囲を求めていた
+                AddProfileToCheckedListBox(dp[^1], checkBoxAll.Checked, isDrawn, false); // 261201Cl 変更
+                newProfiles.UnionWith(dp); // 261201Cl 追加
+
+                // 261201Cl 追加: pdi2 の両端に強度 0 の点が続くとき (積分の範囲に画素が無い所など)、点は残し、最初の表示範囲だけをその内側にする
+                if (ext == "pdi2" && isDrawn)
+                {
+                    // 0 かどうかは、表示の強度 (対数・背景を引いた後) ではなく測定の強度で見る。いま読んだもの以外は、表示しているものの全範囲を残す
+                    double x0 = double.PositiveInfinity, x1 = double.NegativeInfinity;
+                    bool hasZeroEnds = false;
+                    foreach (var d in dataSet.DataTableProfile.CheckedItems)
+                    {
+                        var pt = d.SourceProfile.Pt;
+                        int first = 0, last = pt.Count - 1;
+                        if (newProfiles.Contains(d) && pt.FindIndex(q => q.Y != 0) is var i0 && i0 >= 0)
+                        {
+                            (first, last) = (i0, pt.FindLastIndex(q => q.Y != 0));
+                            hasZeroEnds |= first > 0 || last < pt.Count - 1;
+                        }
+                        if (last < 0) continue;
+                        var xs = pt.GetRange(first, last - first + 1).Select(q => q.X).ToArray();
+                        //foreach (var x in HorizontalAxisConverter.Convert([xs.Min(), xs.Max()], d.SrcProperty, HorizontalAxisProperty)) // 261202Cl 変更前
+                        //{
+                        //    var shown = x + (d.IsShiftX ? d.ShiftX : 0);
+                        //    if (d.DoesTwoThetaOffset && AxisMode == HorizontalAxis.Angle && Math.Tan(shown / 360 * Math.PI) is var tan) // 共有の SetConvertedProfile と同じ式
+                        //        shown += d.TwoThetaOffsetCoeff0 + d.TwoThetaOffsetCoeff1 * tan + d.TwoThetaOffsetCoeff2 * tan * tan;
+                        //    if (double.IsFinite(shown))
+                        //        (x0, x1) = (Math.Min(x0, shown), Math.Max(x1, shown));
+                        //}
+                        // 261202Cl 変更: 補正 → 換算 → シフトは共有の ConvertSourceX に任せる。係数によっては途中で折り返すので、両端だけでなく全部の点で求める
+                        d.DstProperty = HorizontalAxisProperty;
+                        foreach (var shown in d.ConvertSourceX(xs).Where(double.IsFinite))
+                            (x0, x1) = (Math.Min(x0, shown), Math.Max(x1, shown));
+                    }
+                    if (hasZeroEnds && x0 < x1)
+                    {
+                        LowerX = Math.Max(MinimalX, x0);
+                        UpperX = Math.Min(MaximalX, x1);
+                        Draw();
+                    }
+                }
 
                 Text = $"PDIndexer   {Version.VersionAndDate}   {dp[^1].Name}";
-                formFitting.ChangeHorizontalAxis();
+                if (isDrawn) // 261201Cl 条件を追加
+                    formFitting.ChangeHorizontalAxis();
                 return;
             }
         }
@@ -3330,7 +3902,8 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                     strList.Add(reader.ReadLine());
 
 
-            if (strList.Count <= 3)
+            //if (strList.Count <= 3) // 261201Cl 変更前: バイナリの xbm は改行が少ないと、ここで終わっていた
+            if (strList.Count <= 3 && ext != "xbm") // 261201Cl 変更
                 return;
 
             DiffractionProfile2 diffProf = new DiffractionProfile2();
@@ -3413,7 +3986,9 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                 diffProf.Comment += $"\r\nReceiving slit conditions (mm) V: {getDouble(0x06B6)}, H: {getDouble(0x06BE)}, Collimator:NA";
                 diffProf.Comment += $"\r\nHeating conditions  V(V): {getDouble(0x05BA)}, C(A): {getDouble(0x06E6)}, P(W): {getDouble(0x066E)}, R(OHM): {getDouble(0x0676)}";
 
-                formDataConverter.TakeoffAngleText = getDouble(0x05B2).ToString();
+                //formDataConverter.TakeoffAngleText = getDouble(0x05B2).ToString(); // 261201Cl 変更前
+                formDataConverter.EDXDetectorNumber = 1; // 261201Cl 追加
+                formDataConverter.TakeoffAngle = getDouble(0x05B2) / 180 * Math.PI; // 261201Cl 変更: 数値で渡す
                 formDataConverter.ExposureTime = getDouble(0x05F4);
 
                 double[][] egc = [[0.0, 0.0, 0.0]];
@@ -3436,7 +4011,8 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                         double y = br.ReadUInt32();
                         //if (!formDataConverter.LowEnergyCutoff || x > formDataConverter.LowEnergyCutoffValue / 1000) // 261124Cl 変更前: x (eV) を閾値 (eV) の 1/1000 と比べていた (既定 10000 eV でも 10 eV で切っていた)
                         if (!formDataConverter.LowEnergyCutoff || x > formDataConverter.LowEnergyCutoffValue) // 261124Cl 変更: eV どうしで比べる
-                            diffProf.SourceProfile.Pt.Add(new PointD(x, y));
+                            //diffProf.SourceProfile.Pt.Add(new PointD(x, y)); // 261201Cl 変更前: keV を選んでも eV の数値のままだった
+                            diffProf.SourceProfile.Pt.Add(new PointD(x / EdxReader.UnitDivisor(formDataConverter.EnergyUnit), y)); // 261201Cl 変更
                     }
                 }
                 else
@@ -3450,7 +4026,8 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                 formDataConverter.SetProperty(FileProperties[(int)FileType.RPT]);
 
                 //TakeoffAngle
-                formDataConverter.TakeoffAngleText = strList[^4].Split(',', true)[0];
+                //formDataConverter.TakeoffAngleText = strList[^4].Split(',', true)[0]; // 261201Cl 変更前: 現在のカルチャで読むので、小数点が ',' の環境では 4.95 が 495 になった
+                formDataConverter.TakeoffAngle = strList[^4].Split(',', true)[0].ToDouble() / 180 * Math.PI; // 261201Cl 変更
                 //formDataConverter.ExposureTime = Convert.ToDouble(strList[^5].Split(' ', true)[1]);
                 formDataConverter.ExposureTime = strList[^5].Split(' ', true)[1].ToDouble();
 
@@ -3476,7 +4053,8 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                             //if (!formDataConverter.LowEnergyCutoff || x > formDataConverter.LowEnergyCutoffValue / 1000) // 261124Cl 変更前: x (eV) を閾値 (eV) の 1/1000 と比べていた (既定 10000 eV でも 10 eV で切っていた)
                             if (!formDataConverter.LowEnergyCutoff || x > formDataConverter.LowEnergyCutoffValue) // 261124Cl 変更: eV どうしで比べる
                                 //diffProf.SourceProfile.Pt.Add(new PointD(x, Convert.ToDouble(str[j])));
-                                diffProf.SourceProfile.Pt.Add(new PointD(x, str[j].ToDouble()));
+                                //diffProf.SourceProfile.Pt.Add(new PointD(x, str[j].ToDouble())); // 261201Cl 変更前
+                                diffProf.SourceProfile.Pt.Add(new PointD(x / EdxReader.UnitDivisor(formDataConverter.EnergyUnit), str[j].ToDouble())); // 261201Cl 変更: 選んだ単位の数値にする
                         }
                     }
                 }
@@ -3504,7 +4082,8 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                     if (strList[i].StartsWith("EGC2"))
                         egc[0][2] = strList[i].Split(',', true)[1].ToDouble();
                     if (strList[i].StartsWith("2Theta"))
-                        formDataConverter.TakeoffAngleText = strList[i].Split(',', true)[1];
+                        //formDataConverter.TakeoffAngleText = strList[i].Split(',', true)[1]; // 261201Cl 変更前
+                        formDataConverter.TakeoffAngle = strList[i].Split(',', true)[1].ToDouble() / 180 * Math.PI; // 261201Cl 変更
                     if (strList[i].StartsWith("Live time"))
                         formDataConverter.ExposureTime = strList[i].Split(',', true)[1].ToDouble();
                 }
@@ -3528,7 +4107,8 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                                 var y = strList[j].Split(',', true)[2].ToDouble();
                                 //if (!formDataConverter.LowEnergyCutoff || x > formDataConverter.LowEnergyCutoffValue / 1000) // 261124Cl 変更前: x (eV) を閾値 (eV) の 1/1000 と比べていた (既定 10000 eV でも 10 eV で切っていた)
                                 if (!formDataConverter.LowEnergyCutoff || x > formDataConverter.LowEnergyCutoffValue) // 261124Cl 変更: eV どうしで比べる
-                                    diffProf.SourceProfile.Pt.Add(new PointD(x, y));
+                                    //diffProf.SourceProfile.Pt.Add(new PointD(x, y)); // 261201Cl 変更前
+                                    diffProf.SourceProfile.Pt.Add(new PointD(x / EdxReader.UnitDivisor(formDataConverter.EnergyUnit), y)); // 261201Cl 変更: 選んだ単位の数値にする
                             }
                             break;
                         }
@@ -3716,6 +4296,18 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
 
     #region プロファイルのチェックボックスへの追加
 
+    /// <summary>261201Cl 追加 (AddProfileToCheckedListBox から分けた): プロファイルを加えた後の表示の更新</summary>
+    private void UpdateAfterAdding()
+    {
+        drawPending = false;
+        InitializeCrystalPlane(); //描画する結晶面の設定
+        Draw();                     //プロファイル描画
+        SetFormEOS();           //EOS画面の描画
+        //formFitting.ChangeCrystalFromMainForm();//formFittingの更新 // 261201Cl 変更前: この後の SetFormCrystal で面が作り直されるので、観測値が消えた
+        SetFormCrystal(false);
+        formFitting.ChangeCrystalFromMainForm();//formFittingの更新 // 261201Cl 変更
+    }
+
     /// <summary>
     /// 新しいDiffractionProfileをチェックリストボックスに加える
     /// </summary>
@@ -3726,9 +4318,18 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
     /// <param name="isRenewOtherProfiles"></param>
     public void AddProfileToCheckedListBox(DiffractionProfile2 dp, bool isCheked, bool isDrawn, bool changePos = true)
     {
+        if (IsNeutronEnergy(dp.SrcProperty)) // 261201Cl 追加
+        {
+            if (skipAxisPropertyChangedEvent) WarnRead(NeutronEnergyText); // 261201Cl: まとめて読んでいる間は、1 本ごとに知らせない
+            else WarnNeutronEnergy();
+            return;
+        }
         if (dp.Mode == DiffractionProfileMode.Concentric)
         {//ConcentricModeのとき
          //dp.CopyParameter(defaultDP);
+            followingAxis = true; // 261201Cl 追加: 線源・横軸・単位を 1 つずつ替える途中の組み合わせは調べない
+            try
+            {
             if (checkBoxChangeHorizontalAppearance.Checked)
             {
                 if (WaveColor != dp.SrcProperty.WaveColor) WaveColor = dp.SrcProperty.WaveColor;
@@ -3759,7 +4360,19 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                     horizontalAxisUserControl.TwoThetaUnit = dp.SrcProperty.TwoThetaUnit;
                 if (AxisMode == HorizontalAxis.WaveNumber && horizontalAxisUserControl.WaveNumberUnit != dp.SrcProperty.WaveNumberUnit)
                     horizontalAxisUserControl.WaveNumberUnit = dp.SrcProperty.WaveNumberUnit;
+                if (AxisMode == HorizontalAxis.NeutronTOF && horizontalAxisUserControl.TofTimeUnit != dp.SrcProperty.TofTimeUnit) // 261201Cl 追加
+                    horizontalAxisUserControl.TofTimeUnit = dp.SrcProperty.TofTimeUnit;
             }
+            // 261201Cl 追加: 2θ の補正は度の式なので、補正のある測定が (加えるものか、一覧に) あるときは、横軸を度にする
+            //KeepDegreesFor(radioButtonMultiProfileMode.Checked ? dataSet.DataTableProfile.Items.Append(dp) : [dp]); // 261202Cl 変更前: 2θ の補正は、換算の前に測定の軸で行われるようになったので、横軸を度に保たなくてよい
+            }
+            finally { followingAxis = false; }
+            if (axisStale && !skipAxisPropertyChangedEvent && radioButtonMultiProfileMode.Checked) // 261201Cl 追加: 換算を止めている間に横軸が替わっていたら、前からあるものを先に換算し直す
+                horizontalAxisUserControl_AxisPropertyChanged();
+            // 261201Cl 追加: 縦軸の設定 (CPS・対数) はプロファイルごとのフラグなので、追加のときも画面の設定を入れる。
+            //   以前はラジオボタンを切り替えた時にしか入れず、対数表示でも新しいデータがリニアで描かれた (pdi に保存された対数の印もそのまま効いた)
+            dp.IsCPS = radioButtonCountsPerStep.Checked;
+            dp.IsLogIntensity = radioButtonLogarithm.Checked;
             dp.SetConvertedProfile(HorizontalAxisProperty);
 
             //マルチパターンモードかつChangeColorモードのときは
@@ -3780,15 +4393,12 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
             if (changePos)
                 bindingSourceProfile.Position = dataSet.DataTableProfile.Items.Count - 1;
 
+            drawPending = !isDrawn; // 261201Cl 追加
             if (isDrawn)
             {
                 SetDrawRangeLimit();//描画範囲の上限、下限を設定
                 ResetDrawRange(); //描画範囲をリセット
-                InitializeCrystalPlane(); //描画する結晶面の設定	
-                Draw();                     //プロファイル描画
-                SetFormEOS();           //EOS画面の描画
-                formFitting.ChangeCrystalFromMainForm();//formFittingの更新
-                SetFormCrystal(false);
+                UpdateAfterAdding(); // 261201Cl 変更: まとめ読みの後始末と共通にした
             }
         }
         else
@@ -3802,6 +4412,10 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                     WaveLength = dp.SrcProperty.WaveLength;
                 TakeoffAngle = dp.SrcProperty.EnergyTakeoffAngle;
             }
+            // 261201Cl 追加: 縦軸の設定 (CPS・対数) はプロファイルごとのフラグなので、追加のときも画面の設定を入れる。
+            //   以前はラジオボタンを切り替えた時にしか入れず、対数表示でも新しいデータがリニアで描かれた (pdi に保存された対数の印もそのまま効いた)
+            dp.IsCPS = radioButtonCountsPerStep.Checked;
+            dp.IsLogIntensity = radioButtonLogarithm.Checked;
             dp.SetConvertedProfile(HorizontalAxisProperty);
 
             //マルチパターンモードかつChangeColorモードのときは
@@ -4027,7 +4641,7 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
 
         if (bindingSourceCrystal.List.Count > 0)
             bindingSourceCrystal.Position = 0;
-        InitializeCrystalPlane(); //描画する結晶面の設定					
+        InitializeCrystalPlane(); //描画する結晶面の設定				
         Draw();                     //プロファイル描画
     }
 
@@ -4113,6 +4727,9 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
     //     japaneseToolStripMenuItem.Checked = !englishToolStripMenuItem.Checked;
     //     Thread.CurrentThread.CurrentUICulture = englishToolStripMenuItem.Checked ? new CultureInfo("en") : new CultureInfo("ja");
     //     Language.Change(this);
+    /// <summary>261201Cl 追加: 言語の変更で、終了した後に起動し直すかどうか (Program.Main が見る)</summary>
+    internal static bool RestartRequested;
+
     private void languageToolStripMenuItem_Click(object sender, EventArgs e)
     {
         var culture = Crystallography.SupportedCultures.Resolve(LanguageMenuItemCulture((ToolStripMenuItem)sender));
@@ -4127,8 +4744,14 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         // 切替には再起動が要る (作業中の状態は失われる) ことを、まだ切り替わっていない現在の言語で確認する。
         var msg = Crystallography.Localization.Loc(
             en: $"Switching the display language to \"{culture.NativeName}\" requires restarting PDIndexer.\nUnsaved work will be lost. Restart now?",
-            ja: $"表示言語を「{culture.NativeName}」に切り替えるには PDIndexer の再起動が必要です。\n保存していない作業は失われます。今すぐ再起動しますか？");
-        if (MessageBox.Show(this, msg, Crystallography.Localization.Loc(en: "Change language", ja: "言語の変更"),
+            ja: $"表示言語を「{culture.NativeName}」に切り替えるには PDIndexer の再起動が必要です。\n保存していない作業は失われます。今すぐ再起動しますか？",
+            de: $"Um die Anzeigesprache auf \"{culture.NativeName}\" umzustellen, muss PDIndexer neu gestartet werden.\nNicht gespeicherte Arbeit geht verloren. Jetzt neu starten?", fr: $"Le passage de la langue d'affichage à « {culture.NativeName} » nécessite le redémarrage de PDIndexer.\nLe travail non enregistré sera perdu. Redémarrer maintenant ?", es: $"Para cambiar el idioma a \"{culture.NativeName}\" es necesario reiniciar PDIndexer.\nSe perderá el trabajo no guardado. ¿Reiniciar ahora?",
+            pt: $"Para mudar o idioma para \"{culture.NativeName}\" é necessário reiniciar o PDIndexer.\nO trabalho não salvo será perdido. Reiniciar agora?", it: $"Per passare alla lingua \"{culture.NativeName}\" occorre riavviare PDIndexer.\nIl lavoro non salvato andrà perso. Riavviare ora?", ru: $"Чтобы переключить язык на «{culture.NativeName}», нужно перезапустить PDIndexer.\nНесохранённая работа будет потеряна. Перезапустить сейчас?",
+            zhHans: $"将显示语言切换为“{culture.NativeName}”需要重新启动 PDIndexer。\n未保存的工作将会丢失。现在重新启动吗？", zhHant: $"將顯示語言切換為「{culture.NativeName}」需要重新啟動 PDIndexer。\n未儲存的工作將會遺失。現在重新啟動嗎？", ko: $"표시 언어를 \"{culture.NativeName}\"(으)로 바꾸려면 PDIndexer를 다시 시작해야 합니다.\n저장하지 않은 작업은 사라집니다. 지금 다시 시작하시겠습니까?");
+        if (MessageBox.Show(this, msg, Crystallography.Localization.Loc(en: "Change language", ja: "言語の変更",
+            de: "Sprache ändern", fr: "Changer de langue", es: "Cambiar idioma",
+            pt: "Alterar idioma", it: "Cambia lingua", ru: "Смена языка",
+            zhHans: "更改语言", zhHant: "變更語言", ko: "언어 변경"),
                 MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
         {
             // キャンセル: メニューのチェックを現在の言語へ戻す。
@@ -4136,9 +4759,19 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
             return;
         }
 
+        var previous = Thread.CurrentThread.CurrentUICulture; // 261201Cl 追加
         Thread.CurrentThread.CurrentUICulture = new System.Globalization.CultureInfo(culture.Name);
         UpdateLanguageMenuChecks(culture.Name);
-        Application.Restart(); // FormClosing→Registry(Write) で新カルチャが保存され、再起動後に復元される
+        //Application.Restart(); // FormClosing→Registry(Write) で新カルチャが保存され、再起動後に復元される // 261201Cl 変更前: 終了を取り消しても新しいプロセスを起動していた
+        // 261201Cl 変更: 普通に閉じ、閉じ終わったら Program.Main が新しいプロセスを起動する (FormClosed→Registry(Write) で新カルチャが保存される)。取り消されたら元の言語に戻す
+        RestartRequested = true;
+        Close();
+        if (!IsDisposed)
+        {
+            RestartRequested = false;
+            Thread.CurrentThread.CurrentUICulture = previous;
+            UpdateLanguageMenuChecks(Crystallography.SupportedCultures.Current.Name);
+        }
     }
 
     // 260625Cl 追加: 言語メニュー各項目のチェックを現在カルチャに合わせて更新する (Load 時と切替時で共用)。
@@ -4430,6 +5063,15 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         var s = ((ToolStripMenuItem)sender).Name.Contains("CSV") ? "," : "\t";
         //var dlg = new SaveFileDialog { Filter = s == "," ? "*.csv|*.csv" : "*.tsv|*.tsv" }; // (260624Ch) 旧: Dialog が未破棄
         using var dlg = new SaveFileDialog { Filter = s == "," ? "*.csv|*.csv" : "*.tsv|*.tsv" }; // (260624Ch)
+        // 261201Cl 追加: 対数表示のときは、リニアの強度 (既定) と、表示している log10 の値のどちらを書くかを、ファイルの種類で選べるようにする (以前は断りなく log10 の値を書いていた)
+        if (IsLogIntensity)
+            dlg.Filter = Crystallography.Localization.Loc(en: "Intensity (linear)", ja: "強度 (リニア)",
+                de: "Intensität (linear)", fr: "Intensité (linéaire)", es: "Intensidad (lineal)",
+                pt: "Intensidade (linear)", it: "Intensità (lineare)", ru: "Интенсивность (линейная)",
+                zhHans: "强度 (线性)", zhHant: "強度 (線性)", ko: "강도 (선형)") + " " + dlg.Filter + "|" + Crystallography.Localization.Loc(en: "Displayed values (log10)", ja: "表示している値 (log10)",
+                    de: "Angezeigte Werte (log10)", fr: "Valeurs affichées (log10)", es: "Valores mostrados (log10)",
+                    pt: "Valores exibidos (log10)", it: "Valori visualizzati (log10)", ru: "Отображаемые значения (log10)",
+                    zhHans: "显示的值 (log10)", zhHant: "顯示的值 (log10)", ko: "표시된 값 (log10)") + " " + dlg.Filter;
 
         if (dlg.ShowDialog() == DialogResult.OK)
         {
@@ -4440,11 +5082,29 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
             else if (result == DialogResult.Cancel)
                 return;
 
+            ExportProfiles(dlg.FileName, s, merge, IsLogIntensity && dlg.FilterIndex == 2); // 261201Cl 変更: 書き出しの本体を分けた
+        }
+    }
+
+    /// <summary>261201Cl 追加 (toolStripMenuItemExportCSVFile_Click から分けた): チェックされたプロファイルを CSV (s = ",")・TSV (s = タブ) に書き出す。
+    /// 対数表示のときは、displayed なら表示している log10 の値、そうでなければリニアの強度を書く</summary>
+    internal void ExportProfiles(string fileName, string s, bool merge, bool displayed)
+    {
+        {
             var dp = dataSet.DataTableProfile.CheckedItems;
             if (dp.Count is 0) return; // 261124Cl 追加: チェックされたプロファイルが無いと下の dp.Max が例外
+            if (!displayed) // リニア表示のときも同じ検査を通す (参照の循環・一覧に無い参照)
+            {
+                if (!LinearProfiles.TryCreate(dataSet.DataTableProfile.Items, dp, HorizontalAxisProperty, out var linear, out var reason))
+                {
+                    MessageBox.Show(this, reason, PdiText.TitleExportOption, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+                dp = [.. dp.Select(d => linear[d])];
+            }
 
             if (merge)//ひとつのファイルにマージする場合
-                using (var writer = new StreamWriter(dlg.FileName))
+                using (var writer = new StreamWriter(fileName))
                 {
                     //dp.ForEach(d => writer.Write($"{d.Name}{s}{s}{s}")); //一行目 // 261124Cl 変更前: 名前をそのまま書いていた (名前に ',' があると列がずれた)
                     // 261124Cl 変更: CSV では試料名を二重引用符で囲み、中の " を "" にする (共有の XYFile.ReadCSVFile が対応済み、ReciPro チャットとの取り決め)
@@ -4479,18 +5139,38 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                 }
             else//個別のファイルに分ける場合
             {
+                var usedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase); // 261201Cl 追加: 同じ名前 (置き換えた後に同じになるものを含む) のプロファイルどうしで上書きしない
                 var invalidChars = Path.GetInvalidFileNameChars(); // 261125Cl 追加: ファイル名に使えない文字 (1 文字ごとに配列を作らないよう、ループの外で 1 回だけ取る)
+                // 261201Cl 変更: 先に全部のファイル名を決め、既にあるものがあれば 1 回だけ確かめる (保存のダイアログが確かめるのは選んだ名前だけで、実際の名前のファイルは断りなく上書きしていた)
+                var files = new List<string>();
                 dp.ForEach(d =>
                 {
                     //var filename = $"{dlg.FileName[0..^4]} + {d.Name}{(s == "," ? ".csv" : ".tsv")}"; // 261125Cl 変更前: 名前に改行やファイル名に使えない文字があると StreamWriter が例外
                     var safeName = string.Concat(d.Name.ReplaceLineEndings(" ").Select(c => Array.IndexOf(invalidChars, c) >= 0 ? '_' : c)); // 261125Cl 追加
-                    var filename = $"{dlg.FileName[0..^4]} + {safeName}{(s == "," ? ".csv" : ".tsv")}"; // 261125Cl 変更
+                    //var filename = $"{dlg.FileName[0..^4]} + {safeName}{(s == "," ? ".csv" : ".tsv")}"; // 261125Cl 変更 // 261201Cl 変更前
+                    var uniqueName = safeName; // 261201Cl 変更: 2 つ目からは " (2)" などを付ける
+                    for (int n = 2; !usedNames.Add(uniqueName); n++)
+                        uniqueName = $"{safeName} ({n})";
+                    files.Add($"{fileName[0..^4]} + {uniqueName}{(s == "," ? ".csv" : ".tsv")}"); // 261201Cl 変更
+                });
+                var existing = files.Where(File.Exists).ToArray();
+                if (existing.Length > 0 && MessageBox.Show(this, Crystallography.Localization.Loc(
+                        en: $"{existing.Length} files already exist and will be overwritten. Continue?\n{string.Join("\n", existing.Take(5).Select(Path.GetFileName))}",
+                        ja: $"次の {existing.Length} 個のファイルが既にあります。上書きしますか？\n{string.Join("\n", existing.Take(5).Select(Path.GetFileName))}",
+                    de: $"{existing.Length} Dateien sind bereits vorhanden und werden überschrieben. Fortfahren?\n{string.Join("\n", existing.Take(5).Select(Path.GetFileName))}", fr: $"{existing.Length} fichiers existent déjà et seront écrasés. Continuer ?\n{string.Join("\n", existing.Take(5).Select(Path.GetFileName))}", es: $"{existing.Length} archivos ya existen y se sobrescribirán. ¿Continuar?\n{string.Join("\n", existing.Take(5).Select(Path.GetFileName))}",
+                    pt: $"{existing.Length} arquivos já existem e serão substituídos. Continuar?\n{string.Join("\n", existing.Take(5).Select(Path.GetFileName))}", it: $"{existing.Length} file esistono già e verranno sovrascritti. Continuare?\n{string.Join("\n", existing.Take(5).Select(Path.GetFileName))}", ru: $"Файлов, которые уже существуют и будут перезаписаны: {existing.Length}. Продолжить?\n{string.Join("\n", existing.Take(5).Select(Path.GetFileName))}",
+                    zhHans: $"已有 {existing.Length} 个文件将被覆盖。是否继续？\n{string.Join("\n", existing.Take(5).Select(Path.GetFileName))}", zhHant: $"已有 {existing.Length} 個檔案將被覆寫。是否繼續？\n{string.Join("\n", existing.Take(5).Select(Path.GetFileName))}", ko: $"이미 있는 파일 {existing.Length}개를 덮어씁니다. 계속하시겠습니까?\n{string.Join("\n", existing.Take(5).Select(Path.GetFileName))}"),
+                        PdiText.TitleExportOption, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+                    return;
+                for (int k = 0; k < dp.Count; k++)
+                {
+                    var (d, filename) = (dp[k], files[k]);
                     using var writer = new StreamWriter(filename);
                     writer.WriteLine($"X{s}Y");//一行目
                     for (int i = 0; i < d.Profile.Pt.Count; i++)
                         //writer.WriteLine($"{d.Profile.Pt[i].X}{s}{d.Profile.Pt[i].Y}"); // 261124Cl 変更前: 現在のカルチャで書いていた
                         writer.WriteLine(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{d.Profile.Pt[i].X}{s}{d.Profile.Pt[i].Y}")); // 261124Cl 変更
-                });
+                }
             }
         }
     }
@@ -4505,13 +5185,20 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         var dp = (DiffractionProfile2)((DataRowView)bindingSourceProfile.Current).Row[1]; ;
         dlg.FileName = Path.GetFileNameWithoutExtension(dp.Name);
         if (dlg.ShowDialog() == DialogResult.OK)
+            ExportGsas(dp, dlg.FileName); // 261201Cl 変更: 書き出しの本体を分けた
+    }
+
+    /// <summary>261201Cl 追加 (exportGSASFormatToolStripMenuItem_Click から分けた): プロファイルを GSAS 形式 (FXYE) で書き出す</summary>
+    internal void ExportGsas(DiffractionProfile2 dp, string fileName)
+    {
         {
-            if (dp.Profile.Pt.Count < 2) return; // 261124Cl 追加: 下で Pt[1] を使う (1 点以下だと例外)
+            if (!IsLogIntensity && dp.Profile.Pt.Count < 2) return; // 261124Cl 追加: 下で Pt[1] を使う (1 点以下だと例外) // 261201Cl: 対数表示のときは、リニアに戻してから調べる
             //double div = AxisMode == HorizontalAxis.NeutronTOF ? 1 : 100; // 261124Cl 変更前: 表示単位に関係なく 100 倍していた (3000 センチ度の表示なら 300000、ラジアンや d 表示でも 100 倍)
             // 261124Cl 変更: 定波長の FXYE は 2θ をセンチ度で書く。表示中の 2θ の単位からセンチ度へ換算する。2θ・TOF 以外の横軸では書き出さない
             double div;
             if (AxisMode == HorizontalAxis.NeutronTOF)
-                div = 1;
+                //div = 1; // 261201Cl 変更前: ns で表示していると、1000 倍の値を書いていた
+                div = AxisProperty.TofTimeUnit == TimeUnitEnum.NanoSecond ? 1E-3 : 1; // 261201Cl 変更: TOF は µs で書く
             else if (AxisMode == HorizontalAxis.Angle)
                 div = AxisProperty.TwoThetaUnit switch
                 {
@@ -4527,10 +5214,37 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
             {
                 MessageBox.Show(Crystallography.Localization.Loc(
                     en: "GSAS export requires the horizontal axis to be 2θ or neutron TOF.",
-                    ja: "GSAS 形式で書き出すには、横軸を 2θ か中性子 TOF にしてください。"));
+                    ja: "GSAS 形式で書き出すには、横軸を 2θ か中性子 TOF にしてください。",
+                    de: "Für den GSAS-Export muss die horizontale Achse 2θ oder Neutronen-TOF sein.", fr: "L'export GSAS nécessite un axe horizontal en 2θ ou en TOF de neutrons.", es: "Para exportar en GSAS, el eje horizontal debe ser 2θ o TOF de neutrones.",
+                    pt: "Para exportar em GSAS, o eixo horizontal deve ser 2θ ou TOF de nêutrons.", it: "Per l'esportazione GSAS l'asse orizzontale deve essere 2θ o TOF di neutroni.", ru: "Для экспорта в GSAS горизонтальная ось должна быть 2θ или TOF нейтронов.",
+                    zhHans: "导出 GSAS 格式时，横轴必须是 2θ 或中子 TOF。", zhHant: "匯出 GSAS 格式時，水平軸必須是 2θ 或中子 TOF。", ko: "GSAS 형식으로 내보내려면 가로축이 2θ 또는 중성자 TOF여야 합니다."));
                 return;
             }
-            using var writer = new StreamWriter(dlg.FileName);
+            // 261201Cl 追加: 対数表示でも、リニアの強度を書き出す (以前は log10 の値を強度として書いていた)
+            {
+                if (!LinearProfiles.TryCreate(dataSet.DataTableProfile.Items, [dp], HorizontalAxisProperty, out var linear, out var reason))
+                {
+                    MessageBox.Show(this, reason, PdiText.TitleExportOption, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+                dp = linear[dp];
+                if (dp.Profile.Pt.Count < 2) return;
+            }
+            // 261201Cl 追加: 測った誤差が無く、強度が負 (背景を引いた後など) の行は、誤差を √I で補えない。書き出す前に知らせる (以前は誤差の欄に NaN を書いていた)
+            bool measured(int i) => dp.Profile.Err != null && dp.Profile.Err.Count == dp.Profile.Pt.Count && double.IsFinite(dp.Profile.Err[i].Y) && dp.Profile.Err[i].Y >= 0;
+            var negative = Enumerable.Range(0, dp.Profile.Pt.Count).Where(i => !measured(i) && !(dp.Profile.Pt[i].Y >= 0)).ToArray();
+            if (negative.Length > 0)
+            {
+                MessageBox.Show(this, Crystallography.Localization.Loc(
+                    en: $"GSAS file was not written: {negative.Length} points have a negative intensity without a measured error (first: X = {dp.Profile.Pt[negative[0]].X:g6}).",
+                    ja: $"GSAS 形式で書き出せません: 測った誤差が無く、強度が負の点が {negative.Length} 個あります (最初は X = {dp.Profile.Pt[negative[0]].X:g6})。",
+                    de: $"GSAS-Datei wurde nicht geschrieben: {negative.Length} Punkte haben eine negative Intensität ohne gemessenen Fehler (erster: X = {dp.Profile.Pt[negative[0]].X:g6}).", fr: $"Le fichier GSAS n'a pas été écrit : {negative.Length} points ont une intensité négative sans erreur mesurée (premier : X = {dp.Profile.Pt[negative[0]].X:g6}).", es: $"No se escribió el archivo GSAS: {negative.Length} puntos tienen intensidad negativa sin error medido (primero: X = {dp.Profile.Pt[negative[0]].X:g6}).",
+                    pt: $"O arquivo GSAS não foi gravado: {negative.Length} pontos têm intensidade negativa sem erro medido (primeiro: X = {dp.Profile.Pt[negative[0]].X:g6}).", it: $"Il file GSAS non è stato scritto: {negative.Length} punti hanno intensità negativa senza errore misurato (primo: X = {dp.Profile.Pt[negative[0]].X:g6}).", ru: $"Файл GSAS не записан: точек с отрицательной интенсивностью без измеренной погрешности: {negative.Length} (первая: X = {dp.Profile.Pt[negative[0]].X:g6}).",
+                    zhHans: $"未写入 GSAS 文件: 有 {negative.Length} 个点强度为负且没有测量误差 (第一个: X = {dp.Profile.Pt[negative[0]].X:g6})。", zhHant: $"未寫入 GSAS 檔案: 有 {negative.Length} 個點強度為負且沒有量測誤差 (第一個: X = {dp.Profile.Pt[negative[0]].X:g6})。", ko: $"GSAS 파일을 쓰지 않았습니다: 측정 오차가 없고 강도가 음수인 점이 {negative.Length}개 있습니다 (첫 번째: X = {dp.Profile.Pt[negative[0]].X:g6})."),
+                    PdiText.TitleExportOption, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            using var writer = new StreamWriter(fileName);
 
             //一行目
             writer.WriteLine(dp.Name);
@@ -4588,10 +5302,13 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                 }
                 return v.ToString("0E+0", System.Globalization.CultureInfo.InvariantCulture).PadLeft(11);
             }
+            var time = dp.IsCPS && dp.ExposureTime > 0 ? dp.ExposureTime : 1; // 261201Cl 追加: 1 ステップの露出時間 (CPS で表示しているときだけ使う。共有の変換と同じ条件)
             for (int i = 0; i < ptCount; i++)
             {
                 //var err = validErr ? dp.Profile.Err[i].Y : Math.Sqrt(dp.Profile.Pt[i].Y); // 261124Cl 変更前
-                var err = hasErr && double.IsFinite(dp.Profile.Err[i].Y) ? dp.Profile.Err[i].Y : Math.Sqrt(dp.Profile.Pt[i].Y); // 261124Cl 変更
+                //var err = hasErr && double.IsFinite(dp.Profile.Err[i].Y) ? dp.Profile.Err[i].Y : Math.Sqrt(dp.Profile.Pt[i].Y); // 261124Cl 変更 // 261201Cl 変更前
+                //var err = hasErr && measured(i) ? dp.Profile.Err[i].Y : Math.Sqrt(dp.Profile.Pt[i].Y); // 261201Cl 変更前: CPS のときも √I (計数の誤差の式) で補っていた。負の誤差は、測った値とみなさない
+                var err = hasErr && measured(i) ? dp.Profile.Err[i].Y : Math.Sqrt(dp.Profile.Pt[i].Y / time); // 261201Cl 変更 (作者の決定): CPS の強度 I = N/T の誤差は √N/T = √(I/T)
                 writer.WriteLine($" {field(dp.Profile.Pt[i].X * div)} {field(dp.Profile.Pt[i].Y)} {field(err)}");
             }
             writer.Close();
@@ -4610,7 +5327,10 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         if (skipped.Count == 0) return;
         toolStripStatusLabelCalcTime.Text = Crystallography.Localization.Loc(
             en: $"Kα2 was not removed on this axis (only on 2θ in degrees at the measured wavelength, linear intensity): {string.Join(", ", skipped)}",
-            ja: $"この横軸では Kα2 を除去できません (測定波長の 2θ (度)・線形強度のときだけ除去します): {string.Join(", ", skipped)}");
+            ja: $"この横軸では Kα2 を除去できません (測定波長の 2θ (度)・線形強度のときだけ除去します): {string.Join(", ", skipped)}",
+            de: $"Kα2 wurde auf dieser Achse nicht entfernt (nur bei 2θ in Grad, gemessener Wellenlänge und linearer Intensität): {string.Join(", ", skipped)}", fr: $"Kα2 n'a pas été retiré sur cet axe (uniquement en 2θ en degrés, à la longueur d'onde mesurée, intensité linéaire) : {string.Join(", ", skipped)}", es: $"No se eliminó Kα2 en este eje (solo en 2θ en grados, con la longitud de onda medida e intensidad lineal): {string.Join(", ", skipped)}",
+            pt: $"Kα2 não foi removido neste eixo (somente em 2θ em graus, no comprimento de onda medido e com intensidade linear): {string.Join(", ", skipped)}", it: $"Kα2 non è stato rimosso su questo asse (solo in 2θ in gradi, alla lunghezza d'onda misurata e con intensità lineare): {string.Join(", ", skipped)}", ru: $"Kα2 не удалён на этой оси (только для 2θ в градусах, на измеренной длине волны, с линейной интенсивностью): {string.Join(", ", skipped)}",
+            zhHans: $"在此横轴下无法去除 Kα2 (仅限测量波长的 2θ (度) 和线性强度): {string.Join(", ", skipped)}", zhHant: $"在此水平軸下無法去除 Kα2 (僅限量測波長的 2θ (度) 與線性強度): {string.Join(", ", skipped)}", ko: $"이 가로축에서는 Kα2를 제거할 수 없습니다 (측정 파장의 2θ(도)·선형 강도일 때만): {string.Join(", ", skipped)}");
     }
 
     #region Horizontal Axis タブ
@@ -4618,8 +5338,78 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
     /// <summary>
     /// 軸モードが変更されたときに呼び出される
     /// </summary>
+    /// <summary>261201Cl 追加: 中性子のエネルギー軸か (共有の換算が誤っているので使わせない。共有の AxisMode は、中性子でも EnergyElectron を返す)</summary>
+    internal static bool IsNeutronEnergy(HorizontalAxisProperty p)
+        => p.AxisMode == HorizontalAxis.EnergyNeutron || p.WaveSource == WaveSource.Neutron && p.AxisMode is HorizontalAxis.EnergyElectron or HorizontalAxis.EnergyXray;
+
+    private static string NeutronEnergyText => Crystallography.Localization.Loc(
+        en: "The energy axis for neutrons is not available now, because the conversion is not correct. Please use TOF or d.",
+        ja: "中性子のエネルギー軸は、換算が正しくないため、いまは使えません。TOF か d を使ってください。",
+        de: "Die Energieachse für Neutronen ist derzeit nicht verfügbar, da die Umrechnung nicht korrekt ist. Bitte TOF oder d verwenden.", fr: "L'axe en énergie pour les neutrons n'est pas disponible actuellement, car la conversion est incorrecte. Veuillez utiliser TOF ou d.", es: "El eje de energía para neutrones no está disponible por ahora, porque la conversión no es correcta. Use TOF o d.",
+        pt: "O eixo de energia para nêutrons não está disponível no momento, pois a conversão não está correta. Use TOF ou d.", it: "L'asse dell'energia per i neutroni non è al momento disponibile, perché la conversione non è corretta. Usare TOF o d.", ru: "Ось энергии для нейтронов сейчас недоступна, так как пересчёт неверен. Используйте TOF или d.",
+        zhHans: "由于换算不正确，中子的能量轴目前不可用。请使用 TOF 或 d。", zhHant: "由於換算不正確，中子的能量軸目前無法使用。請使用 TOF 或 d。", ko: "환산이 올바르지 않아 중성자의 에너지 축은 현재 사용할 수 없습니다. TOF 또는 d를 사용하십시오.");
+    internal void WarnNeutronEnergy() => MessageBox.Show(this, NeutronEnergyText, "PDIndexer", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+
+    #region 261202Cl 変更前: 補正がオンの間は、横軸を度に保っていた
+    ///// <summary>261201Cl 追加: 2θ の補正のある測定があるときは、横軸の 2θ を度にする (補正の式は度のもの)</summary>
+    //internal void KeepDegreesFor(IEnumerable<DiffractionProfile2> profiles)
+    //{
+    //    if (AxisMode != HorizontalAxis.Angle || horizontalAxisUserControl.TwoThetaUnit == AngleUnitEnum.Degree || !profiles.Any(HasTwoThetaOffset)) return;
+    //    horizontalAxisUserControl.TwoThetaUnit = AngleUnitEnum.Degree;
+    //    WarnRead(Crystallography.Localization.Loc(
+    //        en: "The axis was set to degrees, because a profile has a 2θ calibration (which is defined in degrees).",
+    //        ja: "2θ の補正 (度で決められています) のある測定があるので、横軸を度にしました。",
+    //        de: "Die Achse wurde auf Grad gestellt, weil ein Profil einen 2θ-Offset hat (in Grad definiert).", fr: "L'axe a été mis en degrés, car un profil possède un offset 2θ (défini en degrés).", es: "El eje se puso en grados, porque un perfil tiene un desfase de 2θ (definido en grados).",
+    //        pt: "O eixo foi colocado em graus, porque um perfil tem um offset de 2θ (definido em graus).", it: "L'asse è stato impostato in gradi, perché un profilo ha un offset 2θ (definito in gradi).", ru: "Ось переведена в градусы, так как у профиля есть 2θ-смещение (заданное в градусах).",
+    //        zhHans: "由于有谱图带有 2θ 偏移 (以度定义)，横轴已设为度。", zhHant: "由於有譜圖帶有 2θ 偏移 (以度定義)，水平軸已設為度。", ko: "2θ 오프셋(도 단위로 정의)이 있는 프로파일이 있어 가로축을 도로 바꾸었습니다."));
+    //}
+    //
+    //private static bool HasTwoThetaOffset(DiffractionProfile2 d) => d.DoesTwoThetaOffset && (d.TwoThetaOffsetCoeff0 != 0 || d.TwoThetaOffsetCoeff1 != 0 || d.TwoThetaOffsetCoeff2 != 0);
+    #endregion
+
+    private bool axisStale; // 261201Cl 追加: 横軸の変更のイベントを止めている間に横軸が替わり、一覧のものを換算し直していないとき true
+    private bool followingAxis; // 261201Cl 追加: 横軸を、加えるプロファイルに合わせている途中か
+
+    /// <summary>261201Cl 追加: 選ばれた横軸が使えないものなら、知らせて、使える横軸に替える</summary>
+    private void RejectInvalidAxis()
+    {
+        var p = HorizontalAxisProperty;
+        var neutron = IsNeutronEnergy(p);
+        #region 261202Cl 変更前: 2θ の補正のある測定があるときは、度のほかの単位も断っていた
+        //// 2θ の補正の式は度のもので、共有の変換は単位によらず同じ式を使う
+        //var offset = p.AxisMode == HorizontalAxis.Angle && p.TwoThetaUnit != AngleUnitEnum.Degree
+        //    ? dataSet.DataTableProfile.Items.FirstOrDefault(HasTwoThetaOffset) : null;
+        //if (!neutron && offset == null) return;
+        //// 1 回の操作で線源・単位などのイベントが続けて来るので、知らせるのは 1 回だけ
+        //var repeated = rejectedAt.IsRunning && rejectedAt.ElapsedMilliseconds < 500;
+        //if (!repeated && neutron) WarnNeutronEnergy();
+        //else if (!repeated)
+        //    MessageBox.Show(this, Crystallography.Localization.Loc(
+        //        en: $"The 2θ calibration of {offset.Name} is defined in degrees. Please keep the axis in degrees, or turn off the calibration.",
+        //        ja: $"{offset.Name} の 2θ の補正は、度で決められています。横軸を度のままにするか、補正をオフにしてください。",
+        //        de: $"Der 2θ-Offset von {offset.Name} ist in Grad definiert. Bitte die Achse in Grad belassen oder den Offset ausschalten.", fr: $"L'offset 2θ de {offset.Name} est défini en degrés. Veuillez garder l'axe en degrés ou désactiver l'offset.", es: $"El desfase de 2θ de {offset.Name} está definido en grados. Mantenga el eje en grados o desactive el desfase.",
+        //        pt: $"O offset de 2θ de {offset.Name} é definido em graus. Mantenha o eixo em graus ou desative o offset.", it: $"L'offset 2θ di {offset.Name} è definito in gradi. Mantenere l'asse in gradi o disattivare l'offset.", ru: $"2θ-смещение профиля {offset.Name} задано в градусах. Оставьте ось в градусах или отключите смещение.",
+        //        zhHans: $"{offset.Name} 的 2θ 偏移以度定义。请将横轴保持为度，或关闭该偏移。", zhHant: $"{offset.Name} 的 2θ 偏移以度定義。請將水平軸保持為度，或關閉該偏移。", ko: $"{offset.Name}의 2θ 오프셋은 도 단위로 정의되어 있습니다. 가로축을 도로 두거나 오프셋을 끄십시오."), "PDIndexer", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        #endregion
+        if (!neutron) return; // 261202Cl 変更
+        // 1 回の操作で線源・単位などのイベントが続けて来るので、知らせるのは 1 回だけ
+        if (!(rejectedAt.IsRunning && rejectedAt.ElapsedMilliseconds < 500)) WarnNeutronEnergy();
+        rejectedAt.Restart();
+        skipAxisPropertyChangedEvent = true;
+        try
+        {
+            horizontalAxisUserControl.AxisMode = HorizontalAxis.d; // 線源は選ばれた中性子のまま、横軸だけを d にする
+            //else // 261202Cl 変更前
+            //    horizontalAxisUserControl.TwoThetaUnit = AngleUnitEnum.Degree;
+        }
+        finally { skipAxisPropertyChangedEvent = false; }
+    }
+    private readonly Stopwatch rejectedAt = new();
+
     public void horizontalAxisUserControl_AxisPropertyChanged()
     {
+        if (!skipAxisPropertyChangedEvent && !followingAxis && formProfile != null)
+            RejectInvalidAxis(); // 261201Cl 追加: 使えない横軸のときは、使える横軸に替えてから続ける
         // 260712Cl 記法近代化: if/else チェーン → switch 式 + 文字列補間 (該当なしは Text 不変)
         labelX.Text = AxisMode switch
         {
@@ -4631,6 +5421,8 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
             _ => labelX.Text
         };
 
+        //if (skipAxisPropertyChangedEvent) return; // 261201Cl 変更前
+        axisStale = skipAxisPropertyChangedEvent; // 261201Cl 変更
         if (skipAxisPropertyChangedEvent) return;
 
         //for (int i = 0; i < dataSet.DataTableProfile.Items.Count; i++)
@@ -4638,7 +5430,8 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         //    var d = dataSet.DataTableProfile.Items[i];
         //    d.SetConvertedProfile(HorizontalAxisProperty);
         //}
-        foreach (var d in dataSet.DataTableProfile.Items) // 261111Cl 変更: Items (毎回全行から List を作る) を 1 回だけ取得
+        //foreach (var d in dataSet.DataTableProfile.Items) // 261111Cl 変更: Items (毎回全行から List を作る) を 1 回だけ取得 // 261201Cl 変更前
+        foreach (var d in LinearProfiles.InReferenceOrder(dataSet.DataTableProfile.Items)) // 261201Cl 変更: 背景に参照されているものを先に変換する (一覧の順だと、前の軸の背景を引いていた)
             d.SetConvertedProfile(HorizontalAxisProperty);
         ReportKalpha2RemovalSkipped(); // 261124Cl 追加
         SetDrawRangeLimit();
@@ -4648,8 +5441,8 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
 
         //formFittingにも知らせる
         formFitting.ChangeHorizontalAxis();
-        if (formFitting.Visible)
-            formFitting.Fitting();
+        //if (formFitting.Visible) // 261201Cl 変更前: ChangeHorizontalAxis の中で、変わっていれば当てはめ直す
+        //    formFitting.Fitting();
     }
     #endregion
 
@@ -4693,6 +5486,12 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         radioButtonMultiProfileMode_CheckChanged(new object(), new EventArgs());
     }
 
+    /// <summary>261201Cl 追加: 状態欄に知らせを出す (子の画面から)</summary>
+    internal void ShowStatus(string text) => toolStripStatusLabel1.Text = text;
+
+    /// <summary>261201Cl 追加: 縦軸を対数で表示しているかどうか</summary>
+    public bool IsLogIntensity => radioButtonLogarithm.Checked;
+
     private void radioButtonRawCounts_CheckedChanged(object sender, EventArgs e)
     {
 
@@ -4700,18 +5499,25 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         //for (int i = 0; i < dataSet.DataTableProfile.Items.Count; i++)
         //{
         //    var d = dataSet.DataTableProfile.Items[i];
-        foreach (var d in dataSet.DataTableProfile.Items) // 261111Cl 変更: Items (毎回全行から List を作る) を 1 回だけ取得
-        {
-            d.IsCPS = radioButtonCountsPerStep.Checked;
-            d.IsLogIntensity = radioButtonLogarithm.Checked;
+        //foreach (var d in dataSet.DataTableProfile.Items) // 261111Cl 変更: Items (毎回全行から List を作る) を 1 回だけ取得 // 261201Cl 変更前
+        //{
+        //    d.IsCPS = radioButtonCountsPerStep.Checked;
+        //    d.IsLogIntensity = radioButtonLogarithm.Checked;
+        //    d.SetConvertedProfile(HorizontalAxisProperty);
+        //}
+        var profiles = LinearProfiles.InReferenceOrder(dataSet.DataTableProfile.Items); // 261201Cl 変更: 先に全部の設定を替え、背景に参照されているものから変換する
+        foreach (var d in profiles)
+            (d.IsCPS, d.IsLogIntensity) = (radioButtonCountsPerStep.Checked, radioButtonLogarithm.Checked);
+        foreach (var d in profiles)
             d.SetConvertedProfile(HorizontalAxisProperty);
-        }
         ReportKalpha2RemovalSkipped(); // 261124Cl 追加: 対数表示に切り替えると Kα2 は除去されない
         SetDrawRangeLimit();
         ResetDrawRange();
         Draw();
 
         formFitting.ChangeHorizontalAxis();
+        if (formFitting.Visible) // 261201Cl 追加: 横軸の変更と同じく当てはめ直す (以前は、縦軸を切り替えても前の縦軸でのピーク関数が残っていた)
+            formFitting.Fitting();
     }
 
     #endregion
@@ -5135,6 +5941,13 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
 
         if (e.Control && e.Shift && e.KeyCode == Keys.C)
             checkBoxCrystalParameter.Checked = !checkBoxCrystalParameter.Checked;
+        else if (e.Control && e.Shift && e.KeyCode == Keys.K) // 261201Cl 追加
+        {
+            if (formPhaseFinder.Visible) formPhaseFinder.Activate();
+            else toolStripButtonPhaseFinder.Checked = true;
+        }
+        else if (e.KeyCode == Keys.Escape && ReferenceEquals(sender, this) && formPhaseFinder is { Visible: true }) // 261201Cl 追加 // 261202Cl 変更: ほかの画面から回ってきた Esc では止めない
+            formPhaseFinder.EscapePressed();
         else if (e.Control && e.Shift && e.KeyCode == Keys.E)
             toolStripButtonEquationOfState.Checked = !toolStripButtonEquationOfState.Checked;
         else if (e.Control && e.Shift && e.KeyCode == Keys.F)

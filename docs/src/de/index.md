@@ -12,6 +12,7 @@
 |------|------------|-----------------|
 | Ein gemessenes Profil laden und anzeigen | [2. Beugungsprofile](2-pattern-profiles.md) | [1. Hauptfenster](1-main-window.md), [Dateiformate](appendix/file-formats.md) |
 | Phasen durch Überlagern bekannter Kristalle identifizieren | [3. Kristallparameter](3-crystal-parameter.md) | [2. Beugungsprofile](2-pattern-profiles.md) |
+| Anhand der Peaks in der Datenbank nach Phasen suchen | [9. Phasensuche](9-phase-finder.md) | [3. Kristallparameter](3-crystal-parameter.md) |
 | Ein Profil verarbeiten / kalibrieren | [4. Profilparameter](4-profile-parameter.md) | [3. Kristallparameter](3-crystal-parameter.md) |
 | Peaks anpassen und Gitterkonstanten verfeinern | [6. Beugungspeak-Anpassung](6-fitting-diffraction-peaks.md) | [3. Kristallparameter](3-crystal-parameter.md) |
 | Druck aus einem Standardmaterial abschätzen | [5. Zustandsgleichungen](5-equation-of-states.md) | [6. Beugungspeak-Anpassung](6-fitting-diffraction-peaks.md) |
@@ -29,6 +30,7 @@
 - [6. Beugungspeak-Anpassung](6-fitting-diffraction-peaks.md) — Peak-Anpassung und Gitterverfeinerung
 - [7. Sequentielle Analyse](7-sequential-analysis.md) — Stapelanalyse über eine Profilserie
 - [8. Makro](8-macro.md) — IronPython-Skripting und Funktionsreferenz
+- [9. Phasensuche](9-phase-finder.md) — Phasensuche in der Datenbank anhand der Peaks eines Profils
 
 ### Anhang
 

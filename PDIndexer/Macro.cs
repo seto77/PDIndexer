@@ -283,7 +283,7 @@ public class Macro : MacroBase
                 PDI.File.SaveText(PDI.Sequential.GetCSV_CellConstants(), dir_path + "seq_cell.csv")
                 PDI.File.SaveText(PDI.Sequential.GetCSV_Pressure(),      dir_path + "seq_pressure.csv")
             """,
-            "09. 逐次解析と結果の保存",
+            "09. 連続分析と結果の保存",
             """
             # フィッティング画面で選んだ結晶と反射を使い、読み込んだ全プロファイル (4 本以上) を連続分析して、
             # 2θ / 面間隔 / 格子定数 / 圧力の結果を CSV 文字列として取得し、それぞれファイルに保存します。

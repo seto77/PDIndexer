@@ -100,6 +100,17 @@ plazar
   <data name="radioButtonEnergyThreshold.Text" xml:space="preserve">
     <value>Umbral de energía</value>
   </data>
+  <data name="checkBoxCombineIdenticalDspacingPeaks.Text" xml:space="preserve">
+    <value>Combinar picos con d idéntico</value>
+  </data>
+  <data name="checkBoxCombineIdenticalDspacingPeaks.ToolTip" xml:space="preserve">
+    <value>Dibuja las reflexiones con d exactamente igual como una sola
+línea con la intensidad sumada, p. ej. hkl y -h-k-l de un cristal
+sin centro de simetría, 120 y 210 en el grupo puntual 23,
+o 333 y 511 de un cristal cúbico.
+Se muestran todos los índices (p. ej. 1 1 1 + 1 1 -1).
+Desactívelo para mostrarlas como líneas separadas.</value>
+  </data>
   <data name="checkBoxCombineSameDspacingPeaks.Text" xml:space="preserve">
     <value>Combinar picos adyacentes:</value>
   </data>

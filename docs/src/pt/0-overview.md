@@ -18,6 +18,7 @@ O PDIndexer oferece os seguintes recursos.
 | --- | --- |
 | Exibição e comparação de perfis | Sobreponha e compare múltiplos perfis de difração. As escalas do eixo horizontal (\(2\theta\) / \(d\) / \(q\)) e do eixo vertical podem ser alternadas de forma flexível. |
 | Comparação com cristais conhecidos | Calcule as linhas de difração de cristais conhecidos e sobreponha-as ao perfil observado para identificação. Consulte [Parâmetros do cristal](3-crystal-parameter.md) para detalhes. |
+| Busca de fases | Busca fases no banco de dados (AMCSD, COD) a partir das posições e intensidades dos picos e lista os candidatos. Consulte [Busca de fases](9-phase-finder.md). |
 | Calibração com padrões | Usando equações de estado (EOS) como NaCl EOS e Pt EOS, estime a pressão a partir do volume de célula medido de um material padrão na temperatura especificada. Consulte [Equação de estado (EOS)](5-equation-of-states.md) para detalhes. |
 | Ajuste de picos | Ajuste a posição, a largura total a meia altura (FWHM) e a intensidade dos picos de difração. Consulte [Ajuste de picos de difração](6-fitting-diffraction-peaks.md) para detalhes. |
 | Refinamento de parâmetros de rede | Refine os parâmetros de rede a partir das posições dos picos por mínimos quadrados. O `Cell Finder` também pode pesquisar parâmetros de rede a partir das posições dos picos. |

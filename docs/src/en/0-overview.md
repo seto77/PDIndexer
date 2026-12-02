@@ -18,6 +18,7 @@ PDIndexer offers the following features.
 | --- | --- |
 | Display and comparison of profiles | Overlay and compare multiple diffraction profiles. The horizontal axis (\(2\theta\) / \(d\) / \(q\)) and vertical-axis scales can be switched flexibly. |
 | Comparison with known crystals | Calculate the diffraction lines of known crystals and overlay them on the observed profile for identification. See [Crystal Parameter](3-crystal-parameter.md) for details. |
+| Phase search | Searches the database (AMCSD, COD) for phases from the positions and intensities of the peaks, and lists the candidates. See [Phase Finder](9-phase-finder.md) for details. |
 | Calibration with standards | Using equations of state (EOS) such as NaCl EOS and Pt EOS, estimate the pressure from the measured cell volume of a standard material at the specified temperature. See [Equation of State (EOS)](5-equation-of-states.md) for details. |
 | Peak fitting | Fit the position, full width at half maximum (FWHM), and intensity of diffraction peaks. See [Fitting](6-fitting-diffraction-peaks.md) for details. |
 | Lattice-parameter refinement | Refine lattice constants from peak positions by least squares. The `Cell Finder` can also search for lattice constants from peak positions. |

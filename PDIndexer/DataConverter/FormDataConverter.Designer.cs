@@ -34,6 +34,7 @@
             toolTip = new System.Windows.Forms.ToolTip(components); // 260531Cl 追加
             groupBoxEDX = new System.Windows.Forms.GroupBox();
             panel1 = new System.Windows.Forms.Panel();
+            buttonCalibrationHistory = new System.Windows.Forms.Button();
             numericBoxLowEnergyCutoff = new Crystallography.Controls.NumericBox();
             checkBoxLowEnergyCutoff = new System.Windows.Forms.CheckBox();
             flowLayoutPanelEDX = new System.Windows.Forms.FlowLayoutPanel();
@@ -67,12 +68,24 @@
             // panel1
             // 
             resources.ApplyResources(panel1, "panel1");
+            panel1.Controls.Add(buttonCalibrationHistory);
             panel1.Controls.Add(numericBoxLowEnergyCutoff);
             panel1.Controls.Add(checkBoxLowEnergyCutoff);
             panel1.Name = "panel1";
             // 
+            // buttonCalibrationHistory
+            //
+            buttonCalibrationHistory.AutoSize = true;
+            buttonCalibrationHistory.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
+            buttonCalibrationHistory.Dock = System.Windows.Forms.DockStyle.Right;
+            buttonCalibrationHistory.Name = "buttonCalibrationHistory";
+            buttonCalibrationHistory.TabIndex = 2;
+            buttonCalibrationHistory.Text = "Calibration history...";
+            buttonCalibrationHistory.UseVisualStyleBackColor = true;
+            buttonCalibrationHistory.Click += buttonCalibrationHistory_Click;
+            //
             // numericBoxLowEnergyCutoff
-            // 
+            //
             numericBoxLowEnergyCutoff.BackColor = System.Drawing.Color.Transparent;
             resources.ApplyResources(numericBoxLowEnergyCutoff, "numericBoxLowEnergyCutoff");
             numericBoxLowEnergyCutoff.Name = "numericBoxLowEnergyCutoff";
@@ -247,6 +260,7 @@
         private System.Windows.Forms.Label label2;
         private Crystallography.Controls.NumericBox numericBoxLowEnergyCutoff;
         private System.Windows.Forms.Panel panel1;
+        private System.Windows.Forms.Button buttonCalibrationHistory;
         private System.Windows.Forms.FlowLayoutPanel flowLayoutPanelEDX;
         private System.Windows.Forms.CheckBox checkBoxLowEnergyCutoff;
     }

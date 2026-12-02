@@ -43,6 +43,10 @@ Indique si les pics de diffraction sont tracés sous le profil.
 
 Définit la hauteur, en pixels (`pixel`), des pics tracés sous le profil.
 
+### Fusionner les pics de d identique {#combine-identical-d}
+
+Indique si les réflexions de même distance d exacte sont dessinées comme une seule raie dont les intensités sont additionnées. Cette option est activée par défaut. La liste des réflexions est établie avec le groupe ponctuel : les réflexions cristallographiquement non équivalentes qui se superposent toujours dans un diagramme de poudre restent donc des réflexions distinctes, par exemple (hkl) et (−h−k−l) d'un cristal sans centre de symétrie, (120) et (210) dans le groupe ponctuel 23, ou (333) et (511) dans le système cubique. Si la case est cochée, elles sont dessinées comme une seule raie et tous leurs indices sont affichés (p. ex. `1 1 1 + 1 1 -1`) ; si elle est décochée, elles sont dessinées et ajustées séparément. Si `Fusionner les pics adjacents` est activé avec un seuil supérieur à 0, cette option est prioritaire et fusionne aussi ces réflexions.
+
 ### Fusionner les pics adjacents
 
 Indique s'il faut fusionner les intensités des pics qui, bien que cristallographiquement non équivalents, présentent des valeurs de 2θ presque identiques ou exactement identiques.

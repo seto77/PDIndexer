@@ -12,6 +12,7 @@
 |------|------------|-----------------|
 | Charger et afficher un profil mesuré | [2. Profils de diffraction](2-pattern-profiles.md) | [1. Fenêtre principale](1-main-window.md), [Formats de fichier](appendix/file-formats.md) |
 | Identifier les phases en superposant des cristaux connus | [3. Paramètres du cristal](3-crystal-parameter.md) | [2. Profils de diffraction](2-pattern-profiles.md) |
+| Rechercher des phases dans la base de données d'après les pics | [9. Recherche de phases](9-phase-finder.md) | [3. Paramètres du cristal](3-crystal-parameter.md) |
 | Traiter / corriger un profil | [4. Paramètres du profil](4-profile-parameter.md) | [3. Paramètres du cristal](3-crystal-parameter.md) |
 | Ajuster les pics et affiner les paramètres de maille | [6. Ajustement des pics de diffraction](6-fitting-diffraction-peaks.md) | [3. Paramètres du cristal](3-crystal-parameter.md) |
 | Estimer la pression à partir d'un matériau étalon | [5. Équations d'état](5-equation-of-states.md) | [6. Ajustement des pics de diffraction](6-fitting-diffraction-peaks.md) |
@@ -29,6 +30,7 @@
 - [6. Ajustement des pics de diffraction](6-fitting-diffraction-peaks.md) — ajustement des pics et affinement de la maille
 - [7. Analyse séquentielle](7-sequential-analysis.md) — analyse par lot sur une série de profils
 - [8. Macro](8-macro.md) — script IronPython et référence des fonctions
+- [9. Recherche de phases](9-phase-finder.md) — recherche de phases dans la base de données d'après les pics d'un profil
 
 ### Annexe
 

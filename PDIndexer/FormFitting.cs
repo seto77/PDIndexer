@@ -100,6 +100,7 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
     }
     private void FormFitting_FormClosing(object sender, FormClosingEventArgs e)
     {
+        if (e.CloseReason == CloseReason.FormOwnerClosing) return; // 261201Cl 追加: 主画面が閉じるときは主画面に任せる (終了を取り消したときに、この画面だけ隠れないように)
         e.Cancel = true;
         formMain.toolStripButtonFittingParameter.Checked = false;
     }
@@ -126,6 +127,8 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
     {
         if (TargetCrystal == null)
             return "";
+        RefitIfChanged(); // 261201Cl 追加
+        var valid = IsFittedTarget && IsTargetChecked; // 261201Cl 追加: いまの測定に当てはめた結果か (測定が無いときなどは、前の測定の観測値を書かない)
 
         var sb = new StringBuilder();
         //sb.Append("Checked\thkl\tCalculated X\tFunction\tObserved X\tObserved X err (1sigma)\tObserved FWHM\tObserved Intensity\tRwp (%)\r\n"); // 261124Cl 変更前
@@ -147,8 +150,11 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
                 };
 
                 sb.Append($"{p.IsFittingChecked}\t{p.strHKL}\t{p.XCalc}\t"); //260712Cl 冗長な.ToString()削除
-                if (!double.IsNaN(p.XObs))
-                    sb.Append($"{func}\t{p.XObs}\t{p.peakFunction.Xerr}\t{p.peakFunction.Hk}\t{p.observedIntensity}\t{p.peakFunction.Residual * 100}\r\n");
+                //if (!double.IsNaN(p.XObs)) // 261201Cl 変更前: 測れなかった行は改行も書かず、次の行とつながった
+                //    sb.Append($"{func}\t{p.XObs}\t{p.peakFunction.Xerr}\t{p.peakFunction.Hk}\t{p.observedIntensity}\t{p.peakFunction.Residual * 100}\r\n");
+                // 261201Cl 変更: どの行も 9 列。測れなかった値と、チェックしていない行の観測値 (前の測定のもの) は NaN
+                var o = p.IsFittingChecked && valid ? DataSet.DataTablePeakFittingDataTable.Observed(p) : (X: double.NaN, XErr: double.NaN, FWHM: double.NaN, Intensity: double.NaN, R: double.NaN);
+                sb.Append($"{func}\t{o.X}\t{o.XErr}\t{o.FWHM}\t{o.Intensity}\t{o.R * 100}\r\n");
             }
         }
         return sb.ToString();
@@ -187,7 +193,8 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
             using var dlg = new SaveFileDialog { Filter = "*.csv|*.csv" }; //260712Cl using 宣言化
             if (dlg.ShowDialog() == DialogResult.OK)
                 using (StreamWriter sw = new(dlg.FileName, false))
-                    sw.Write(text.Replace("\t", ","));
+                    //sw.Write(text.Replace("\t", ",")); // 261201Cl 変更前: 小数点が ',' の環境で列が増えた
+                    sw.Write(FormSequentialAnalysis.ToInvariantCsv(text)); // 261201Cl 変更
         }
     }
     #endregion
@@ -210,16 +217,18 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
                 while (sr.Peek() > -1)
                 {
                     var line = sr.ReadLine().Split(','); //260712Cl Split簡素化
-                    if (line.Length > 2 && n < dataSet.DataTablePeakFitting.Rows.Count)
+                    //if (line.Length > 2 && n < dataSet.DataTablePeakFitting.Rows.Count) // 261201Cl 変更前: 列の足りない行で例外になった
+                    // 261201Cl 変更: 9 列で、同じ行の指数が同じものだけを反映する。数値は不変カルチャ (書き出しと同じ)
+                    if (line.Length == 9 && n < dataSet.DataTablePeakFitting.Rows.Count && dataSet.DataTablePeakFitting.Rows[n] is DataSet.DataTablePeakFittingRow dr && dr.HKL == line[1])
                     {
-                        var dr = dataSet.DataTablePeakFitting.Rows[n] as DataSet.DataTablePeakFittingRow;
+                        static double num(string t) => double.TryParse(t, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : double.NaN;
                         dr.Check = line[0] == "True";
                         dr.Function = line[3];
-                        dr.X = Convert.ToDouble(line[4]);
-                        dr.XErr = Convert.ToDouble(line[5]);
-                        dr.FWHM = Convert.ToDouble(line[6]);
-                        dr.Intensity = Convert.ToDouble(line[7]);
-                        dr.R = Convert.ToDouble(line[8]);
+                        dr.X = num(line[4]);
+                        dr.XErr = num(line[5]);
+                        dr.FWHM = num(line[6]);
+                        dr.Intensity = num(line[7]);
+                        dr.R = num(line[8]);
                         if (n < TargetCrystal.Plane.Count)
                         {
                             TargetCrystal.Plane[n].IsFittingChecked = line[0] == "True";
@@ -256,6 +265,7 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
         if (!(formMain.bindingSourceProfile.Position >= 0 && (dp = (DiffractionProfile2)((DataRowView)formMain.bindingSourceProfile.Current).Row[1]) != null)) return;
 
         TargetProfile = dp.Profile;
+        (fittedMeasurement, fittedCrystal, fittedState) = (dp, TargetCrystal, FittingState()); // 261201Cl 追加
         var sw = Stopwatch.StartNew(); //260712Cl new Stopwatch()+Start() → StartNew()
 
         var checkedCrystals = formMain.dataSet.DataTableCrystal.CheckedItems;
@@ -286,9 +296,11 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
                 {
                     ptArray ??= TargetProfile.Pt.ToArray(); //260712Cl ループ外で1回だけ生成した配列を使い回し
                     //p.simpleParameter = FittingPeak.FitPeakAsSimple(p.XCalc, p.SerchRange, ptArray);
-                    p.simpleParameter = FittingPeak.FitPeakAsSimple(p.XCalc, p.SerchRange * SerchRangeFactor, ptArray); // 261105Cl 探索窓 ±SerchRange·SerchRangeFactor (画面の Search Range の値、他の関数の range、Remove peaks、マクロ Fitting.Range の説明と同じ)。旧コードは内部値 SerchRange をそのまま使っていた
+                    //p.simpleParameter = FittingPeak.FitPeakAsSimple(p.XCalc, p.SerchRange * SerchRangeFactor, ptArray); // 261105Cl 探索窓 ±SerchRange·SerchRangeFactor (画面の Search Range の値、他の関数の range、Remove peaks、マクロ Fitting.Range の説明と同じ)。旧コードは内部値 SerchRange をそのまま使っていた // 261201Cl 変更前: 窓に正の強度が無いと (0, 0) を観測値として使っていた
+                    //p.peakFunction.Xerr = TargetProfile.Pt[1].X - TargetProfile.Pt[0].X;
+                    p.peakFunction.Success = TrySimpleMaximum(ptArray, p.XCalc, p.SerchRange * SerchRangeFactor, out p.simpleParameter); // 261201Cl 変更
                     p.XObs = p.simpleParameter.X;
-                    p.peakFunction.Xerr = TargetProfile.Pt[1].X - TargetProfile.Pt[0].X;
+                    p.observedIntensity = p.peakFunction.Xerr = double.NaN; // 261201Cl: 最大の位置だけを使う方法なので、強度・誤差は測っていない
                 }
                 else
                     p.peakFunction.GroupIndex = groupIndex++;
@@ -345,27 +357,29 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
             //    start = end;
             //}
             // 261124Cl 変更: 「個々の結晶に対して」なら結晶ごとに、「全ての結晶に対して」ならまとめて、重なるピークをグループにする
-            var pools = radioButtonEachCrystal.Checked
-                ? checkedCrystals.Select(c => c.Plane.Where(p => p.IsFittingChecked && p.SerchOption != PeakFunctionForm.Simple).Select(p => p.peakFunction).ToList()).ToList()
-                : [checkedCrystals.SelectMany(c => c.Plane).Where(p => p.IsFittingChecked && p.SerchOption != PeakFunctionForm.Simple).Select(p => p.peakFunction).ToList()];
-            var groups = new List<PeakFunction[]>();
-            groupIndex = 0;
-            foreach (var pool in pools)
-            {
-                pool.Sort();
-                for (int i = 0, start = 0; i < pool.Count; i++)
-                {
-                    pool[i].GroupIndex = groupIndex;
-                    bool last = i == pool.Count - 1 || pool[i].X + pool[i].range <= pool[i + 1].X - pool[i + 1].range; //次のピークと探索範囲が重ならなければ、ここでグループを閉じる
-                    if (last)
-                    {
-                        groups.Add([.. pool.GetRange(start, i - start + 1)]);
-                        start = i + 1;
-                        groupIndex++;
-                    }
-                }
-            }
-            PeakFunction[][] pvpTemp = [.. groups];
+            // 261201Cl 変更前 (下の行まで): 群の作り方を MakeGroups に切り出した
+            //var pools = radioButtonEachCrystal.Checked
+            //    ? checkedCrystals.Select(c => c.Plane.Where(p => p.IsFittingChecked && p.SerchOption != PeakFunctionForm.Simple).Select(p => p.peakFunction).ToList()).ToList()
+            //    : [checkedCrystals.SelectMany(c => c.Plane).Where(p => p.IsFittingChecked && p.SerchOption != PeakFunctionForm.Simple).Select(p => p.peakFunction).ToList()];
+            //var groups = new List<PeakFunction[]>();
+            //groupIndex = 0;
+            //foreach (var pool in pools)
+            //{
+            //    pool.Sort();
+            //    for (int i = 0, start = 0; i < pool.Count; i++)
+            //    {
+            //        pool[i].GroupIndex = groupIndex;
+            //        bool last = i == pool.Count - 1 || pool[i].X + pool[i].range <= pool[i + 1].X - pool[i + 1].range; //次のピークと探索範囲が重ならなければ、ここでグループを閉じる
+            //        if (last)
+            //        {
+            //            groups.Add([.. pool.GetRange(start, i - start + 1)]);
+            //            start = i + 1;
+            //            groupIndex++;
+            //        }
+            //    }
+            //}
+            //PeakFunction[][] pvpTemp = [.. groups];
+            var pvpTemp = MakeGroups(checkedCrystals.Select(c => c.Plane.Where(p => p.IsFittingChecked && p.SerchOption != PeakFunctionForm.Simple).Select(p => p.peakFunction))); // 261201Cl 変更
 
             Parallel.For(0, pvpTemp.Length, i =>
             {
@@ -386,7 +400,8 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
                         if (p.SerchOption != PeakFunctionForm.Simple)
                         {
                             p.XObs = p.peakFunction.X;
-                            p.observedIntensity = p.peakFunction.GetIntegral() / (dp.Profile.Pt[1].X - dp.Profile.Pt[0].X);
+                            //p.observedIntensity = p.peakFunction.GetIntegral() / (dp.Profile.Pt[1].X - dp.Profile.Pt[0].X); // 261201Cl 変更前: 点が 1 つ以下だと例外
+                            p.observedIntensity = dp.Profile.Pt.Count > 1 ? p.peakFunction.GetIntegral() / (dp.Profile.Pt[1].X - dp.Profile.Pt[0].X) : double.NaN; // 261201Cl 変更
                         }
 
                         p.dObs = HorizontalAxisConverter.ConvertToD(p.XObs, formMain.HorizontalAxisProperty);
@@ -417,6 +432,7 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
                     {
                         p.observedIntensity = double.NaN;
                         p.dObs = double.NaN;
+                        p.XObs = double.NaN; // 261201Cl 追加: 0 のまま残ると、0 という観測値に見える
                     }
                 }
                 else
@@ -428,8 +444,16 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
 
         //フィッティング結果を
 
+        //try { FittingDiffraction(); } // 261201Cl 変更前: 失敗すると、前の測定の格子定数の候補が残った (確定できてしまう)
+        //catch { }
+        CellFit = CellFitKind.Failed; // 261201Cl 変更
         try { FittingDiffraction(); }
-        catch { }
+        catch { CellFit = CellFitKind.Failed; }
+        if (CellFit == CellFitKind.Failed)
+        {
+            temp_crystal = new Crystal((0, 0, 0, 0, 0, 0), (-1, -1, -1, -1, -1, -1), 0, "", Color.Black) { Volume_err = -1 };
+            SetTextBox(temp_crystal);
+        }
 
         refleshTable();
 
@@ -437,10 +461,100 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
     }
     #endregion
 
+    /// <summary>261201Cl 追加: 一緒に当てはめるピークの群を作る。分離しないときは 1 本が 1 群、「個々の結晶に対して」なら結晶ごと、「全ての結晶に対して」ならまとめて、探索範囲の重なるものを 1 群にする。
+    /// 広い範囲のピークが、離れた 2 本の両方に重なることがあるので、範囲の左端の順に並べ、それまでの右端の最大と比べる。
+    /// 共有の FitMultiPeaksThread は、先頭と末尾の 2 本の範囲から使う点を決めるので、左端が最小のものを先頭、右端が最大のものを末尾に置く</summary>
+    private PeakFunction[][] MakeGroups(IEnumerable<IEnumerable<PeakFunction>> crystals)
+    {
+        if (!checkBoxPatternDecomposition.Checked)
+            return [.. crystals.SelectMany(c => c).Select(p => new[] { p })];
+        var groups = new List<PeakFunction[]>();
+        foreach (var pool in radioButtonEachCrystal.Checked ? crystals.Select(c => c.ToList()) : [crystals.SelectMany(c => c).ToList()])
+        {
+            var sorted = pool.OrderBy(p => p.X - p.range).ToList();
+            for (int i = 0, start = 0; i < sorted.Count; i++)
+            {
+                var right = sorted.Skip(start).Take(i - start + 1).Max(p => p.X + p.range);
+                if (i < sorted.Count - 1 && right > sorted[i + 1].X - sorted[i + 1].range) continue; // 次のピークと探索範囲が重なる間は、同じ群
+                var group = sorted.GetRange(start, i - start + 1);
+                var (first, last) = (group[0], group.MaxBy(p => p.X + p.range));
+                var ordered = group.Where(p => p != first && p != last).OrderBy(p => p.X).Prepend(first);
+                groups.Add([.. last == first ? ordered : ordered.Append(last)]);
+                foreach (var p in group) p.GroupIndex = groups.Count - 1;
+                start = i + 1;
+            }
+        }
+        return [.. groups];
+    }
+
+    /// <summary>261201Cl 追加: 中心から ±halfWidth (端を含む) の中で、強度が最大の点を探す。有限の点が 2 つの位置に満たない窓と、強度が全部同じ窓では、測れなかったものとして false (peak は NaN)</summary>
+    internal static bool TrySimpleMaximum(PointD[] points, double center, double halfWidth, out PointD peak)
+    {
+        peak = new PointD(double.NaN, double.NaN);
+        double min = double.PositiveInfinity, x0 = double.NaN;
+        bool twoPositions = false;
+        foreach (var q in points)
+            if (Math.Abs(q.X - center) <= halfWidth && double.IsFinite(q.Y))
+            {
+                if (double.IsNaN(x0)) x0 = q.X;
+                twoPositions |= q.X != x0;
+                min = Math.Min(min, q.Y);
+                if (!(peak.Y >= q.Y)) peak = q; // 同じ強度なら先の点 (従来どおり)
+            }
+        if (twoPositions && peak.Y > min) return true;
+        peak = new PointD(double.NaN, double.NaN);
+        return false;
+    }
+
+    /// <summary>261201Cl 追加: 格子定数の候補が、どう求められたか。Independent = 独立に解けた、IsotropicScale = 解けないので全軸を同じ割合で伸縮した、Failed = 求められなかった</summary>
+    internal enum CellFitKind { Failed, Independent, IsotropicScale }
+    /// <summary>261201Cl 追加: 直前の Fitting の対象 (別の測定・別の結晶に、前の候補を確定しないため)</summary>
+    private DiffractionProfile2 fittedMeasurement;
+    private Crystal fittedCrystal;
+    private int fittedState;
+    /// <summary>261201Cl 追加: 当てはめの結果を左右するもの (曲線の点・チェックした面の位置と条件) の値から作る数。当てはめた後に測定が加工されたかどうかを、これで見分ける</summary>
+    private int FittingState()
+    {
+        var h = new HashCode();
+        foreach (var q in formMain.CurrentProfile?.Profile.Pt ?? [])
+        {
+            h.Add(q.X);
+            h.Add(q.Y);
+        }
+        foreach (var p in formMain.dataSet.DataTableCrystal.CheckedItems.SelectMany(c => c.Plane).Where(p => p.IsFittingChecked))
+        {
+            h.Add(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(p)); // 面の一覧が作り直されると、観測値は初期値に戻る
+            h.Add(p.d);
+            h.Add(p.SerchOption);
+            h.Add(p.SerchRange);
+            h.Add(p.FWHM);
+        }
+        h.Add(formMain.HorizontalAxisProperty); // 波長などが変わると、同じ位置でも d が変わる
+        h.Add(SerchRangeFactor);
+        h.Add(checkBoxPatternDecomposition.Checked);
+        h.Add(radioButtonEachCrystal.Checked);
+        return h.ToHashCode();
+    }
+    private bool IsFittedTarget => ReferenceEquals(fittedCrystal, TargetCrystal) && ReferenceEquals(fittedMeasurement, formMain.CurrentProfile) && fittedState == FittingState();
+
+    /// <summary>261201Cl 追加: 画面が出ていて、測定などが当てはめた後に変わっていれば、当てはめ直す</summary>
+    internal void RefitIfChanged()
+    {
+        if (Visible && TargetCrystal != null && !IsFittedTarget) Fitting();
+    }
+
+    /// <summary>261201Cl 追加: 選択中の結晶が、結晶リストでチェックされているか (チェックされていない結晶は当てはめない)</summary>
+    internal bool IsTargetChecked => bindingSourceCrystals.Current is DataRowView v && v.Row[0] is true;
+
+    /// <summary>261201Cl 追加: 直前の Fitting の、格子定数の候補 (temp_crystal) の求め方</summary>
+    internal CellFitKind CellFit { get; private set; }
+
     #region 現在のチェック状況と空間群から最小２乗法による格子定数フィッティング
     public void FittingDiffraction()
     {
-        var p = TargetCrystal.Plane.Where(e => e.IsFittingChecked).Where(e => e.SerchOption == PeakFunctionForm.Simple || e.observedIntensity > 0).ToList();
+        //var p = TargetCrystal.Plane.Where(e => e.IsFittingChecked).Where(e => e.SerchOption == PeakFunctionForm.Simple || e.observedIntensity > 0).ToList(); // 261201Cl 変更前
+        var p = TargetCrystal.Plane.Where(e => e.IsFittingChecked).Where(e => e.SerchOption == PeakFunctionForm.Simple || e.observedIntensity > 0)
+            .Where(e => double.IsFinite(e.dObs) && e.dObs > 0 && double.IsFinite(e.Weight)).ToList(); // 261201Cl 変更: 測れなかった面は使わない
 
         Matrix<double> Q, A, W, C;
         double a, b, c, alfa, beta, gamma, V;
@@ -1184,6 +1298,7 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
         }
 
         //解けなかった場合は、格子定数を定数倍したものを求める 2020/10/16
+        var kind = a != 0 ? CellFitKind.Independent : p.Count > 0 ? CellFitKind.IsotropicScale : CellFitKind.Failed; // 261201Cl 追加
         if (a == 0 && p.Count > 0)
         {
             double coeff = p.Sum(e => e.Weight * e.d * e.dObs) / p.Sum(e => e.Weight * e.d * e.d);
@@ -1197,6 +1312,8 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
 
         temp_crystal = new Crystal((a, b, c, alfa, beta, gamma), (a_err, b_err, c_err, alpha_err, beta_err, gamma_err), 0, "", Color.Black);
         temp_crystal.Volume_err = V_err;
+        if (new[] { a, b, c, alfa, beta, gamma, temp_crystal.Volume }.Any(v => !(double.IsFinite(v) && v > 0))) kind = CellFitKind.Failed; // 261201Cl 追加
+        CellFit = kind; // 261201Cl 追加
         SetTextBox(temp_crystal);
     }
     #endregion
@@ -1208,6 +1325,8 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
     {
         if (double.IsNaN(temp_crystal.Volume) || double.IsInfinity(temp_crystal.Volume) || temp_crystal.Volume == 0)
             return;
+        if (!IsFittedTarget) Fitting(); // 261201Cl 追加: この画面を隠している間に測定や結晶を替えたときは、いまの対象に当てはめ直す
+        if (CellFit == CellFitKind.Failed || !IsFittedTarget || !IsTargetChecked) return; // 261201Cl 追加
 
         TargetCrystal.A = temp_crystal.A;
         TargetCrystal.B = temp_crystal.B;
@@ -1232,7 +1351,12 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
     #endregion
 
     #region 最適格子定数をクリップボードコピー
-    private void buttonCopyClipboard_Click(object sender, EventArgs e) => CopyClipboard();
+    //private void buttonCopyClipboard_Click(object sender, EventArgs e) => CopyClipboard(); // 261201Cl 変更前
+    private void buttonCopyClipboard_Click(object sender, EventArgs e) // 261201Cl 変更: 前の測定の格子定数をコピーしない
+    {
+        RefitIfChanged();
+        if (IsFittedTarget && IsTargetChecked) CopyClipboard();
+    }
 
     public void CopyClipboard()
     {
@@ -1321,6 +1445,15 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
 
             }
         }
+        IsCheckedListBoxSelectIndexChangeEventSkip = false;
+    }
+
+    /// <summary>261201Cl 追加: 面の一覧の表を、結晶の面の状態 (チェック・探索の条件・観測値) に合わせる (面の数は変えない)</summary>
+    internal void SyncPlaneTable()
+    {
+        IsCheckedListBoxSelectIndexChangeEventSkip = true;
+        for (int i = 0; i < TargetCrystal.Plane.Count && i < dataSet.DataTablePeakFitting.Rows.Count; i++)
+            dataSet.DataTablePeakFitting.Replace(i, TargetCrystal.Plane[i]);
         IsCheckedListBoxSelectIndexChangeEventSkip = false;
     }
 
@@ -1523,6 +1656,7 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
             for (int i = 0; i < dataGridViewCrystals.Rows.Count; i++)
                 dataGridViewCrystals.Rows[i].DefaultCellStyle = formMain.dataGridViewCrystals.Rows[i].DefaultCellStyle;
             SetPlanes(true);
+            RefitIfChanged(); // 261201Cl 追加: 隠している間に測定などが変わったとき
         }
     }
 
@@ -1570,6 +1704,7 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
             numericBoxInitialFWHM.DecimalPlaces = -1;
         }
         SetPlanes(false);
+        RefitIfChanged(); // 261201Cl 追加: 面が作り直されていれば (観測値が初期値に戻っている)、当てはめ直す
     }
     #endregion
 
@@ -1579,9 +1714,12 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
         // 261124Cl 追加: フィットはチェックした結晶だけを計算するので、チェックを外した結晶の (古い) 実測値は送らない
         if (TargetCrystal == null || !formMain.dataSet.DataTableCrystal.CheckedItems.Contains(TargetCrystal))
             return;
+        RefitIfChanged(); // 261201Cl 追加
+        if (!IsFittedTarget) return; // 261201Cl 追加
 
-        formMain.formCellFinder.dataSet1.Tables[0].Rows.Clear();
-        formMain.formAtomicPositionFinder.dataSet.DataTableDiffractionData.Rows.Clear();
+        //formMain.formCellFinder.dataSet1.Tables[0].Rows.Clear(); // 261201Cl 変更前: 送るものが無くても、両方の表を先に消していた (Simple だけのときは、原子位置探索の手入力が消えた)
+        //formMain.formAtomicPositionFinder.dataSet.DataTableDiffractionData.Rows.Clear();
+        List<object[]> cellRows = [], atomRows = []; // 261201Cl 追加: 先に送る行を作り、1 行以上ある送り先だけを置き換える
         for (int i = 0; i < TargetCrystal.Plane.Count; i++)
         {
             // 261124Cl 変更前: 理論値 d を送っていた (実測のずれが指数付けに現れない)。また前回の正の強度が残ったチェック解除行も送られていた
@@ -1594,49 +1732,205 @@ public partial class FormFitting : FormBase //260604Cl Form→FormBase (F1ヘル
             var plane = TargetCrystal.Plane[i];
             if (plane.IsFittingChecked && double.IsFinite(plane.dObs) && plane.dObs > 0)
             {
-                formMain.formCellFinder.dataSet1.Tables[0].Rows.Add(plane.dObs * 10, "High", true, null, null, null, null, null, plane.observedIntensity);
+                //formMain.formCellFinder.dataSet1.Tables[0].Rows.Add(plane.dObs * 10, "High", true, null, null, null, null, null, plane.observedIntensity); // 261201Cl 変更前
+                cellRows.Add([plane.dObs * 10, "High", true, null, null, null, null, null, double.IsFinite(plane.observedIntensity) && !formMain.IsLogIntensity ? plane.observedIntensity : 0.0]); // 261201Cl 変更 (Simple の強度は従来どおり 0)
                 //formMain.formAtomicPositionFinder.dataSet.DataTableDiffractionData.Rows.Add(true, plane.dObs * 10, plane.observedIntensity); // 261124Cl 変更前
+                if (!formMain.IsLogIntensity) // 261201Cl 追加: 対数表示での強度は対数の曲線の面積なので、原子位置探索には送らない
                 if (double.IsFinite(plane.observedIntensity) && plane.observedIntensity > 0) // 261124Cl 変更: 原子位置探索には強度が測れた面だけ (Simple モードは強度 0、負の積分強度も除く)
-                    formMain.formAtomicPositionFinder.dataSet.DataTableDiffractionData.Rows.Add(true, plane.dObs * 10, plane.observedIntensity);
+                    //formMain.formAtomicPositionFinder.dataSet.DataTableDiffractionData.Rows.Add(true, plane.dObs * 10, plane.observedIntensity); // 261201Cl 変更前
+                    atomRows.Add([true, plane.dObs * 10, plane.observedIntensity]); // 261201Cl 変更
             }
         }
+        // 261201Cl 追加
+        foreach (var (table, rows) in new (DataTable, List<object[]>)[] { (formMain.formCellFinder.dataSet1.Tables[0], cellRows), (formMain.formAtomicPositionFinder.dataSet.DataTableDiffractionData, atomRows) })
+            if (rows.Count > 0)
+            {
+                table.Rows.Clear();
+                foreach (var row in rows)
+                    table.Rows.Add(row);
+            }
         // dataSet1.Tables[0].Rows.Add(new object[] { numericalTextBox1.Value,comboBoxReliability.Text,true });
     }
     #endregion
 
     #region RemovePeaks機能
 
+    #region 261201Cl 変更前
+    //private void buttonRemovePeaks_Click(object sender, EventArgs e)
+    //{
+    //    if (TargetCrystal == null || TargetProfile == null) return;
+    //
+    //    var p = new Profile();
+    //    p.Pt.AddRange(TargetProfile.Pt); //260712Cl [.. TargetProfile.Pt] の中間コピーを削除
+    //    if (TargetCrystal.Plane != null)
+    //        foreach (Plane plane in TargetCrystal.Plane)
+    //            if (plane.IsFittingChecked && plane.SerchOption != PeakFunctionForm.Simple)
+    //            {
+    //                PeakFunction pvp = plane.peakFunction;
+    //                pvp.RenewParameter();
+    //                double startTheta = plane.XCalc - plane.SerchRange * SerchRangeFactor;
+    //                double endTheta = plane.XCalc + plane.SerchRange * SerchRangeFactor;
+    //                if (pvp.Hk != 0 && !double.IsNaN(pvp.X))
+    //                    for (int k = 0; k < p.Pt.Count && p.Pt[k].X < endTheta; k++)
+    //                        if (p.Pt[k].X > startTheta)
+    //                            //p.Pt[k].Y  -= pvp.GetValue(p.Pt[k].X, false);
+    //                            p.Pt[k] -= new PointD(0, pvp.GetValue(p.Pt[k].X, false));
+    //            }
+    //
+    //    // 261201Cl 追加: 対数表示ではピークを対数の強度に当てはめているので、引いた残りも対数の値。SourceProfile にはリニアの強度を入れる
+    //    //   (追加のときに画面の設定で対数に変換されるので、表示は上で引いた残りと同じになる。以前は対数の値をリニアの強度として入れていた)
+    //    if (formMain.IsLogIntensity)
+    //        for (int k = 0; k < p.Pt.Count; k++)
+    //            p.Pt[k] = new PointD(p.Pt[k].X, Math.Pow(10, p.Pt[k].Y));
+    //
+    //    var output = new DiffractionProfile2
+    //    {
+    //        SourceProfile = p,
+    //        Name = RemovedProfileName,
+    //        ColorARGB = formMain.generateRandomColor().ToArgb(),
+    //        SrcProperty = formMain.HorizontalAxisProperty
+    //    };
+    //
+    //    formMain.AddProfileToCheckedListBox(output, true, true);
+    //}
+    #endregion
+
+    // 261201Cl 変更 (作者の決定): 対数表示でも、リニアの強度に当て直して引く
     private void buttonRemovePeaks_Click(object sender, EventArgs e)
     {
-        if (TargetCrystal == null || TargetProfile == null) return;
+        if (TargetCrystal == null || formMain.bindingSourceProfile.Position < 0) return;
+        if (TryCreatePeakRemoved((DiffractionProfile2)((DataRowView)formMain.bindingSourceProfile.Current).Row[1], out var output, out var reason))
+            formMain.AddProfileToCheckedListBox(output, true, true);
+        else
+            MessageBox.Show(this, reason, buttonRemovePeaks.Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+    }
 
-        var p = new Profile();
-        p.Pt.AddRange(TargetProfile.Pt); //260712Cl [.. TargetProfile.Pt] の中間コピーを削除
-        if (TargetCrystal.Plane != null)
-            foreach (Plane plane in TargetCrystal.Plane)
-                if (plane.IsFittingChecked && plane.SerchOption != PeakFunctionForm.Simple)
-                {
-                    PeakFunction pvp = plane.peakFunction;
-                    pvp.RenewParameter();
-                    double startTheta = plane.XCalc - plane.SerchRange * SerchRangeFactor;
-                    double endTheta = plane.XCalc + plane.SerchRange * SerchRangeFactor;
-                    if (pvp.Hk != 0 && !double.IsNaN(pvp.X))
-                        for (int k = 0; k < p.Pt.Count && p.Pt[k].X < endTheta; k++)
-                            if (p.Pt[k].X > startTheta)
-                                //p.Pt[k].Y  -= pvp.GetValue(p.Pt[k].X, false);
-                                p.Pt[k] -= new PointD(0, pvp.GetValue(p.Pt[k].X, false));
-                }
+    /// <summary>261201Cl 追加: 点列 (リニアの強度) に、選択中の結晶のチェックされたピークを当てる。重なりの推定には、チェックされた他の結晶のピークも使う。
+    /// 画面の当てはめの結果は使わず、変えない。1 本でも当てられないときは、理由を返す (一部だけの結果は作らない)。Simple 法のピークは、最大の位置だけで、Function は null</summary>
+    internal bool TryFitLinear(List<PointD> points, HorizontalAxisProperty axis, out List<(Plane Plane, double XCalc, double XObs, PeakFunction Function)> result, out string reason)
+    {
+        result = [];
+        reason = null;
+        // 初期値は、画面の当てはめの結果ではなく、面の d と探索の条件から作る
+        var seeds = formMain.dataSet.DataTableCrystal.CheckedItems.Select(c => c.Plane.Where(p => p.IsFittingChecked && p.SerchOption != PeakFunctionForm.Simple)
+            .Select(p => (Target: ReferenceEquals(c, TargetCrystal), Plane: p, Function: new PeakFunction { X = HorizontalAxisConverter.ConvertFromD(p.d, axis), range = p.SerchRange * SerchRangeFactor, Hk = p.FWHM * SerchRangeFactor, Option = p.SerchOption }))
+            .Where(t => t.Target || double.IsFinite(t.Function.X)).ToArray()).ToArray(); // 選択中の結晶のピークは、測定できない位置のものも残し、下で調べる
+        var targets = seeds.SelectMany(c => c).Where(t => t.Target).Select(t => (t.Plane, t.Function, XCalc: t.Function.X)).ToArray();
+        var targetSet = new HashSet<PeakFunction>(targets.Select(t => t.Function), ReferenceEqualityComparer.Instance);
 
-
-        var output = new DiffractionProfile2
+        var outside = targets.Count(t => !(double.IsFinite(t.XCalc) && t.Function.range > 0 && t.Function.Hk > 0) || points.Count(q => Math.Abs(q.X - t.XCalc) <= t.Function.range) < 3);
+        if (outside > 0)
         {
-            SourceProfile = p,
+            reason = Crystallography.Localization.Loc(en: $"{outside} of the checked peaks are outside of the measured range.", ja: $"チェックされたピークのうち {outside} 本が、測定の範囲にありません。",
+                de: $"{outside} der markierten Reflexe liegen außerhalb des gemessenen Bereichs.", fr: $"{outside} des pics cochés sont hors de la plage mesurée.", es: $"{outside} de los picos marcados están fuera del rango medido.",
+                pt: $"{outside} dos picos marcados estão fora da faixa medida.", it: $"{outside} dei picchi spuntati sono fuori dall'intervallo misurato.", ru: $"Отмеченных пиков вне измеренного диапазона: {outside}.",
+                zhHans: $"勾选的峰中有 {outside} 个在测量范围之外。", zhHant: $"勾選的峰中有 {outside} 個在量測範圍之外。", ko: $"체크한 피크 중 {outside}개가 측정 범위 밖에 있습니다.");
+            return false;
+        }
+
+        var groups = MakeGroups(seeds.Select(c => c.Select(t => t.Function))).Where(g => g.Any(targetSet.Contains)).ToArray(); // 選択中の結晶のピークを含む群だけ
+        var failed = new bool[groups.Length];
+        Parallel.For(0, groups.Length, i =>
+        {
+            try
+            {
+                var g = groups[i].ToArray();
+                FittingPeak.FitMultiPeaksThread(points, true, 0, ref g);
+                failed[i] = !g.Zip(groups[i]).All(t => ReferenceEquals(t.First, t.Second) && t.First.Success && double.IsFinite(t.First.X) && double.IsFinite(t.First.Hk) && t.First.Hk > 0);
+            }
+            catch { failed[i] = true; }
+        });
+        var bad = targets.Where(t => groups.Where((_, i) => failed[i]).Any(g => g.Contains(t.Function, ReferenceEqualityComparer.Instance))).ToArray();
+        if (bad.Length > 0)
+        {
+            reason = Crystallography.Localization.Loc(en: $"Some peaks could not be fitted: {string.Join(", ", bad.Take(6).Select(t => $"{t.XCalc:g6}"))}", ja: $"当てはめられないピークがあります: {string.Join(", ", bad.Take(6).Select(t => $"{t.XCalc:g6}"))}",
+                de: $"Einige Reflexe konnten nicht angepasst werden: {string.Join(", ", bad.Take(6).Select(t => $"{t.XCalc:g6}"))}", fr: $"Certains pics n'ont pas pu être ajustés : {string.Join(", ", bad.Take(6).Select(t => $"{t.XCalc:g6}"))}", es: $"Algunos picos no se pudieron ajustar: {string.Join(", ", bad.Take(6).Select(t => $"{t.XCalc:g6}"))}",
+                pt: $"Alguns picos não puderam ser ajustados: {string.Join(", ", bad.Take(6).Select(t => $"{t.XCalc:g6}"))}", it: $"Alcuni picchi non sono stati fittati: {string.Join(", ", bad.Take(6).Select(t => $"{t.XCalc:g6}"))}", ru: $"Не удалось подогнать некоторые пики: {string.Join(", ", bad.Take(6).Select(t => $"{t.XCalc:g6}"))}",
+                zhHans: $"有些峰无法拟合: {string.Join(", ", bad.Take(6).Select(t => $"{t.XCalc:g6}"))}", zhHant: $"有些峰無法擬合: {string.Join(", ", bad.Take(6).Select(t => $"{t.XCalc:g6}"))}", ko: $"피팅할 수 없는 피크가 있습니다: {string.Join(", ", bad.Take(6).Select(t => $"{t.XCalc:g6}"))}");
+            return false;
+        }
+        result.AddRange(targets.Select(t => (t.Plane, t.XCalc, t.Function.X, t.Function)));
+
+        var array = points.ToArray();
+        foreach (var p in TargetCrystal.Plane.Where(p => p.IsFittingChecked && p.SerchOption == PeakFunctionForm.Simple))
+            if (HorizontalAxisConverter.ConvertFromD(p.d, axis) is var x && TrySimpleMaximum(array, x, p.SerchRange * SerchRangeFactor, out var peak))
+                result.Add((p, x, peak.X, null));
+        return true;
+    }
+
+    /// <summary>261201Cl 追加: 測定 1 本から、選択中の結晶のチェックされたピーク (Simple を除く) を引いたプロファイルを作る。画面の当てはめの結果は使わず、リニアの強度に当て直す
+    /// (重なりの推定には、チェックされた他の結晶のピークも使う)。画面の状態は変えない。作れないときは理由を返す</summary>
+    internal bool TryCreatePeakRemoved(DiffractionProfile2 measurement, out DiffractionProfile2 output, out string reason)
+    {
+        output = null;
+        var crystals = formMain.dataSet.DataTableCrystal.CheckedItems;
+        if (!crystals.Contains(TargetCrystal))
+        {
+            reason = Crystallography.Localization.Loc(en: "The selected crystal is not checked in the crystal list.", ja: "選択中の結晶が、結晶リストでチェックされていません。",
+                de: "Der ausgewählte Kristall ist in der Kristallliste nicht aktiviert.", fr: "Le cristal sélectionné n'est pas coché dans la liste des cristaux.", es: "El cristal seleccionado no está marcado en la lista de cristales.",
+                pt: "O cristal selecionado não está marcado na lista de cristais.", it: "Il cristallo selezionato non è spuntato nell'elenco dei cristalli.", ru: "Выбранный кристалл не отмечен в списке кристаллов.",
+                zhHans: "所选晶体在晶体列表中未勾选。", zhHant: "所選結晶在結晶清單中未勾選。", ko: "선택한 결정이 결정 목록에서 체크되어 있지 않습니다.");
+            return false;
+        }
+        var axis = formMain.HorizontalAxisProperty;
+        if (!LinearProfiles.TryCreate(formMain.dataSet.DataTableProfile.Items, [measurement], axis, out var linear, out reason)) return false;
+        var profile = linear[measurement].Profile;
+
+        if (!TryFitLinear(profile.Pt, axis, out var fitted, out reason)) return false;
+        var targets = fitted.Where(f => f.Function != null).Select(f => f.Function).ToArray();
+        var centers = fitted.Where(f => f.Function != null).ToDictionary(f => f.Function, f => f.XCalc, (IEqualityComparer<PeakFunction>)ReferenceEqualityComparer.Instance);
+        if (targets.Length == 0)
+        {
+            reason = Crystallography.Localization.Loc(en: "No peak to be subtracted is checked (peaks of the Simple method cannot be subtracted).", ja: "引くピークがチェックされていません (Simple 法のピークは引けません)。",
+                de: "Kein abzuziehender Reflex ist markiert (Reflexe der Simple-Methode können nicht abgezogen werden).", fr: "Aucun pic à soustraire n'est coché (les pics de la méthode Simple ne peuvent pas être soustraits).", es: "No hay ningún pico marcado para restar (los picos del método Simple no se pueden restar).",
+                pt: "Nenhum pico a subtrair está marcado (picos do método Simple não podem ser subtraídos).", it: "Nessun picco da sottrarre è spuntato (i picchi del metodo Simple non possono essere sottratti).", ru: "Не отмечено ни одного пика для вычитания (пики метода Simple вычесть нельзя).",
+                zhHans: "没有勾选要扣除的峰 (Simple 法的峰无法扣除)。", zhHant: "沒有勾選要扣除的峰 (Simple 法的峰無法扣除)。", ko: "제거할 피크가 체크되어 있지 않습니다 (Simple 방법의 피크는 제거할 수 없습니다).");
+            return false;
+        }
+
+        var pt = profile.Pt.ToArray();
+        var err = profile.Err != null && profile.Err.Count == pt.Length ? profile.Err.ToArray() : null;
+        foreach (var p in targets)
+        {
+            p.RenewParameter();
+            for (int k = 0; k < pt.Length; k++)
+                if (pt[k].X > centers[p] - p.range && pt[k].X < centers[p] + p.range)
+                {
+                    pt[k] = new PointD(pt[k].X, pt[k].Y - p.GetValue(pt[k].X, false));
+                    if (err != null) err[k] = new PointD(err[k].X, double.NaN); // 引いた曲線は同じ測定から求めたので、残りの誤差は分からない
+                }
+        }
+        if (!pt.All(q => double.IsFinite(q.Y)))
+        {
+            reason = Crystallography.Localization.Loc(en: "The result contains values that are not finite.", ja: "引いた結果に、有限でない値があります。",
+                de: "Das Ergebnis enthält nicht endliche Werte.", fr: "Le résultat contient des valeurs non finies.", es: "El resultado contiene valores no finitos.",
+                pt: "O resultado contém valores não finitos.", it: "Il risultato contiene valori non finiti.", ru: "Результат содержит неконечные значения.",
+                zhHans: "结果中含有非有限的值。", zhHant: "結果中含有非有限的值。", ko: "결과에 유한하지 않은 값이 있습니다.");
+            return false;
+        }
+        if (formMain.IsLogIntensity && !pt.Any(q => q.Y > 0))
+        {
+            reason = Crystallography.Localization.Loc(en: "No positive intensity remains, so the result cannot be shown on the logarithmic axis. Please run this with the linear intensity axis.",
+                ja: "引いた残りに正の強度が無く、対数では表示できません。縦軸をリニアにして実行してください。",
+                de: "Es bleibt keine positive Intensität übrig, daher kann das Ergebnis nicht logarithmisch dargestellt werden. Bitte mit linearer Intensitätsachse ausführen.", fr: "Il ne reste aucune intensité positive : le résultat ne peut pas être affiché sur l'axe logarithmique. Veuillez utiliser l'axe d'intensité linéaire.", es: "No queda ninguna intensidad positiva, por lo que el resultado no se puede mostrar en el eje logarítmico. Ejecútelo con el eje de intensidad lineal.",
+                pt: "Não resta nenhuma intensidade positiva, portanto o resultado não pode ser mostrado no eixo logarítmico. Execute com o eixo de intensidade linear.", it: "Non rimane alcuna intensità positiva, quindi il risultato non può essere mostrato sull'asse logaritmico. Eseguire con l'asse di intensità lineare.", ru: "Положительной интенсивности не осталось, поэтому результат нельзя показать на логарифмической оси. Выполните это с линейной осью интенсивности.",
+                zhHans: "没有剩下正的强度，无法用对数显示。请将纵轴设为线性后执行。", zhHant: "沒有剩下正的強度，無法以對數顯示。請將縱軸設為線性後執行。", ko: "양의 강도가 남지 않아 로그 축으로 표시할 수 없습니다. 세로축을 선형으로 하고 실행하십시오.");
+            return false;
+        }
+
+        // SourceProfile は生のカウント。CPS で計算したときは露出時間を掛けて戻す (表示のときに 1 回だけ割られる)
+        var time = linear[measurement].IsCPS && measurement.ExposureTime > 0 ? measurement.ExposureTime : 1;
+        var source = new Profile { Pt = [.. pt.Select(q => new PointD(q.X, q.Y * time))] };
+        if (err != null) source.Err = [.. err.Select(q => new PointD(q.X, q.Y * time))];
+        output = new DiffractionProfile2
+        {
+            SourceProfile = source,
             Name = RemovedProfileName,
             ColorARGB = formMain.generateRandomColor().ToArgb(),
-            SrcProperty = formMain.HorizontalAxisProperty
+            SrcProperty = axis,
+            ExposureTime = measurement.ExposureTime,
         };
-
-        formMain.AddProfileToCheckedListBox(output, true, true);
+        return true;
     }
     #endregion
 

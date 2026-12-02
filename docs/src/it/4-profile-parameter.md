@@ -18,8 +18,8 @@ La lista sul lato sinistro della finestra mostra le stesse informazioni della Li
 
 | Voce | Descrizione |
 | --- | --- |
-| `↑` `↓` (pulsanti freccia su/giù) | Cambiano l'ordine dei profili nella lista. |
-| `Elimina` | Elimina il profilo selezionato. |
+| `↑` `↓` (pulsanti freccia su/giù) | Cambiano l'ordine dei profili nella lista. Selezionare più righe con `Ctrl` o `Shift` per spostarle insieme. È possibile spostarle anche con `Alt` + `↑` / `↓`. |
+| `Elimina` | Elimina il profilo selezionato. Se il profilo da eliminare è usato come fondo per altri profili, la sottrazione del fondo per questi ultimi viene disattivata dopo la conferma. |
 | `Elimina tutto` | Elimina tutti i profili. |
 
 Nell'area `Proprietà di base` sotto la lista si modificano gli attributi di base del profilo selezionato.
@@ -45,7 +45,7 @@ Nella scheda `Elaborazione profilo` si applicano vari trattamenti numerici al pr
 
 $$ \Delta(2\theta) = a_0 + a_1 \tan\theta + a_2 \tan^2\theta $$
 
-Se il profilo contiene uno standard interno (un campione con parametri reticolari noti), premere il pulsante `Calibrazione con standard interno` e seguire i messaggi; i coefficienti della funzione quadratica vengono quindi determinati automaticamente. Nella finestra di dialogo di calibrazione, le posizioni dei picchi osservati vengono associate alle posizioni teoriche dei picchi dello standard e i coefficienti vengono adattati.
+Se il profilo contiene uno standard interno (un campione con parametri reticolari noti), premere il pulsante `Calibrazione con standard interno` e seguire i messaggi; i coefficienti della funzione quadratica vengono quindi determinati automaticamente. Nella finestra di dialogo di calibrazione, le posizioni dei picchi osservati vengono associate alle posizioni teoriche dei picchi dello standard e i coefficienti vengono adattati. Per la calibrazione, impostare l'asse orizzontale su 2θ in gradi alla lunghezza d'onda della misura. I coefficienti rimangono invariati se il numero di riflessioni spuntate è inferiore al numero di coefficienti, se il residuo non diminuisce o se i coefficienti in uso danno un residuo minore. La correzione è applicata al 2θ misurato (in gradi, alla lunghezza d'onda della misura) prima della conversione dell'asse orizzontale, quindi agisce anche con altri assi, come d, e altre unità. Lo spostamento dell'asse orizzontale viene aggiunto dopo. Se lo spostamento è attivo durante la calibrazione, i coefficienti vengono scelti in modo che le posizioni spostate coincidano con le linee dello standard (lo spostamento confluisce in a0).
 
 ![Finestra di dialogo di calibrazione 2θ](../assets/cap-it-auto/FormTwoThetaCalibration.png)
 
@@ -111,7 +111,7 @@ Premendo `Rilevamento auto.` si calcola e si sottrae automaticamente il fondo. C
 
 #### Reference
 
-È possibile specificare un altro profilo come fondo per il profilo selezionato. Spuntando `Mostra profilo di fondo` si visualizza il profilo utilizzato come fondo.
+È possibile specificare un altro profilo come fondo per il profilo selezionato. Spuntando `Mostra profilo di fondo` si visualizza il profilo utilizzato come fondo. Solo i profili presenti nell'elenco possono essere usati come riferimento. All'apertura di un file `pdi2`, il fondo ricavato da un profilo di riferimento è disattivato. Selezionare di nuovo il profilo di riferimento.
 
 !!! note
     La sottrazione del fondo (fase 6) è esclusa dall'applicazione in blocco eseguita dal pulsante `Applica a tutti i profili (senza impostazione del fondo)` descritto di seguito.
@@ -140,12 +140,12 @@ Nella scheda `Impostazione assi` si reimpostano il tipo di asse orizzontale di o
 
 | Voce | Descrizione |
 | --- | --- |
-| `Impostazione asse orizzontale` | Imposta il tipo di asse orizzontale di origine, la lunghezza d'onda e l'angolo di take-off; `Cambia` li riscrive nel profilo selezionato. Con `Trasla` è anche possibile traslare l'intero asse orizzontale. |
+| `Impostazione asse orizzontale` | Imposta il tipo di asse orizzontale di origine, la lunghezza d'onda e l'angolo di take-off; `Cambia` li riscrive nel profilo selezionato. Con `Trasla` è anche possibile traslare l'intero asse orizzontale. La traslazione si somma nell'unità dell'asse visualizzato (in Å se è visualizzato d). Per i profili misurati in 2θ, correggere uno scostamento costante con a0 dell'[1. Offset 2θ](#two-theta-offset): si applica al 2θ misurato ed è quindi corretto su qualsiasi asse. La traslazione serve per i profili a cui l'offset 2θ non si applica (a dispersione di energia, TOF e altri). |
 | `Exposure Time` | Imposta il tempo di esposizione (`sec.`) usato in modalità CPS (`(for CPS mode)`). |
 | `Impostazione asse verticale` | Impostazioni relative all'asse verticale. |
 
 !!! note
-    Facendo clic su `Cambia`, il tipo di asse di origine, l'angolo di take-off, la lunghezza d'onda e il tempo di esposizione vengono riscritti nel profilo. A differenza della commutazione degli assi solo per la visualizzazione nella finestra principale, influisce sul modo in cui i dati stessi vengono interpretati. Poiché la lunghezza d'onda e l'angolo di take-off influenzano direttamente il calcolo delle posizioni delle linee di diffrazione, impostare i valori corretti. Un'unità di input errata scelta durante l'importazione non può essere corretta qui; riaprire il file di origine.
+    Facendo clic su `Cambia`, il tipo di asse di origine, l'angolo di take-off, la lunghezza d'onda e il tempo di esposizione vengono riscritti nel profilo. A differenza della commutazione degli assi solo per la visualizzazione nella finestra principale, influisce sul modo in cui i dati stessi vengono interpretati. Poiché la lunghezza d'onda e l'angolo di take-off influenzano direttamente il calcolo delle posizioni delle linee di diffrazione, impostare i valori corretti. Qui è possibile correggere anche un'unità di input scelta per errore durante l'importazione (i valori misurati di X rimangono invariati).
 
 ---
 
@@ -153,7 +153,7 @@ Nella scheda `Impostazione assi` si reimpostano il tipo di asse orizzontale di o
 
 Nella scheda `Operatore di profilo` si esegue la media di più profili e operazioni aritmetiche tra profili.
 
-Dopo aver specificato i profili di destinazione per il calcolo e l'operazione che si desidera eseguire, premere il pulsante `Calcola`; il risultato viene aggiunto come nuovo profilo.
+Dopo aver specificato i profili di destinazione per il calcolo e l'operazione che si desidera eseguire, premere il pulsante `Calcola`; il risultato viene aggiunto come nuovo profilo. Le operazioni utilizzano le intensità in scala lineare anche quando l'asse dell'intensità è logaritmico. Se per uno dei profili manca l'errore o se un punto è fuori dal suo intervallo di misura, anche l'errore del risultato è indeterminato (NaN) in quel punto.
 
 | Modalità | Descrizione |
 | --- | --- |

@@ -85,11 +85,11 @@ Si `Tras leer el perfil, cambiar el eje horizontal` está activado en la pestañ
 ### ¿Qué diferencia hay entre la pestaña `Eje horizontal` de la ventana principal y `Configuración de ejes` de la ventana de parámetros del perfil?
 
 - La pestaña `Eje horizontal` (ventana principal) solo decide **cómo se muestran los datos**; los datos del perfil en sí no cambian.
-- [`Configuración de ejes`](../4-profile-parameter.md#axis-setting) (ventana de parámetros del perfil) reescribe **las condiciones en las que se midió el perfil** (tipo de radiación, longitud de onda, ángulo de salida, etc.). Si eligió una radiación o una longitud de onda incorrectas al leer el archivo, corríjalas aquí. Si introdujo los valores en una **unidad** incorrecta, vuelva a leer el archivo original.
+- [`Configuración de ejes`](../4-profile-parameter.md#axis-setting) (ventana de parámetros del perfil) reescribe **las condiciones en las que se midió el perfil** (tipo de radiación, longitud de onda, ángulo de salida, etc.). Si eligió una radiación o una longitud de onda incorrectas al leer el archivo, corríjalas aquí. Si eligió una **unidad** incorrecta para los valores introducidos, también puede corregirla aquí (los valores medidos de X no cambian).
 
 ### Los datos de dispersión de energía (rayos X blancos) (`.npd` / `.nxs`) tienen un eje horizontal incorrecto, o no aparecen líneas de difracción.
 
-En el cuadro de diálogo que se muestra al leer el archivo, compruebe que la **unidad de energía (eV / keV)**, el **2θ** y, para `.nxs`, los **coeficientes de calibración de canal a energía** coinciden con la medición. Los archivos `.npd` usan la columna de energía del archivo, así que compruebe también los valores y la unidad en el archivo original. Una unidad incorrecta desplaza mucho las posiciones de los picos.
+En el cuadro de diálogo que se muestra al leer el archivo, compruebe que la **unidad de energía (eV / keV)**, el **2θ** y, para `.nxs`, los **coeficientes de calibración de canal a energía** coinciden con la medición. Los archivos `.npd` usan la columna de energía del archivo, así que compruebe también los valores y la unidad en el archivo original. Una unidad incorrecta desplaza mucho las posiciones de los picos. Los coeficientes de `.nxs` se definen para eV, independientemente de la unidad mostrada.
 
 ### ¿Puede PDIndexer leer archivos GSAS `.gsa` (2θ en centésimas de grado) o datos en un eje q (número de onda)?
 
@@ -134,11 +134,11 @@ Se ajustan los picos de todos los cristales marcados (con la descomposición del
 
 ### Ejecuté un análisis de esfuerzo sobre perfiles divididos por azimut, pero la pestaña `Ecuación de Singh` está vacía.
 
-El modo de análisis de esfuerzo solo se selecciona cuando **el nombre del primer perfil de la lista de perfiles termina en `whole`**. Para el segundo perfil y los siguientes, el texto **que sigue al último guion** del nombre se lee como el azimut en grados (p. ej., `sample-30`). Compruebe también que haya al menos cuatro perfiles cargados y que la ventana de ajuste de picos esté abierta. En una ejecución ordinaria (fuera del modo de esfuerzo), la pestaña `Ecuación de Singh` queda vacía. Consulte [Análisis secuencial](../7-sequential-analysis.md) para más detalles.
+El modo de análisis de esfuerzo solo se selecciona cuando **el nombre del primer perfil de la lista de perfiles termina en `whole`**. Para el segundo perfil y los siguientes, el texto **que sigue al último guion** del nombre se lee como el azimut en grados (p. ej., `sample-30`). Compruebe también que haya al menos cuatro perfiles cargados y que la ventana de ajuste de picos esté abierta. En una ejecución ordinaria (fuera del modo de esfuerzo), la pestaña `Ecuación de Singh` queda vacía. Consulte [Análisis secuencial](../7-sequential-analysis.md) para más detalles. Si el perfil `whole` no es el primero, el modo de análisis de esfuerzo solo se selecciona si el azimut se puede leer en el nombre de cada uno de los demás perfiles.
 
 ### Con la coma como separador decimal, las columnas del CSV del análisis secuencial aparecen desplazadas.
 
-El CSV del análisis secuencial reutiliza los números mostrados en pantalla, por lo que con la coma como separador decimal (`1,5`) los decimales no se pueden distinguir de los separadores de columna. Por ahora, use `Copiar` en la pestaña de resultados para copiar la tabla como texto separado por tabuladores y péguela en su hoja de cálculo como datos separados por tabuladores. La exportación CSV de los propios perfiles (`Archivo` ▸ `Exportar el/los perfil(es) seleccionado(s)`) siempre escribe `.` como separador decimal, independientemente de la configuración regional.
+En la versión actual, tanto los archivos CSV del análisis secuencial como los de los propios perfiles utilizan siempre `.` como separador decimal, independientemente de la configuración regional. Si las columnas aparecen desplazadas, actualice el programa a la última versión.
 
 ### ¿En qué lenguaje se escriben las macros? ¿Cómo debo escribir las rutas de archivo?
 
@@ -151,6 +151,17 @@ Las macros se escriben en **Python (IronPython)**. Escriba las rutas de Windows 
 Algunas ecuaciones de estado (EOS) no tienen término de temperatura en el artículo original (ecuaciones isotérmicas), y la temperatura que introduzca no se usa. Las EOS que interpolan tablas de la bibliografía dan **presiones inexactas fuera del intervalo de temperatura y volumen de la tabla**. Compruebe la fuente y el intervalo de validez de la EOS en [Ecuaciones de estado](../5-equation-of-states.md).
 
 ## Otras preguntas {#others}
+
+### Tras la actualización, algunos valores o comportamientos son distintos.
+
+La versión para .NET 11 (a partir de diciembre de 2026) corrige numerosos errores de cálculo y de manejo de archivos. Por ello, algunos valores y comportamientos han cambiado. Los principales cambios son los siguientes.
+
+- Para `.nxs`, los coeficientes de calibración y el umbral de corte de baja energía se definen **en eV**, independientemente de la unidad mostrada. Si introdujo coeficientes correspondientes a keV en una versión anterior, multiplique cada uno de los tres coeficientes por 1000 (por ejemplo, `0, 0.0666, 0` → `0, 66.6, 0`).
+- Al abrir un archivo `pdi2`, los puntos de intensidad cero de ambos extremos, los errores, la longitud de onda y la configuración del fondo se leen tal como se guardaron. Solo el fondo tomado de un perfil de referencia está desactivado al abrir el archivo.
+- Incluso cuando el eje de intensidad es logarítmico, las operaciones con perfiles, la sustracción de picos y la exportación utilizan las intensidades en escala lineal.
+- `Simple Search` solo mide la posición del pico. Los valores que no se pudieron determinar en el análisis secuencial se indican como `NaN`.
+- También se han corregido los pesos y los errores del refinamiento de los parámetros de red, las ecuaciones de estado, las intensidades de difracción de electrones, la calibración de 2θ, los errores de las operaciones con perfiles y la exportación al formato GSAS.
+- La corrección de 2θ se aplica ahora al 2θ medido, antes de la conversión y del desplazamiento del eje horizontal. En los perfiles con corrección cambian las posiciones en ejes distintos de 2θ en grados y cuando hay desplazamiento. Compruebe los puntos de fondo colocados en ellos.
 
 ### ¿Qué debo enviar al informar de un error?
 

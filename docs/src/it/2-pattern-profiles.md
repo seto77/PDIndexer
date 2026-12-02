@@ -14,7 +14,7 @@ Un profilo è un set di dati unidimensionale di tipo "asse orizzontale vs. inten
 - Tempo di volo per il metodo dei neutroni a tempo di volo (TOF)
 - In ogni caso, i dati possono anche essere gestiti internamente dopo la conversione nella distanza interplanare (valore d) \( d \) o nel vettore di scattering \( q \)
 
-L'asse verticale è l'intensità di diffrazione, che può essere mostrata come `Conteggi grezzi` o come conteggi divisi per il tempo di esposizione in secondi (`Conteggi per passo (CPS)`), su scala lineare o logaritmica (vedere `Asse verticale` nella pagina [Finestra principale](1-main-window.md)).
+L'asse verticale è l'intensità di diffrazione, che può essere mostrata come `Conteggi grezzi` o come conteggi divisi per il tempo di esposizione in secondi (`Conteggi per passo (CPS)`), su scala lineare o logaritmica (vedere `Asse verticale` nella pagina [Finestra principale](1-main-window.md)). L'asse dell'energia dei neutroni non è attualmente disponibile perché la conversione non è corretta. Utilizzare TOF o d.
 
 ## Formati di input supportati
 
@@ -81,15 +81,24 @@ La finestra di dialogo imposta i seguenti elementi.
 | `Deconvoluzione` | La rimozione di Kα2 è stata spostata nel modulo [Parametri del profilo](4-profile-parameter.md). Per rimuoverla, selezionare Kα1 come sorgente di raggi X. |
 | `Taglio a bassa energia` sotto `Per dati SSD` | Scarta il lato a bassa energia dello spettro EDX al di sotto della soglia (eV) indicata a destra. |
 
-Quando il tipo di asse orizzontale è a dispersione di energia (raggi X bianchi, EDX), inserire i coefficienti di calibrazione dell'energia di `E = a₀ + a₁ n + a₂ n²` (E: energia in eV, n: numero di canale) per convertire i numeri di canale in energia. Fare clic su `OK` per applicare le impostazioni e convertire i dati, oppure su `Annulla` per interrompere l'importazione.
+Quando il tipo di asse orizzontale è a dispersione di energia (raggi X bianchi, EDX), inserire i coefficienti di calibrazione dell'energia di `E = a₀ + a₁ n + a₂ n²` (E: energia in eV, n: numero di canale) per convertire i numeri di canale in energia. Fare clic su `OK` per applicare le impostazioni e convertire i dati, oppure su `Annulla` per interrompere l'importazione. Per `nxs`, i coefficienti si impostano separatamente per ciascun rivelatore. I coefficienti e la soglia di taglio a bassa energia sono riferiti agli eV, indipendentemente dall'unità visualizzata. Al nome di ogni profilo importato viene aggiunto il numero del rivelatore (ad esempio `ch00`).
+
+È anche possibile ricavare i coefficienti per `nxs` da un file di testo con la cronologia delle calibrazioni. Premere `Cronologia calibrazioni…` e selezionare una voce. Il formato del file è mostrato di seguito. Nella colonna `Cronologia`, selezionare quale rivelatore della cronologia (`d1`, `d2`, …) corrisponde a ciascun rivelatore della misura (`ch00`, `ch01`, …). Inizialmente `d2` è assegnato a `ch00` e `d1` a `ch01`; la selezione viene ricordata. Il testo dopo `#` o `;` è un commento. Se anche una sola riga non è leggibile, l'intero file viene scartato.
+
+```text
+[May 2025]
+a0_d1 = 12.0
+a1_d1 = 40.15
+a2_d1 = -7.2E-06
+```
 
 ## Esportazione dei profili
 
 - `File` ▸ `Salva profilo/i` — Salva tutti i profili caricati nel formato nativo `pdi2` di PDIndexer. Le impostazioni degli assi e le informazioni di elaborazione vengono conservate.
 - `File` ▸ `Esporta il/i profilo/i selezionato/i` — Esporta i profili in uno dei formati seguenti:
-  - `come file CSV (valori separati da virgola)` — Salva i profili spuntati come valori separati da virgole (X, Y), tutti insieme in un unico file oppure un file per profilo. Dopo aver scelto la destinazione, rispondere `Yes` per unirli o `No` per salvarli separatamente. X è la coordinata dell'asse orizzontale visualizzato. I numeri usano sempre `.` come separatore decimale, indipendentemente dalle impostazioni internazionali.
+  - `come file CSV (valori separati da virgola)` — Salva i profili spuntati come valori separati da virgole (X, Y), tutti insieme in un unico file oppure un file per profilo. Dopo aver scelto la destinazione, rispondere `Yes` per unirli o `No` per salvarli separatamente. X è la coordinata dell'asse orizzontale visualizzato. I numeri usano sempre `.` come separatore decimale, indipendentemente dalle impostazioni internazionali. Quando l'asse dell'intensità è logaritmico, si possono esportare le intensità in scala lineare (impostazione predefinita) oppure i valori visualizzati (log10). Se si salva un file per profilo, viene chiesta un'unica conferma prima di sovrascrivere i file con lo stesso nome.
   - `come file TSV (valori separati da tabulazione)` — Salva lo stesso contenuto con separatori di tabulazione.
-  - `come file GSAS` — Scrive il profilo selezionato nel formato di dati GSAS (Rietveld). L'esportazione è possibile solo quando l'asse orizzontale è 2θ o TOF neutronico.
+  - `come file GSAS` — Scrive il profilo selezionato nel formato di dati GSAS (Rietveld). L'esportazione è possibile solo quando l'asse orizzontale è 2θ o TOF neutronico. L'intensità viene scritta in scala lineare e il TOF in µs. Se non sono disponibili errori misurati e almeno un punto ha intensità negativa, il file non viene scritto. Per i punti senza errore misurato, come errore viene scritto √I per i conteggi e √(I/T) per i CPS (T è il tempo di esposizione per passo).
 
 !!! note "Salvataggio della figura"
     Per salvare la figura visualizzata invece dei dati di profilo, usare `File` ▸ `Copia negli appunti` o `File` ▸ `Salva come Metafile` (EMF). EMF è un formato vettoriale che può essere importato in PowerPoint e Word.

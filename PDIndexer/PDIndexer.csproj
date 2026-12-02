@@ -69,7 +69,7 @@
     <Content Include="default.xml">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
-    <Content Include="AMCSD.cdb3">
+    <Content Include="AMCSD.cdb4">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <!-- 260606Cl 追加: xraylib (BSD, 4.2.1) ネイティブ DLL を同梱。X線異常分散 f'/f'' (Fi/Fii) ほかを Crystallography/Xraylib.cs から P/Invoke する。
