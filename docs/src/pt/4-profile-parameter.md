@@ -140,7 +140,7 @@ Na aba `Ajuste de eixo` você redefine o tipo de eixo horizontal de origem, o co
 
 | Item | Descrição |
 | --- | --- |
-| `Configuração do eixo horizontal` | Define o tipo de eixo horizontal de origem, o comprimento de onda e o ângulo de saída; `Alterar` os grava de volta no perfil selecionado. Com `Deslocar` você também pode deslocar todo o eixo horizontal. |
+| `Configuração do eixo horizontal` | Define o tipo de eixo horizontal de origem, o comprimento de onda e o ângulo de saída; `Alterar` os grava de volta no perfil selecionado. Com `Deslocar` você também pode deslocar todo o eixo horizontal. O deslocamento é somado na unidade do eixo exibido (em Å se d estiver exibido). Para perfis medidos em 2θ, corrija um desvio constante com a0 do [1. Deslocamento de 2θ](#two-theta-offset): ele se aplica ao 2θ medido e, portanto, é correto em qualquer eixo. O deslocamento serve para perfis aos quais o deslocamento de 2θ não se aplica (dispersão de energia, TOF e outros). |
 | `Exposure Time` | Define o tempo de exposição (`seg.`) usado no modo CPS (`(for CPS mode)`). |
 | `Configuração do eixo vertical` | Configurações relacionadas ao eixo vertical. |
 

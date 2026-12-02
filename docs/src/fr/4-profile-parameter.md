@@ -140,7 +140,7 @@ Dans l'onglet `Réglage des axes`, vous redéfinissez le type d'axe horizontal s
 
 | Élément | Description |
 | --- | --- |
-| `Réglage de l'axe horizontal` | Définit le type d'axe horizontal source, la longueur d'onde et l'angle de sortie ; `Modifier` les réécrit dans le profil sélectionné. Avec `Décaler`, vous pouvez aussi décaler l'ensemble de l'axe horizontal. |
+| `Réglage de l'axe horizontal` | Définit le type d'axe horizontal source, la longueur d'onde et l'angle de sortie ; `Modifier` les réécrit dans le profil sélectionné. Avec `Décaler`, vous pouvez aussi décaler l'ensemble de l'axe horizontal. Le décalage est ajouté dans l'unité de l'axe affiché (en Å si d est affiché). Pour les profils mesurés en 2θ, corrigez plutôt un écart constant avec a0 du [1. Décalage 2θ](#two-theta-offset) : il s'applique au 2θ mesuré et reste donc juste sur tous les axes. Le décalage sert aux profils que le décalage 2θ ne couvre pas (dispersion d'énergie, TOF, etc.). |
 | `Exposure Time` | Définit le temps d'exposition (`s`) utilisé en mode CPS (`(for CPS mode)`). |
 | `Réglage de l'axe vertical` | Réglages relatifs à l'axe vertical. |
 

@@ -140,7 +140,7 @@ En la pestaña `Configuración de ejes` se restablecen el tipo de eje horizontal
 
 | Elemento | Descripción |
 | --- | --- |
-| `Configuración del eje horizontal` | Establece el tipo de eje horizontal de origen, la longitud de onda y el ángulo de salida; `Cambiar` los escribe de vuelta en el perfil seleccionado. Con `Desplazar` también puede desplazar todo el eje horizontal. |
+| `Configuración del eje horizontal` | Establece el tipo de eje horizontal de origen, la longitud de onda y el ángulo de salida; `Cambiar` los escribe de vuelta en el perfil seleccionado. Con `Desplazar` también puede desplazar todo el eje horizontal. El desplazamiento se suma en la unidad del eje mostrado (en Å si se muestra d). En los perfiles medidos en 2θ, corrija un desfase constante con a0 del [1. Desplazamiento de 2θ](#two-theta-offset): se aplica al 2θ medido, por lo que es correcto en cualquier eje. El desplazamiento es para los perfiles a los que no se aplica el desplazamiento de 2θ (dispersión de energía, TOF y otros). |
 | `Exposure Time` | Establece el tiempo de exposición (`sec.`) usado en el modo CPS (`(for CPS mode)`). |
 | `Configuración del eje vertical` | Ajustes relacionados con el eje vertical. |
 

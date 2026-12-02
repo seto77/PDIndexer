@@ -140,7 +140,7 @@ Nella scheda `Impostazione assi` si reimpostano il tipo di asse orizzontale di o
 
 | Voce | Descrizione |
 | --- | --- |
-| `Impostazione asse orizzontale` | Imposta il tipo di asse orizzontale di origine, la lunghezza d'onda e l'angolo di take-off; `Cambia` li riscrive nel profilo selezionato. Con `Trasla` è anche possibile traslare l'intero asse orizzontale. |
+| `Impostazione asse orizzontale` | Imposta il tipo di asse orizzontale di origine, la lunghezza d'onda e l'angolo di take-off; `Cambia` li riscrive nel profilo selezionato. Con `Trasla` è anche possibile traslare l'intero asse orizzontale. La traslazione si somma nell'unità dell'asse visualizzato (in Å se è visualizzato d). Per i profili misurati in 2θ, correggere uno scostamento costante con a0 dell'[1. Offset 2θ](#two-theta-offset): si applica al 2θ misurato ed è quindi corretto su qualsiasi asse. La traslazione serve per i profili a cui l'offset 2θ non si applica (a dispersione di energia, TOF e altri). |
 | `Exposure Time` | Imposta il tempo di esposizione (`sec.`) usato in modalità CPS (`(for CPS mode)`). |
 | `Impostazione asse verticale` | Impostazioni relative all'asse verticale. |
 

@@ -140,7 +140,7 @@ On the `Axis setting` tab you reset the source horizontal-axis type, wavelength,
 
 | Item | Description |
 | --- | --- |
-| `Horizontal axis setting` | Sets the source horizontal-axis type, wavelength and take-off angle; `Change` writes them back to the selected profile. With `Shift` you can also offset the whole horizontal axis. |
+| `Horizontal axis setting` | Sets the source horizontal-axis type, wavelength and take-off angle; `Change` writes them back to the selected profile. With `Shift` you can also offset the whole horizontal axis. The shift is added in the unit of the displayed axis (Å when d is displayed). For profiles measured in 2θ, correct a constant offset with a0 of [1. 2θ offset](#two-theta-offset) instead: it is applied to the measured 2θ, so it is correct on every axis. The shift is meant for profiles that the 2θ offset does not cover (energy-dispersive, TOF and others). |
 | `Exposure Time` | Sets the exposure time (`sec.`) used in CPS mode (`(for CPS mode)`). |
 | `Vertical axis setting` | Settings related to the vertical axis. |
 

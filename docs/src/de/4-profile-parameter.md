@@ -140,7 +140,7 @@ Auf der Registerkarte `Achseneinstellung` setzen Sie den ursprünglichen Typ der
 
 | Element | Beschreibung |
 | --- | --- |
-| `Einstellung der horizontalen Achse` | Legt den ursprünglichen Typ der horizontalen Achse, die Wellenlänge und den Take-off-Winkel fest; `Ändern` schreibt sie in das ausgewählte Profil zurück. Mit `Verschieben` können Sie auch die gesamte horizontale Achse verschieben. |
+| `Einstellung der horizontalen Achse` | Legt den ursprünglichen Typ der horizontalen Achse, die Wellenlänge und den Take-off-Winkel fest; `Ändern` schreibt sie in das ausgewählte Profil zurück. Mit `Verschieben` können Sie auch die gesamte horizontale Achse verschieben. Die Verschiebung wird in der Einheit der angezeigten Achse addiert (in Å, wenn d angezeigt wird). Bei in 2θ gemessenen Profilen korrigieren Sie einen konstanten Versatz stattdessen mit a0 des [1. 2θ offset](#two-theta-offset): Er wirkt auf das gemessene 2θ und ist daher auf jeder Achse richtig. Die Verschiebung ist für Profile gedacht, für die der 2θ-Offset nicht gilt (energiedispersiv, TOF und andere). |
 | `Exposure Time` (Belichtungszeit) | Legt die im CPS-Modus (`(for CPS mode)`) verwendete Belichtungszeit (`sec.`) fest. |
 | `Einstellung der vertikalen Achse` | Einstellungen zur vertikalen Achse. |
 
