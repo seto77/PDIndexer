@@ -2192,7 +2192,7 @@ operation; allows multiple selection in Average mode.</value>
     <value>79</value>
   </data>
   <data name="checkBoxTwoThetaOffset.Text" xml:space="preserve">
-    <value>1. 2θ offeset (for angle-dispersive diffractmetry)</value>
+    <value>1. 2θ offset (for angle-dispersive diffractometry)</value>
   </data>
   <data name="checkBoxTwoThetaOffset.ToolTip" xml:space="preserve">
     <value>Step 1: Apply a 2theta-angle offset

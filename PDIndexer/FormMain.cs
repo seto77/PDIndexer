@@ -357,6 +357,12 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
     }
     public DiffractionProfile2 CurrentProfile =>
         bindingSourceProfile.Current is DataRowView v ? (DiffractionProfile2)v.Row[1] : null;
+    /// <summary>261202Cl 追加: 選んでいるプロファイルが Radial (横軸が方位角 χ) か。グラフには、選んでいるプロファイルと同じ種類 (Radial か同心円積分か) のプロファイルだけを描く
+    /// (χ と 2θ・d などを同じ横軸に並べない。ReciPro の便り r12 §3)</summary>
+    internal bool ShowsAzimuth => CurrentProfile?.Mode == DiffractionProfileMode.Radial;
+    /// <summary>261202Cl 追加: グラフに描く種類 (選んでいるプロファイルと同じ種類) か</summary>
+    private bool IsShownKind(DiffractionProfile2 dp) => (dp.Mode == DiffractionProfileMode.Radial) == ShowsAzimuth;
+    private bool azimuthShown; // 261202Cl 追加: 直前の描画が χ の表示だったか
     public void SetProfileChecked(int index, bool checkState)
     {
         if (index < 0 || index >= bindingSourceProfile.Count) return;
@@ -1621,6 +1627,7 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         {
             //var diffProf = (DiffractionProfile2)dataSet.DataTableProfile.Items[n];
             var diffProf = profiles[n]; // 261111Cl
+            if (!IsShownKind(diffProf)) continue; // 261202Cl 追加: 描かない種類 (選んでいるのと違う Radial・同心円積分) は範囲に入れない
             //if (diffProf.Profile.Pt.Count > 2) // 261124Cl 変更前: 2 点以下のプロファイルを範囲の計算から外していた
             if (diffProf.Profile.Pt.Count > 0) // 261124Cl 変更
             {
@@ -1727,6 +1734,13 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         if (SkipDrawing)
             return;
         if (pictureBoxMain.Width <= 0 || pictureBoxMain.Height <= 0) return;
+        if (ShowsAzimuth != azimuthShown) // 261202Cl 追加: 選んだプロファイルの種類 (Radial・同心円積分) が変わったら、横軸の名前・描画の範囲・回折線を作り直す
+        {
+            azimuthShown = ShowsAzimuth;
+            SkipDrawing = true;
+            try { horizontalAxisUserControl_AxisPropertyChanged(); }
+            finally { SkipDrawing = false; }
+        }
         formPhaseFinder?.SyncTarget(); // 261201Cl 追加
         var previousBmpMain = BmpMain; // (260624Ch)
         pictureBoxMain.Image = null; // (260624Ch) 旧 Bitmap を破棄する前に PictureBox から外す
@@ -2074,11 +2088,13 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
             #endregion
             profileSlots = new List<(Pen pen, PointF[] points)>[checkedItems.Count]; // 261111Cl 追加
             penSlots = new List<Pen>[checkedItems.Count]; // 261111Cl 追加
+            var azimuth = ShowsAzimuth; // 261202Cl 追加: 並列の中で BindingSource を見ないよう、先に読む
             Parallel.For(0, checkedItems.Count, j =>
             {
                 List<(Pen pen, PointF[] points)> lines = profileSlots[j] = []; // 261111Cl このプロファイル専用 (lock 不要)
                 List<Pen> pens = penSlots[j] = []; // 261111Cl
                 var dp = checkedItems[j];
+                if ((dp.Mode == DiffractionProfileMode.Radial) != azimuth) return; // 261202Cl 追加: 選んでいるのと違う種類は描かない (縦のずれ j はそのまま。ProfileOffset と合わせる)
                 var srcPts = dp.Profile.Pt.Select(p => new PointD(p.X, p.Y + IntervalOfProfiles * j)).ToArray();
                 //if (srcPts.Length > 2) // 261124Cl 変更前: 2 点以下のプロファイル (1 行だけの結合 CSV など) は何も描かなかった
                 if (srcPts.Length > 0) // 261124Cl 変更
@@ -2212,6 +2228,7 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
     //結晶の計算上のピーク位置の描画
     private void DrawProfile_diffraction()
     {
+        if (ShowsAzimuth) return; // 261202Cl 追加: 横軸が方位角 χ のときは、回折線を描かない (位置に意味が無い)
         //Pen pen; // (260624Ch) 旧: ループ内生成 Pen が未破棄
 
         int checkedCrystalCount = dataSet.DataTableCrystal.CheckedItems.Count; //260712Cl メモリ: 面ループ内の CheckedItems 再構築を回避
@@ -2324,7 +2341,7 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
     //フィッティング曲線の描画
     private void DrawProfile_Fitting()
     {
-        if ((ShowBackgroundProfile && BackGroundPointSelectMode)
+        if ((ShowBackgroundProfile && BackGroundPointSelectMode) || ShowsAzimuth // 261202Cl: χ の表示では当てはめの曲線を描かない
             || bindingSourceCrystal.Position < 0 || bindingSourceProfile.Position < 0
             || !dataSet.DataTableProfile.GetItemChecked(bindingSourceProfile.Position)
             || !toolStripButtonFittingParameter.Checked)
@@ -2511,6 +2528,7 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
     //各結晶の描画範囲内の回折線の位置計算
     public void InitializeCrystalPlane()
     {
+        if (ShowsAzimuth) return; // 261202Cl 追加: 横軸が方位角 χ のときは回折線を作らない (χ を 2θ・d とみなした範囲で、数千本の面を作っていた)。同心円積分に戻すと作り直す
         //nm単位
         double dMin = 1, dMax = 1;
 
@@ -2679,7 +2697,8 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         #endregion
 
         //Diffractionモード
-        else if (e.Button == MouseButtons.Left && e.Clicks == 1 && SelectedCrystalIndex > 0)
+        //else if (e.Button == MouseButtons.Left && e.Clicks == 1 && SelectedCrystalIndex > 0) // 261202Cl 変更前
+        else if (!ShowsAzimuth && e.Button == MouseButtons.Left && e.Clicks == 1 && SelectedCrystalIndex > 0) // 261202Cl 変更: χ の表示では回折線をつかまない (χ を 2θ・d とみなして格子定数を変えていた)
         {
             var cry = (Crystal)((DataRowView)bindingSourceCrystal.Current).Row[1];
             int i;
@@ -2698,7 +2717,8 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                 return;
             }
         }
-        else if (SelectedCrystalIndex == 0 && dataSet.DataTableCrystal.GetItemChecked(0))//flexibleCrystalを選択時
+        //else if (SelectedCrystalIndex == 0 && dataSet.DataTableCrystal.GetItemChecked(0))//flexibleCrystalを選択時 // 261202Cl 変更前
+        else if (!ShowsAzimuth && SelectedCrystalIndex == 0 && dataSet.DataTableCrystal.GetItemChecked(0))//flexibleCrystalを選択時 // 261202Cl 変更: χ の表示では面を足さない・動かさない
         {
             var cry = (Crystal)((DataRowView)bindingSourceCrystal.Current).Row[1];
             if (e.Button == MouseButtons.Left && e.Clicks == 1)//選択
@@ -2948,10 +2968,11 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
             HorizontalAxis.WaveNumber => " " + AxisProperty.WaveNumberUnitText,
             _ => ""
         };
+        if (ShowsAzimuth) (prefix, unit) = ("χ: ", " °"); // 261202Cl 追加: 横軸が方位角 χ のとき
         labelTwoTheta.Text = prefix + (pt.X < 10000 ? pt.X.ToString("g6") : pt.X.ToString("#,0")) + unit; //260712Cl 1回代入に集約
         #endregion
 
-        var d = HorizontalAxisConverter.ConvertToD(pt.X, HorizontalAxisProperty) * 10;
+        var d = ShowsAzimuth ? double.NaN : HorizontalAxisConverter.ConvertToD(pt.X, HorizontalAxisProperty) * 10; // 261202Cl 変更: χ からは d・q を求めない (下で空欄にする)
 
         //var d = AxisMode switch
         //{
@@ -2963,8 +2984,10 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         //    _ => pt.X
         //};
 
-        labelD.Text = $"d: {d:g5} Å";
-        labelQ.Text = $"q: {2 * Math.PI / d:g5} Å⁻¹";
+        //labelD.Text = $"d: {d:g5} Å"; // 261202Cl 変更前
+        //labelQ.Text = $"q: {2 * Math.PI / d:g5} Å⁻¹";
+        labelD.Text = ShowsAzimuth ? "" : $"d: {d:g5} Å"; // 261202Cl 変更: χ の表示では d・q を空欄に
+        labelQ.Text = ShowsAzimuth ? "" : $"q: {2 * Math.PI / d:g5} Å⁻¹";
 
         labelIntensity.Text = $"Int: {pt.Y:g6}";
 
@@ -3324,7 +3347,8 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
     internal string AxisCaption => labelX.Text.TrimEnd(' ', ':');
 
     /// <summary>261201Cl 追加: 複数のプロファイルをずらして描いているときの、そのプロファイルの縦のずれ</summary>
-    internal bool IsProfileShown(DiffractionProfile2 dp) => dataSet.DataTableProfile.CheckedItems.Contains(dp); // 261201Cl 追加
+    //internal bool IsProfileShown(DiffractionProfile2 dp) => dataSet.DataTableProfile.CheckedItems.Contains(dp); // 261201Cl 追加 // 261202Cl 変更前
+    internal bool IsProfileShown(DiffractionProfile2 dp) => dataSet.DataTableProfile.CheckedItems.Contains(dp) && IsShownKind(dp); // 261202Cl 変更: 描いている種類だけ
     internal double ProfileOffset(DiffractionProfile2 dp) => IntervalOfProfiles * Math.Max(0, dataSet.DataTableProfile.CheckedItems.IndexOf(dp));
 
     private void toolStripButtonAtomicPositonFinder_CheckedChanged(object sender, EventArgs e)
@@ -4403,15 +4427,18 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         }
         else
         {//RadialModeのとき
-            if (checkBoxChangeHorizontalAppearance.Checked)
-            {
-                AxisMode = HorizontalAxis.None;
-                XraySourceElementNumber = dp.SrcProperty.XrayElementNumber;
-                XraySourceLine = dp.SrcProperty.XrayLine;
-                if (XraySourceElementNumber == 0)
-                    WaveLength = dp.SrcProperty.WaveLength;
-                TakeoffAngle = dp.SrcProperty.EnergyTakeoffAngle;
-            }
+            // 261202Cl 削除 (コメントアウト): Radial の X (方位角 χ) は換算されない (共有 a24b2ae) ので、表示の横軸を合わせる意味が無い。
+            //   AxisMode = None は横軸の部品が受け付けず、波長などを書き換えて、並んでいる同心円積分のプロファイルの位置を動かしていた。
+            //   χ の表示 (横軸の名前・範囲・回折線を描かない) は、選んだプロファイルの種類を見て Draw が切り替える
+            //if (checkBoxChangeHorizontalAppearance.Checked)
+            //{
+            //    AxisMode = HorizontalAxis.None;
+            //    XraySourceElementNumber = dp.SrcProperty.XrayElementNumber;
+            //    XraySourceLine = dp.SrcProperty.XrayLine;
+            //    if (XraySourceElementNumber == 0)
+            //        WaveLength = dp.SrcProperty.WaveLength;
+            //    TakeoffAngle = dp.SrcProperty.EnergyTakeoffAngle;
+            //}
             // 261201Cl 追加: 縦軸の設定 (CPS・対数) はプロファイルごとのフラグなので、追加のときも画面の設定を入れる。
             //   以前はラジオボタンを切り替えた時にしか入れず、対数表示でも新しいデータがリニアで描かれた (pdi に保存された対数の印もそのまま効いた)
             dp.IsCPS = radioButtonCountsPerStep.Checked;
@@ -5210,6 +5237,11 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
                 };
             else
                 div = double.NaN;
+            if (dp.Mode == DiffractionProfileMode.Radial) // 261202Cl 追加: Radial の X は方位角 χ なので、2θ・TOF として書き出さない
+            {
+                MessageBox.Show(PdiText.RadialNotUsable);
+                return;
+            }
             if (double.IsNaN(div))
             {
                 MessageBox.Show(Crystallography.Localization.Loc(
@@ -5411,7 +5443,7 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         if (!skipAxisPropertyChangedEvent && !followingAxis && formProfile != null)
             RejectInvalidAxis(); // 261201Cl 追加: 使えない横軸のときは、使える横軸に替えてから続ける
         // 260712Cl 記法近代化: if/else チェーン → switch 式 + 文字列補間 (該当なしは Text 不変)
-        labelX.Text = AxisMode switch
+        labelX.Text = ShowsAzimuth ? "χ (°): " : AxisMode switch // 261202Cl 変更: 選んでいるプロファイルが Radial (横軸が方位角 χ) のときは χ
         {
             HorizontalAxis.Angle => $"2θ ({AxisProperty.TwoThetaUnitText}): ",
             HorizontalAxis.d => $"d ({AxisProperty.DspacingUnitText}): ",
