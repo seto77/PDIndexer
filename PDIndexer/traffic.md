@@ -367,14 +367,14 @@ Last updated: 2026-12-16
 
 | Release Tag | Release Date | Asset Name | Download Count |
 | ---- | ---- | ---- | ---- |
-| v.4.466 | 2026-12-02 | PDIndexer-setup.msi | 138 |
-| v.4.466 | 2026-12-02 | PDIndexer-setup_arm64.msi | 10 |
-| v.4.466 | 2026-12-02 | PDIndexer-v.4.466.zip | 33 |
+| v.4.466 | 2026-12-02 | PDIndexer-setup.msi | 170 |
+| v.4.466 | 2026-12-02 | PDIndexer-setup_arm64.msi | 12 |
+| v.4.466 | 2026-12-02 | PDIndexer-v.4.466.zip | 36 |
 | v.4.466 | 2026-12-02 | PDIndexer-v.4.466_arm64.zip | 6 |
-| v.4.466 | 2026-12-02 | PDIndexerSetup.msi | 14 |
-| v.4.465 | 2026-10-26 | PDIndexer-setup.msi | 350 |
+| v.4.466 | 2026-12-02 | PDIndexerSetup.msi | 15 |
+| v.4.465 | 2026-10-26 | PDIndexer-setup.msi | 352 |
 | v.4.465 | 2026-10-26 | PDIndexer-setup_arm64.msi | 35 |
-| v.4.465 | 2026-10-26 | PDIndexer-v.4.465.zip | 59 |
+| v.4.465 | 2026-10-26 | PDIndexer-v.4.465.zip | 61 |
 | v.4.465 | 2026-10-26 | PDIndexer-v.4.465_arm64.zip | 17 |
 | v.4.465 | 2026-10-26 | PDIndexerSetup.msi | 15 |
 | v.4.464 | 2026-07-02 | PDIndexer-setup.msi | 894 |
@@ -389,7 +389,7 @@ Last updated: 2026-12-16
 | v.4.462 | 2026-06-01 | PDindexerSetup.msi | 141 |
 | v.4.462 | 2026-06-01 | SHA256SUMS.txt | 14 |
 | v.4.461 | 2026-04-14 | PDindexerSetup.msi | 329 |
-| v.4.460 | 2026-04-06 | PDindexerSetup.msi | 70 |
+| v.4.460 | 2026-04-06 | PDindexerSetup.msi | 71 |
 | v.4.459 | 2026-03-17 | PDindexerSetup.msi | 85 |
 | v.4.458 | 2025-12-12 | PDindexerSetup.msi | 483 |
 | v.4.457 | 2025-12-03 | PDindexerSetup.msi | 87 |
@@ -414,7 +414,7 @@ Last updated: 2026-12-16
 | v.4.436 | 2023-03-18 | PDindexerSetup.msi | 253 |
 | v.4.435 | 2023-03-07 | PDindexerSetup.msi | 107 |
 
-**TOTAL: 9576**
+**TOTAL: 9619**
 
 ## Stats
 
