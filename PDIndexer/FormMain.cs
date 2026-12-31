@@ -4976,7 +4976,8 @@ public partial class FormMain : FormBase //260604Cl Form→FormBase (F1ヘルプ
         using var dlg = new OpenFileDialog { Filter = "cif, amc file | *.amc;*.cif" }; // (260624Ch)
         if (dlg.ShowDialog() == DialogResult.OK)
         {
-            var c = ConvertCrystalData.ConvertToCrystal(dlg.FileName);
+            // var c = ConvertCrystalData.ConvertToCrystal(dlg.FileName); // 261231Cl 変更前: 読めないときも、読まなかった原子などがあるときも、何も知らせなかった
+            var c = CrystalControl.ReadCrystalFile(dlg.FileName, showError: true); // 261231Cl 変更 (作者の決定): 読めなかった理由と、読めたときの注意を出す
             if (c != null)
                 formCrystal.AddCrystal(c);
         }
